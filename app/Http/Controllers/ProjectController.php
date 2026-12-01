@@ -1,0 +1,298 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+class ProjectController
+{
+    private const CATEGORIES = [
+        'commerce' => 'E-commerce', 'productivity' => 'Produktivitas', 'education' => 'Edukasi',
+        'food' => 'Kuliner', 'portfolio' => 'Portofolio', 'content' => 'Konten & komunitas',
+    ];
+
+    public function store(Request $request): JsonResponse
+    {
+        $payload = $this->validatedPayload($request);
+        $project = $this->persist($request, $payload);
+        return response()->json(['project' => $project], 201);
+    }
+
+    public function update(Request $request, int $project): JsonResponse
+    {
+        $payload = $this->validatedPayload($request);
+        $saved = $this->persist($request, $payload, $project);
+        return response()->json(['project' => $saved]);
+    }
+
+    public function destroy(Request $request, int $project): JsonResponse
+    {
+        $deleted = DB::table('projects')->where('user_id', $this->userId($request))->where('id', $project)->delete();
+        abort_unless($deleted, 404);
+        return response()->json(['ok' => true]);
+    }
+
+    public function destroyAll(Request $request): JsonResponse
+    {
+        DB::table('projects')->where('user_id', $this->userId($request))->delete();
+        return response()->json(['ok' => true]);
+    }
+
+    public function importLegacy(Request $request): JsonResponse
+    {
+        $data = $request->validate(['projects' => ['required', 'array', 'max:100']]);
+        $imported = [];
+        foreach ($data['projects'] as $candidate) {
+            if (!is_array($candidate)) continue;
+            $payload = $this->legacyPayload($candidate);
+            try {
+                $existing = DB::table('projects')->where('user_id', $this->userId($request))->where('name', $payload['name'])->first();
+                if ($existing) continue;
+                $imported[] = $this->persist($request, $payload);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+        return response()->json(['projects' => $imported]);
+    }
+
+    private function validatedPayload(Request $request): array
+    {
+        $input = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'brand' => ['required', 'string', 'max:80'],
+            'logo' => ['nullable', 'string', 'max:550000'],
+            'type' => ['required', 'in:landing,ecommerce,saas,portfolio,blog,dashboard'],
+            'font' => ['required', 'string', 'max:80'],
+            'radius' => ['required', 'in:sharp,soft,rounded'],
+            'mode' => ['required', 'in:light,dark'],
+            'harmony' => ['nullable', 'string', 'max:40'],
+            'colors' => ['required', 'array'],
+            'colors.primary' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'colors.secondary' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'colors.accent' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'colors.background' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'colors.text' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'application' => ['nullable', 'array'],
+            'application.name' => ['nullable', 'string', 'max:80'],
+            'application.category' => ['nullable', 'in:commerce,productivity,education,food,portfolio,content'],
+            'application.style' => ['nullable', 'in:modern,playful,elegant,natural,minimal'],
+            'application.pages' => ['nullable', 'array', 'max:12'],
+            'application.pages.*' => ['string', 'max:80'],
+            'application.features' => ['nullable', 'array', 'max:16'],
+            'application.features.*' => ['string', 'max:80'],
+            'application.aiMockup' => ['nullable', 'array'],
+            'currentPage' => ['nullable', 'string', 'max:80'],
+            'customHtml' => ['nullable', 'string', 'max:1000000'],
+            'customPages' => ['nullable', 'array', 'max:12'],
+            'customPages.*' => ['string', 'max:1000000'],
+            'paletteId' => ['nullable', 'integer', 'min:1'],
+            'created' => ['nullable', 'integer'],
+        ]);
+
+        return $input;
+    }
+
+    private function persist(Request $request, array $payload, ?int $projectId = null): array
+    {
+        $userId = $this->userId($request);
+        $now = now();
+        $app = $payload['application'] ?? [];
+        $categoryCode = $app['category'] ?? 'commerce';
+        $styleCode = $app['style'] ?? 'modern';
+        $typeCode = $payload['type'];
+        $categoryId = $this->lookup('app_categories', $categoryCode, self::CATEGORIES[$categoryCode] ?? $categoryCode);
+        $styleId = $this->lookup('design_styles', $styleCode, ucfirst($styleCode), 'Gaya desain aplikasi.');
+        $typeId = $this->lookup('website_types', $typeCode, ucfirst($typeCode), 'Jenis website proyek.');
+        $fontId = DB::table('fonts')->where('name', $payload['font'])->value('id');
+        if (!$fontId) {
+            $fontId = DB::table('fonts')->insertGetId([
+                'name' => $payload['font'], 'css_family' => $payload['font'], 'category' => 'sans-serif',
+                'is_active' => true, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+        }
+
+        return DB::transaction(function () use ($payload, $app, $categoryCode, $categoryId, $styleId, $typeId, $fontId, $userId, $projectId, $now): array {
+            $projectRow = [
+                'user_id' => $userId,
+                'app_category_id' => $categoryId,
+                'design_style_id' => $styleId,
+                'website_type_id' => $typeId,
+                'font_id' => $fontId,
+                'name' => $payload['name'],
+                'flow_status' => 'completed',
+                'updated_at' => $now,
+            ];
+
+            if ($projectId) {
+                $owned = DB::table('projects')->where('user_id', $userId)->where('id', $projectId)->exists();
+                abort_unless($owned, 404);
+                DB::table('projects')->where('user_id', $userId)->where('id', $projectId)->update($projectRow);
+                $id = $projectId;
+            } else {
+                $projectRow['created_at'] = $now;
+                $id = DB::table('projects')->insertGetId($projectRow);
+            }
+
+            $paletteId = $this->syncPalette($id, $userId, $payload['paletteId'] ?? null, $styleId, $payload['colors'], $now);
+            $snapshot = [
+                'id' => $id,
+                'name' => $payload['name'],
+                'brand' => $payload['brand'],
+                'logo' => $payload['logo'] ?? null,
+                'type' => $payload['type'],
+                'font' => $payload['font'],
+                'radius' => $payload['radius'],
+                'mode' => $payload['mode'],
+                'harmony' => $payload['harmony'] ?? 'analogous',
+                'colors' => $payload['colors'],
+                'application' => $app ?: null,
+                'currentPage' => $payload['currentPage'] ?? null,
+                'customHtml' => $payload['customHtml'] ?? null,
+                'customPages' => $payload['customPages'] ?? [],
+                'paletteId' => $paletteId,
+                'created' => $payload['created'] ?? $now->getTimestampMs(),
+                'updated' => $now->getTimestampMs(),
+            ];
+
+            $version = ((int) DB::table('project_versions')->where('project_id', $id)->max('version_number')) + 1;
+            DB::table('project_versions')->insert([
+                'project_id' => $id,
+                'version_number' => $version,
+                'created_by_user_id' => $userId,
+                'snapshot' => json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+                'note' => $version === 1 ? 'Proyek disimpan' : 'Perubahan proyek disimpan',
+                'created_at' => $now,
+            ]);
+
+            $this->syncProjectOptions($id, $categoryId, $categoryCode, $app);
+            DB::table('activity_logs')->insert([
+                'user_id' => $userId, 'project_id' => $id,
+                'action' => $version === 1 ? 'project_created' : 'project_updated',
+                'metadata' => json_encode(['name' => $payload['name'], 'version' => $version], JSON_UNESCAPED_UNICODE),
+                'created_at' => $now,
+            ]);
+
+            return $snapshot;
+        });
+    }
+
+    private function syncProjectOptions(int $projectId, int $categoryId, string $categoryCode, array $app): void
+    {
+        $now = now();
+        $pageRows = [];
+        foreach (array_values(array_unique($app['pages'] ?? [])) as $order => $name) {
+            $code = Str::limit($categoryCode.'_'.Str::slug($name, '_'), 40, '');
+            DB::table('page_options')->insertOrIgnore([
+                'app_category_id' => $categoryId, 'code' => $code, 'name' => $name,
+                'sort_order' => $order, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+            $pageId = DB::table('page_options')->where('app_category_id', $categoryId)->where('code', $code)->value('id');
+            if ($pageId) {
+                $aiPage = collect($app['aiMockup']['pages'] ?? [])->firstWhere('name', $name);
+                $pageRows[] = [
+                    'project_id' => $projectId, 'page_option_id' => $pageId, 'sort_order' => $order,
+                    'slug' => Str::limit(Str::slug($name), 100, ''),
+                    'ui_schema' => $aiPage ? json_encode($aiPage, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
+                    'created_at' => $now, 'updated_at' => $now,
+                ];
+            }
+        }
+        DB::table('projects_pages')->where('project_id', $projectId)->delete();
+        if ($pageRows) DB::table('projects_pages')->insert($pageRows);
+
+        $featureIds = [];
+        foreach (array_values(array_unique($app['features'] ?? [])) as $order => $name) {
+            $code = Str::limit($categoryCode.'_'.Str::slug($name, '_'), 40, '');
+            DB::table('feature_options')->insertOrIgnore([
+                'app_category_id' => $categoryId, 'code' => $code, 'name' => $name,
+                'sort_order' => $order, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+            $featureId = DB::table('feature_options')->where('app_category_id', $categoryId)->where('code', $code)->value('id');
+            if ($featureId) $featureIds[] = ['project_id' => $projectId, 'feature_option_id' => $featureId, 'created_at' => $now, 'updated_at' => $now];
+        }
+        DB::table('project_features')->where('project_id', $projectId)->delete();
+        if ($featureIds) DB::table('project_features')->insertOrIgnore($featureIds);
+    }
+
+    private function syncPalette(int $projectId, int $userId, ?int $paletteId, int $styleId, array $colors, $now): int
+    {
+        if (!$paletteId) {
+            $currentPaletteId = DB::table('project_palettes')->where('project_id', $projectId)->value('palette_id');
+            if ($currentPaletteId) {
+                $storedColors = DB::table('palette_colors')->where('palette_id', $currentPaletteId)->pluck('hex_value', 'role')->all();
+                $sameColors = true;
+                foreach ($colors as $role => $hex) if (strtoupper($storedColors[$role] ?? '') !== strtoupper($hex)) $sameColors = false;
+                if ($sameColors) $paletteId = (int) $currentPaletteId;
+            }
+        } else {
+            $storedColors = DB::table('palette_colors')->where('palette_id', $paletteId)->pluck('hex_value', 'role')->all();
+            foreach ($colors as $role => $hex) {
+                if (strtoupper($storedColors[$role] ?? '') !== strtoupper($hex)) {
+                    $paletteId = null;
+                    break;
+                }
+            }
+        }
+        DB::table('project_palettes')->where('project_id', $projectId)->delete();
+        if (!$paletteId) {
+            $paletteId = DB::table('palettes')->insertGetId([
+                'user_id' => $userId, 'design_style_id' => $styleId, 'name' => 'Palet proyek', 'source' => 'custom',
+                'created_at' => $now, 'updated_at' => $now,
+            ]);
+            $rows = [];
+            foreach ($colors as $role => $hex) $rows[] = ['palette_id' => $paletteId, 'role' => $role, 'hex_value' => strtoupper($hex), 'created_at' => $now, 'updated_at' => $now];
+            DB::table('palette_colors')->insert($rows);
+        } else {
+            $ownsPalette = DB::table('palettes')->where('id', $paletteId)->where(function ($query) use ($userId): void {
+                $query->whereNull('user_id')->orWhere('user_id', $userId);
+            })->exists();
+            if (!$ownsPalette) throw ValidationException::withMessages(['paletteId' => 'Palet tidak tersedia untuk akun ini.']);
+        }
+        DB::table('project_palettes')->insert([
+            'project_id' => $projectId, 'palette_id' => $paletteId,
+            'is_selected' => true, 'selected_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        return (int) $paletteId;
+    }
+
+    private function lookup(string $table, string $code, string $name, ?string $description = null): int
+    {
+        $now = now();
+        $row = ['code' => $code, 'name' => $name, 'is_active' => true, 'created_at' => $now, 'updated_at' => $now];
+        if ($table === 'design_styles' || $table === 'website_types') $row['description'] = $description;
+        DB::table($table)->insertOrIgnore($row);
+        return (int) DB::table($table)->where('code', $code)->value('id');
+    }
+
+    private function legacyPayload(array $legacy): array
+    {
+        $type = in_array($legacy['type'] ?? null, ['landing', 'ecommerce', 'saas', 'portfolio', 'blog', 'dashboard'], true) ? $legacy['type'] : 'landing';
+        $colors = is_array($legacy['colors'] ?? null) ? $legacy['colors'] : [];
+        $fallbacks = ['primary' => '#456B78', 'secondary' => '#A8C0BF', 'accent' => '#D28D6E', 'background' => '#F6F7F5', 'text' => '#29373A'];
+        foreach ($fallbacks as $role => $fallback) if (!is_string($colors[$role] ?? null) || !preg_match('/^#[0-9A-Fa-f]{6}$/', $colors[$role])) $colors[$role] = $fallback;
+        return [
+            'name' => mb_substr((string) ($legacy['name'] ?? $legacy['brand'] ?? 'Proyek lama'), 0, 120),
+            'brand' => mb_substr((string) ($legacy['brand'] ?? $legacy['name'] ?? 'Aplikasi Baru'), 0, 80),
+            'logo' => $legacy['logo'] ?? null, 'type' => $type,
+            'font' => mb_substr((string) ($legacy['font'] ?? 'Inter'), 0, 80),
+            'radius' => in_array($legacy['radius'] ?? null, ['sharp', 'soft', 'rounded'], true) ? $legacy['radius'] : 'rounded',
+            'mode' => in_array($legacy['mode'] ?? null, ['light', 'dark'], true) ? $legacy['mode'] : 'light',
+            'harmony' => $legacy['harmony'] ?? 'analogous', 'colors' => $colors,
+            'application' => is_array($legacy['application'] ?? null) ? $legacy['application'] : [],
+            'currentPage' => $legacy['currentPage'] ?? null, 'customHtml' => $legacy['customHtml'] ?? null,
+            'customPages' => is_array($legacy['customPages'] ?? null) ? $legacy['customPages'] : [],
+            'paletteId' => null, 'created' => (int) ($legacy['created'] ?? round(microtime(true) * 1000)),
+        ];
+    }
+
+    private function userId(Request $request): int
+    {
+        return (int) $request->session()->get('uig_user_id');
+    }
+}

@@ -78,52 +78,39 @@ const Store = {
   }
 };
 
-/* ---------- Demo credentials for the login form ---------- */
-const DEMO_ACCOUNT = { email: 'demo@uigenesis.id', password: 'demo123', name: 'Demo Designer' };
-
 /* ---------- Projects ---------- */
 const Projects = {
-  all() { return Store.get('uig_projects', []); },
-  save(list) { Store.set('uig_projects', list); },
+  list: Array.isArray(window.UIGENESIS_PROJECTS) ? window.UIGENESIS_PROJECTS : [],
+  all() { return this.list; },
+  save(list) { this.list = Array.isArray(list) ? list : []; },
   upsert(p) {
     const list = Projects.all();
     const i = list.findIndex(x => x.id === p.id);
     if (i >= 0) list[i] = p; else list.unshift(p);
-    Projects.save(list);
+    Projects.save([...list]);
     return p;
   },
-  remove(id) { Projects.save(Projects.all().filter(p => p.id !== id)); },
-  get(id) { return Projects.all().find(p => p.id === id); }
+  remove(id) { Projects.save(Projects.all().filter(p => String(p.id) !== String(id))); },
+  get(id) { return Projects.all().find(p => String(p.id) === String(id)); }
 };
 
 const Stats = {
-  get() { return Store.get('uig_stats', { palettes: 0, exports: 0, mockups: 0 }); },
-  bump(key, n = 1) {
-    const s = Stats.get();
+  values: { palettes: 0, exports: 0, mockups: 0, ...(window.UIGENESIS_STATS || {}) },
+  get() { return this.values; },
+  bump(key, n = 1, metadata = {}) {
+    const s = { ...Stats.get() };
     s[key] = (s[key] || 0) + n;
-    Store.set('uig_stats', s);
+    Stats.values = s;
+    const endpoint = window.UIGENESIS_ENDPOINTS?.activity;
+    const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    if (endpoint) fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token },
+      body: JSON.stringify({ type: key, project_id: metadata.project_id || null, metadata })
+    }).catch(() => {});
     return s;
   }
 };
-
-function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
-
-function seedProjects() {
-  const now = Date.now(), day = 864e5;
-  const samples = [
-    { name: 'Kopi Senja — Landing', type: 'landing', font: 'Poppins', radius: 'rounded', mode: 'light',
-      colors: { primary: '#8b5a2b', secondary: '#d4a373', accent: '#e76f51', background: '#fdf8f3', text: '#2b1d12' }, t: now - day * 1 },
-    { name: 'Batik Store', type: 'ecommerce', font: 'Inter', radius: 'soft', mode: 'light',
-      colors: { primary: '#1d4ed8', secondary: '#0ea5e9', accent: '#f59e0b', background: '#f8fafc', text: '#0f172a' }, t: now - day * 3 },
-    { name: 'Finora Analytics', type: 'saas', font: 'Space Grotesk', radius: 'soft', mode: 'dark',
-      colors: { primary: '#7c5cff', secondary: '#22d3ee', accent: '#f472b6', background: '#0e0c1d', text: '#ecebf7' }, t: now - day * 5 }
-  ];
-  const existing = Projects.all();
-  samples.forEach(s => existing.push({ id: uid(), brand: s.name.split(' —')[0], harmony: 'analogous', created: s.t, updated: s.t, ...s }));
-  Projects.save(existing);
-  const st = Stats.get();
-  if (!st.palettes) Store.set('uig_stats', { palettes: 18, exports: 4, mockups: 9 });
-}
 
 /* ---------- UI helpers ---------- */
 function toast(msg, type = 'ok') {

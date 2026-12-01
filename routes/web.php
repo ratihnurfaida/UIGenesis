@@ -2,9 +2,15 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AiPaletteController;
+use App\Http\Controllers\AiMockupController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MockupUsageController;
+use App\Http\Controllers\StorePaletteController;
+use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\UserDraftController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ActivityController;
 use Illuminate\Support\Facades\Route;
 
 // Halaman publik
@@ -22,5 +28,15 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth.sess
 Route::middleware('auth.session')->group(function (): void {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::post('/ai/palette', AiPaletteController::class)->name('ai.palette');
+    Route::post('/palettes', StorePaletteController::class)->name('palettes.store');
+    Route::post('/projects', [ProjectController::class, 'store'])->name('projects.store');
+    Route::put('/projects/{project}', [ProjectController::class, 'update'])->whereNumber('project')->name('projects.update');
+    Route::delete('/projects/{project}', [ProjectController::class, 'destroy'])->whereNumber('project')->name('projects.destroy');
+    Route::delete('/projects', [ProjectController::class, 'destroyAll'])->name('projects.destroy-all');
+    Route::post('/projects/import-legacy', [ProjectController::class, 'importLegacy'])->name('projects.import-legacy');
+    Route::put('/user-draft', [UserDraftController::class, 'update'])->name('user-draft.update');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/activity', [ActivityController::class, 'store'])->name('activity.store');
+    Route::post('/ai/mockup', AiMockupController::class)->name('ai.mockup');
     Route::post('/mockup-usage', [MockupUsageController::class, 'consume'])->name('mockup-usage.consume');
 });

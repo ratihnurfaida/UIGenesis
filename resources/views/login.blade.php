@@ -26,7 +26,7 @@
 
   <div class="auth-form-wrap">
     <div class="auth-form">
-      <h1>Selamat datang kembali 👋</h1>
+      <h1>Selamat Datang</h1>
       <p>Masuk ke akun UIGenesis Anda untuk melanjutkan.</p>
       @if (session('status'))<div class="demo-box" role="status" style="margin:0 0 18px;color:var(--ink-2)">{{ session('status') }}@if (config('mail.default') === 'log')<br><small>Langkah login: buka storage/logs/laravel.log, cari pesan “Verifikasi akun UIGenesis”, klik tautannya, lalu masuk lagi dengan email dan password akun.</small>@endif</div>@endif
 

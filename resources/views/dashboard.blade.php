@@ -137,7 +137,7 @@
                 <div class="community-palette-editor" id="communityPaletteEditor" hidden></div>
               </div>
               <button class="btn btn-ghost btn-block" id="backToBriefBtn" type="button">Ubah kebutuhan aplikasi</button>
-              <button class="btn btn-dark btn-block" id="prepareDesignBtn" type="button" disabled>Lanjut: Generate Desain</button>
+              <button class="btn btn-dark btn-block" id="prepareDesignBtn" type="button" data-save-endpoint="{{ route('palettes.store') }}" disabled>Generate Desain</button>
             </div>
 
             <div class="panel-sec" id="designSection" hidden>
@@ -145,7 +145,7 @@
               <p class="muted">Pastikan informasi dan palet sudah sesuai sebelum membuat mockup. Anda bisa kembali untuk mengganti palet.</p>
               <div id="designSummary"></div>
               <button class="btn btn-ghost btn-block" id="backToPaletteBtn" type="button">Kembali pilih palet</button>
-              <button class="btn btn-dark btn-block" id="buildAppBtn" type="button">Lanjut: Generate Mockup</button>
+              <button class="btn btn-dark btn-block" id="buildAppBtn" type="button" data-ai-endpoint="{{ route('ai.mockup') }}">Generate Desain</button>
             </div>
 
             <div id="editControls" hidden>
@@ -303,7 +303,21 @@
   </div>
 </div>
 
-<script>window.UIGENESIS_USER = @json($user);</script>
+<script>
+  window.UIGENESIS_USER = @json($user);
+  window.UIGENESIS_PROJECTS = @json($projects);
+  window.UIGENESIS_DRAFT = @json($draft);
+  window.UIGENESIS_STATS = @json($stats);
+  window.UIGENESIS_ENDPOINTS = {
+    projects: @json(route('projects.store')),
+    projectBase: @json(url('/projects')),
+    legacyImport: @json(route('projects.import-legacy')),
+    draft: @json(route('user-draft.update')),
+    profile: @json(route('profile.update')),
+    activity: @json(route('activity.store')),
+    exportAll: @json(route('projects.destroy-all'))
+  };
+</script>
 <script src="{{ asset('assets/js/app.js') }}"></script>
 <script src="{{ asset('assets/js/mockups.js') }}?v={{ filemtime(public_path('assets/js/mockups.js')) }}"></script>
 <script src="{{ asset('assets/js/prototype-pages/home.js') }}"></script>

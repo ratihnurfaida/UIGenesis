@@ -289,6 +289,43 @@ const MOCKUP_CSS = `
 .proto-card p,.proto-copy{color:var(--muted)}
 .proto-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0;border-bottom:1px solid var(--border)}
 .proto-summary{max-width:650px;margin:24px auto;padding:24px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}
+.ai-content-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;max-width:900px;margin:0 auto}
+.ai-content-card{padding:18px;border:1px solid var(--border);border-radius:var(--r);background:var(--card);box-shadow:0 12px 30px rgba(18,24,40,.06)}
+.ai-content-visual{height:170px;border-radius:calc(var(--r) - 6px);display:grid;place-items:center;margin-bottom:16px;background:linear-gradient(135deg,var(--p-soft),var(--s-soft),var(--a-soft));color:var(--p);font-size:36px;font-weight:800}
+.ai-product-art{position:relative;overflow:hidden;background:radial-gradient(circle at 72% 25%,var(--a-soft),transparent 24%),linear-gradient(135deg,var(--p-soft),var(--s-soft))}
+.ai-art-shape{width:42%;height:64%;border-radius:24px;background:linear-gradient(145deg,var(--p),var(--s));box-shadow:22px 18px 0 rgba(255,255,255,.42);transform:rotate(-12deg)}
+.ai-art-spark{position:absolute;top:18%;right:22%;color:var(--a);font-size:30px}
+.ai-product-art.art-1 .ai-art-shape{width:48%;height:48%;border-radius:50% 50% 18px 18px;transform:rotate(8deg);background:linear-gradient(145deg,var(--s),var(--a))}
+.ai-product-art.art-2 .ai-art-shape{width:55%;height:42%;border-radius:18px;transform:rotate(-5deg);background:linear-gradient(145deg,var(--a),var(--p))}
+.ai-product-art.art-3 .ai-art-shape{width:38%;height:62%;border-radius:50px 50px 18px 18px;transform:rotate(10deg);background:linear-gradient(145deg,var(--p),var(--a))}
+.ai-content-card h3{margin:0 0 8px}.ai-content-label{display:inline-flex;border-radius:999px;padding:5px 10px;background:var(--p-soft);color:var(--p);font-size:12px;font-weight:700}
+.ai-course-list{display:grid;gap:12px;max-width:850px;margin:0 auto}
+.ai-course-row{display:grid;grid-template-columns:54px 1fr auto;gap:16px;align-items:center;padding:16px 20px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}
+.ai-course-number{width:48px;height:48px;display:grid;place-items:center;border-radius:14px;background:var(--p-soft);color:var(--p);font-weight:800}
+.ai-workspace{max-width:900px;margin:0 auto;padding:20px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface)}
+.ai-workspace-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.ai-workspace-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ai-work-item{padding:18px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}
+.ai-article-list{display:grid;gap:16px;max-width:850px;margin:0 auto}
+.ai-article-row{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:center;padding:14px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}
+.ai-article-visual{height:110px;border-radius:12px;background:linear-gradient(135deg,var(--s-soft),var(--p-soft));display:grid;place-items:center;color:var(--p);font-weight:800;font-size:26px}
+.ai-page{max-width:1080px;margin:0 auto;padding:48px 32px 76px}
+.ai-page-heading{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:28px}
+.ai-page-heading h1{font-size:40px;margin:10px 0}.ai-page-heading p{max-width:620px;color:var(--muted)}
+.ai-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 22px;padding:14px 16px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}
+.ai-filter-row{display:flex;gap:8px;flex-wrap:wrap}.ai-filter{padding:8px 12px;border-radius:999px;background:var(--surface);font-size:13px;color:var(--muted)}.ai-filter.active{background:var(--p-soft);color:var(--p);font-weight:700}
+.ai-detail-layout,.ai-checkout-layout,.ai-cart-layout{display:grid;grid-template-columns:1.1fr .9fr;gap:30px;align-items:start}
+.ai-detail-art{min-height:460px;border-radius:var(--r);background:radial-gradient(circle at 68% 32%,var(--a-soft),transparent 28%),linear-gradient(135deg,var(--p-soft),var(--s-soft));display:grid;place-items:center;overflow:hidden;position:relative}
+.ai-detail-art::before{content:"";width:48%;aspect-ratio:1;border-radius:28% 72% 56% 44%;background:linear-gradient(145deg,var(--p),var(--s));box-shadow:32px 28px 0 rgba(255,255,255,.35);transform:rotate(-12deg)}
+.ai-detail-panel,.ai-order-panel{padding:26px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}
+.ai-price{font-size:28px;font-weight:800;margin:18px 0}.ai-cart-list{padding:22px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}
+.ai-cart-item{display:grid;grid-template-columns:76px 1fr auto;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid var(--border)}
+.ai-cart-thumb{height:68px;border-radius:14px;background:linear-gradient(135deg,var(--p-soft),var(--s-soft));display:grid;place-items:center;color:var(--p);font-size:22px;font-weight:800}
+.ai-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.ai-form-field{display:grid;gap:7px}.ai-form-field.full{grid-column:1/-1}.ai-form-field label{font-size:13px;font-weight:700}.ai-form-field span{height:44px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
+.ai-checkout-layout{grid-template-columns:1.2fr .8fr}.ai-order-panel{position:sticky;top:20px}
+.ai-hero-scene{min-height:350px;border-radius:var(--r);padding:24px;background:radial-gradient(circle at 80% 15%,var(--a-soft),transparent 26%),linear-gradient(145deg,var(--p-soft),var(--s-soft));display:flex;align-items:end;overflow:hidden}
+.ai-home-hero{padding:40px 0 64px;gap:36px}.ai-home-section{padding:20px 0 40px}.ai-home-section .ai-page-heading{margin-bottom:20px}
+.ai-hero-product{width:100%;padding:22px;border:1px solid rgba(255,255,255,.7);border-radius:18px;background:rgba(255,255,255,.76);backdrop-filter:blur(10px);box-shadow:0 24px 50px rgba(18,24,40,.12)}
+.ai-hero-product small{color:var(--p);font-weight:800;text-transform:uppercase;letter-spacing:.08em}.ai-hero-product h3{font-size:24px;margin:10px 0}
 .proto-form{display:grid;gap:14px;margin-top:20px}
 .proto-form label{display:grid;gap:6px;font-size:13px;font-weight:600}
 .proto-form input{padding:12px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg)}
@@ -301,6 +338,9 @@ const MOCKUP_CSS = `
   .mk-hero{padding:56px 0;gap:40px}
   .mk-g3,.mk-g4,.mk-kpi{grid-template-columns:repeat(2,1fr)}
   .proto-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ai-content-grid,.ai-workspace-list{grid-template-columns:1fr}
+  .ai-detail-layout,.ai-checkout-layout,.ai-cart-layout{grid-template-columns:1fr}
+  .ai-page-heading{display:block}.ai-order-panel{position:static}
   .mk-app{grid-template-columns:1fr}
   .mk-aside{display:none}
   .mk-price.hot{transform:none}
@@ -328,6 +368,10 @@ const MOCKUP_CSS = `
   .proto-main{padding:38px 18px 54px;min-height:520px}
   .proto-heading h1{font-size:32px}
   .proto-grid{grid-template-columns:1fr}
+  .ai-course-row{grid-template-columns:42px 1fr}.ai-course-row .mk-btn{grid-column:2}
+  .ai-article-row{grid-template-columns:1fr}.ai-article-visual{height:150px}
+  .ai-page{padding:34px 18px 54px}.ai-page-heading h1{font-size:32px}.ai-form-grid{grid-template-columns:1fr}.ai-form-field.full{grid-column:auto}
+  .ai-cart-item{grid-template-columns:60px 1fr}.ai-cart-item strong{grid-column:2}.ai-detail-art{min-height:300px}
   .proto-detail-grid{grid-template-columns:1fr}
   .mk-foot{padding:30px 18px}
 }
@@ -356,7 +400,8 @@ window.UIGenesisPrototypeUtils = {
   products: [['Produk pilihan', 'Rp125.000'], ['Favorit pelanggan', 'Rp189.000'], ['Koleksi terbaru', 'Rp249.000']],
   go(st, name, label, className = 'mk-btn') {
     const pages = st.application?.pages?.length ? st.application.pages : ['Home'];
-    const target = pages.includes(name) ? name : pages[0];
+    if (!pages.includes(name)) return '';
+    const target = name;
     return `<a href="#" class="${className}" data-proto-goto="${esc(target)}">${label}</a>`;
   },
   frame(st, content) {
@@ -528,7 +573,68 @@ ${mkFoot(b, st.logo)}`
 };
 
 /* ---------- Dispatcher prototype: isi tiap layar ada di file tersendiri ---------- */
+function renderAiPrototypePage(st, pageName, page) {
+  const ui = window.UIGenesisPrototypeUtils;
+  const safe = value => esc(String(value || ''));
+  const pageNames = st.application?.pages || [];
+  const findPage = pattern => pageNames.find(name => pattern.test(String(name))) || null;
+  const detailTarget = findPage(/detail|rincian|informasi/i);
+  const listingTarget = findPage(/product|catalog|course|menu|portfolio|project|explore|feed|artikel|katalog|kelas/i);
+  const cartTarget = findPage(/cart|keranjang|basket/i);
+  const checkoutTarget = findPage(/checkout|payment|pembayaran/i);
+  const linkTo = (target, label, className = 'mk-btn') => target ? ui.go(st, target, safe(label), className) : '';
+  const category = st.application?.category || 'commerce';
+  const pageKey = String(pageName).toLowerCase();
+  const isCart = /cart|keranjang|basket/.test(pageKey);
+  const isCheckout = /checkout|payment|pembayaran/.test(pageKey);
+  const isDetail = /detail|product detail|course detail/.test(pageKey);
+  const isListing = /product|catalog|course|menu|portfolio|project|explore|feed|artikel/.test(pageKey);
+  const isProfile = /profile|profil|account|akun|setting|pengaturan/.test(pageKey);
+  const items = page.sections.flatMap(section => section.items || []).slice(0, 4);
+  const contentCards = items.map((item, index) => ({
+    title: safe(item.title),
+    number: String(index + 1).padStart(2, '0'),
+  }));
+  const section = page.sections[0] || { title: page.title, description: '', items: [] };
+  const heading = `<div class="ai-page-heading"><div><span class="mk-badge"><i></i>${safe(page.eyebrow)}</span><h1>${safe(page.title)}</h1><p>${safe(page.description)}</p></div>${!isCart && !isCheckout && !isProfile ? linkTo(listingTarget || detailTarget, page.cta_label, 'mk-btn ghost') : ''}</div>`;
+  const art = index => `<div class="ai-content-visual ai-product-art art-${index % 4}"><span class="ai-art-shape"></span><span class="ai-art-spark">✦</span></div>`;
+  const productCards = contentCards.map((card, index) => `<article class="ai-content-card">${art(index)}<span class="ai-content-label">${category === 'food' ? 'Menu pilihan' : category === 'education' ? 'Kelas pilihan' : category === 'portfolio' ? `Proyek ${card.number}` : 'Pilihan untuk Anda'}</span><h3>${card.title}</h3>${linkTo(detailTarget || listingTarget, category === 'education' ? 'Lihat kelas' : category === 'portfolio' ? 'Lihat proyek' : 'Lihat detail', 'mk-btn sm')}</article>`).join('');
+  let body;
+
+  if (isCart) {
+    body = `<main class="ai-page">${heading}<div class="ai-cart-layout"><section class="ai-cart-list"><h2>${safe(section.title)}</h2>${contentCards.map((card, index) => `<div class="ai-cart-item"><div class="ai-cart-thumb">${String(index + 1).padStart(2, '0')}</div><div><strong>${card.title}</strong><p class="proto-copy">${category === 'food' ? 'Menu yang dipilih' : 'Produk yang dipilih'}</p></div><button class="mk-btn ghost sm" type="button">Ubah</button></div>`).join('')}</section><aside class="ai-order-panel"><span class="ai-content-label">Ringkasan</span><h2>Pesanan Anda</h2><div class="proto-row"><span>Jumlah item</span><strong>${contentCards.length}</strong></div><div class="proto-row"><span>Pengiriman</span><span>Dihitung saat checkout</span></div><div class="proto-row"><strong>Total</strong><strong>—</strong></div>${linkTo(checkoutTarget, 'Lanjut ke pembayaran')}</aside></div></main>`;
+  } else if (isCheckout) {
+    body = `<main class="ai-page">${heading}<div class="ai-checkout-layout"><section class="ai-detail-panel"><h2>Informasi pemesan</h2><div class="ai-form-grid"><div class="ai-form-field"><label>Nama lengkap</label><span></span></div><div class="ai-form-field"><label>Email</label><span></span></div><div class="ai-form-field full"><label>Alamat</label><span></span></div><div class="ai-form-field"><label>Kota</label><span></span></div><div class="ai-form-field"><label>Kode pos</label><span></span></div></div><h2 style="margin-top:28px">Metode pembayaran</h2><div class="ai-filter-row"><span class="ai-filter active">Transfer bank</span><span class="ai-filter">E-wallet</span></div></section><aside class="ai-order-panel"><span class="ai-content-label">${safe(section.title)}</span><h2>Ringkasan pesanan</h2>${contentCards.map(card => `<div class="proto-row"><span>${card.title}</span><span>—</span></div>`).join('')}<div class="proto-row"><strong>Total pembayaran</strong><strong>—</strong></div><button class="mk-btn" type="button">Konfirmasi pesanan</button></aside></div></main>`;
+  } else if (isDetail) {
+    body = `<main class="ai-page">${heading}<div class="ai-detail-layout"><div class="ai-detail-art"><span class="ai-art-shape"></span><span class="ai-art-spark">✦</span></div><article class="ai-detail-panel"><span class="ai-content-label">${category === 'food' ? 'Menu unggulan' : category === 'education' ? 'Kelas pilihan' : 'Informasi pilihan'}</span><h2>${safe(section.title)}</h2><p>${safe(section.description || page.description)}</p><div class="ai-price">${category === 'education' ? 'Materi lengkap' : 'Detail produk'}</div><ul><li>${safe(contentCards[0]?.title || section.title)}</li><li>${safe(contentCards[1]?.title || page.title)}</li></ul>${linkTo(cartTarget, category === 'education' ? 'Mulai belajar' : 'Tambahkan pilihan')}</article></div></main>`;
+  } else if (isProfile) {
+    body = `<main class="ai-page">${heading}<section class="ai-detail-panel"><h2>${safe(section.title)}</h2><div class="ai-form-grid"><div class="ai-form-field"><label>Nama</label><span></span></div><div class="ai-form-field"><label>Email</label><span></span></div><div class="ai-form-field full"><label>${safe(contentCards[0]?.title || 'Preferensi akun')}</label><span></span></div></div></section></main>`;
+  } else if (isListing) {
+    const listing = category === 'education'
+      ? `<div class="ai-course-list">${contentCards.map(card => `<article class="ai-course-row"><span class="ai-course-number">${card.number}</span><div><h3>${card.title}</h3><span class="proto-copy">Kelas yang disusun sesuai kebutuhan Anda</span></div>${linkTo(detailTarget || listingTarget, 'Lihat kelas', 'mk-btn sm')}</article>`).join('')}</div>`
+      : category === 'productivity'
+        ? `<div class="ai-workspace"><div class="ai-workspace-top"><strong>${safe(section.title)}</strong><span class="ai-content-label">Ruang kerja</span></div><div class="ai-workspace-list">${contentCards.map(card => `<article class="ai-work-item"><span class="ai-content-label">Tugas ${card.number}</span><h3>${card.title}</h3>${linkTo(detailTarget || listingTarget, 'Buka tugas', 'mk-btn ghost sm')}</article>`).join('')}</div></div>`
+        : category === 'content'
+          ? `<div class="ai-article-list">${contentCards.map((card, index) => `<article class="ai-article-row">${art(index)}<div><span class="ai-content-label">Artikel pilihan</span><h3>${card.title}</h3><p>${safe(page.description)}</p>${linkTo(detailTarget || listingTarget, 'Baca artikel', 'mk-btn ghost sm')}</div></article>`).join('')}</div>`
+          : `<div class="ai-content-grid">${productCards}</div>`;
+    body = `<main class="ai-page">${heading}<div class="ai-toolbar"><div class="ai-filter-row"><span class="ai-filter active">Semua</span><span class="ai-filter">${category === 'education' ? 'Terbaru' : 'Populer'}</span><span class="ai-filter">Rekomendasi</span></div><span class="proto-copy">${contentCards.length} pilihan</span></div><h2 style="margin:0 0 20px">${safe(section.title)}</h2>${listing}</main>`;
+  } else {
+    const homeVisual = `<div class="ai-hero-scene"><article class="ai-hero-product"><small>${category === 'food' ? 'Menu hari ini' : category === 'education' ? 'Pilihan kelas' : 'Pilihan unggulan'}</small><h3>${safe(contentCards[0]?.title || section.title)}</h3><p>${safe(page.description)}</p><span class="ai-content-label">${safe(st.brand)}</span></article></div>`;
+    const homeItems = category === 'productivity'
+      ? `<div class="ai-workspace"><div class="ai-workspace-top"><strong>${safe(section.title)}</strong><span class="ai-content-label">Ringkasan</span></div><div class="ai-workspace-list">${contentCards.map(card => `<article class="ai-work-item"><span class="ai-content-label">Rencana ${card.number}</span><h3>${card.title}</h3>${linkTo(detailTarget || listingTarget, 'Lihat detail', 'mk-btn ghost sm')}</article>`).join('')}</div></div>`
+      : category === 'content'
+        ? `<div class="ai-article-list">${contentCards.map((card, index) => `<article class="ai-article-row">${art(index)}<div><span class="ai-content-label">Bacaan pilihan</span><h3>${card.title}</h3><p>${safe(page.description)}</p></div></article>`).join('')}</div>`
+        : `<div class="ai-content-grid">${productCards}</div>`;
+    body = `<main class="ai-page"><section class="mk-hero ai-home-hero"><div><span class="mk-badge"><i></i>${safe(page.eyebrow)}</span><h1>${safe(page.title)}</h1><p class="lead">${safe(page.description)}</p><div class="mk-row">${linkTo(listingTarget || detailTarget, page.cta_label)}</div></div>${homeVisual}</section><section class="ai-home-section"><div class="ai-page-heading"><div><span class="ai-content-label">${safe(page.eyebrow)}</span><h2>${safe(section.title)}</h2></div></div>${homeItems}</section></main>`;
+  }
+
+  return ui.frame(st, body);
+}
+
 function renderPrototypePage(st, pageName) {
+  const aiPage = st.application?.aiMockup?.pages?.find(page => page.name === pageName);
+  if (aiPage) return renderAiPrototypePage(st, pageName, aiPage);
+
   const pages = window.UIGenesisPrototypePages || {};
   const renderPage = pages[pageName] || pages.Generic || pages.Home;
   return renderPage ? renderPage(st, window.UIGenesisPrototypeUtils, pageName) : '';

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use JsonException;
 use Throwable;
@@ -36,6 +37,7 @@ class AiPaletteController
             $input['style'],
             $schema,
         );
+        $startedAt = now();
 
         try {
             $response = Http::withToken($apiToken)
@@ -46,6 +48,7 @@ class AiPaletteController
                         ['role' => 'system', 'content' => 'Kamu adalah desainer UI/UX. Ikuti instruksi dan keluarkan JSON saja.'],
                         ['role' => 'user', 'content' => $prompt],
                     ],
+                    'response_format' => ['type' => 'json_object'],
                 ]);
 
             if (!$response->successful()) {
@@ -57,11 +60,14 @@ class AiPaletteController
             }
 
             $content = $response->json('result.response');
-            if (!is_string($content)) {
+            if (is_array($content)) {
+                $decoded = $content;
+            } elseif (is_string($content)) {
+                $decoded = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
+            } else {
                 return response()->json(['message' => 'Respons Workers AI tidak sesuai format.'], 502);
             }
 
-            $decoded = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
             $palettes = $decoded['palettes'] ?? null;
             if (!is_array($palettes) || count($palettes) !== 3) {
                 return response()->json(['message' => 'AI belum menghasilkan tiga palet yang valid. Coba lagi.'], 502);
@@ -80,11 +86,62 @@ class AiPaletteController
                 }
             }
 
+            $styleNames = [
+                'modern' => 'Modern', 'playful' => 'Ceria & ekspresif', 'elegant' => 'Elegan',
+                'natural' => 'Natural', 'minimal' => 'Minimalis',
+            ];
+            $now = now();
+            $styleCode = in_array($input['style'], array_keys($styleNames), true) ? $input['style'] : 'modern';
+            DB::table('design_styles')->insertOrIgnore([
+                'code' => $styleCode, 'name' => $styleNames[$styleCode],
+                'description' => 'Gaya palet yang diminta pengguna.', 'is_active' => true,
+                'created_at' => $now, 'updated_at' => $now,
+            ]);
+            $styleId = DB::table('design_styles')->where('code', $styleCode)->value('id');
+            $userId = (int) $request->session()->get('uig_user_id');
+            $palettes = DB::transaction(function () use ($palettes, $roles, $styleId, $userId, $now): array {
+                foreach ($palettes as &$palette) {
+                    $palette['id'] = DB::table('palettes')->insertGetId([
+                        'user_id' => $userId, 'design_style_id' => $styleId,
+                        'name' => mb_substr(trim($palette['name']), 0, 80), 'source' => 'ai',
+                        'created_at' => $now, 'updated_at' => $now,
+                    ]);
+                    $rows = [];
+                    foreach ($roles as $role) $rows[] = [
+                        'palette_id' => $palette['id'], 'role' => $role,
+                        'hex_value' => strtoupper($palette['colors'][$role]), 'created_at' => $now, 'updated_at' => $now,
+                    ];
+                    DB::table('palette_colors')->insert($rows);
+                }
+                unset($palette);
+                return $palettes;
+            });
+
+            DB::table('generation_runs')->insert([
+                'user_id' => $userId,
+                'project_id' => null,
+                'generation_type' => 'palette',
+                'provider' => 'cloudflare-workers-ai',
+                'model' => $model,
+                'status' => 'completed',
+                'consumes_quota' => false,
+                'request_payload' => json_encode(['app_name' => $input['app_name'] ?? 'Aplikasi Baru', 'category' => $input['category'], 'style' => $input['style']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'response_payload' => json_encode($palettes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'started_at' => $startedAt,
+                'finished_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
             return response()->json(['palettes' => $palettes]);
-        } catch (ConnectionException|JsonException $exception) {
+        } catch (ConnectionException $exception) {
             report($exception);
 
             return response()->json(['message' => 'Tidak dapat menghubungi Workers AI saat ini. Coba lagi.'], 502);
+        } catch (JsonException $exception) {
+            report($exception);
+
+            return response()->json(['message' => 'Workers AI mengirim respons yang bukan JSON valid. Coba generate lagi.'], 502);
         } catch (Throwable $exception) {
             report($exception);
 

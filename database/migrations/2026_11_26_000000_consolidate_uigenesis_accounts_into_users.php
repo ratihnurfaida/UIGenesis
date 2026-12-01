@@ -11,7 +11,7 @@ return new class extends Migration
     public function up(): void
     {
         $missingColumns = array_filter(
-            ['name', 'verification_token_hash', 'verification_expires_at', 'mockups_used', 'plan'],
+            ['verification_token_hash', 'verification_expires_at', 'mockups_used', 'plan'],
             fn (string $column): bool => !Schema::hasColumn('users', $column),
         );
 
@@ -19,7 +19,6 @@ return new class extends Migration
             Schema::table('users', function (Blueprint $table) use ($missingColumns): void {
                 foreach ($missingColumns as $column) {
                     match ($column) {
-                        'name' => $table->string('name', 80)->default(''),
                         'verification_token_hash' => $table->string('verification_token_hash', 64)->nullable(),
                         'verification_expires_at' => $table->timestamp('verification_expires_at')->nullable(),
                         'mockups_used' => $table->unsignedInteger('mockups_used')->default(0),
@@ -28,8 +27,6 @@ return new class extends Migration
                 }
             });
         }
-
-        DB::table('users')->where('name', '')->update(['name' => DB::raw('username')]);
 
         if (!Schema::hasTable('uigenesis_accounts')) {
             return;
@@ -43,7 +40,6 @@ return new class extends Migration
 
                 if ($existing) {
                     DB::table('users')->where('id', $existing->id)->update([
-                        'name' => $account->name ?: $existing->name,
                         'email_verified_at' => $existing->email_verified_at ?: $account->email_verified_at,
                         'verification_token_hash' => $existing->verification_token_hash ?: $account->verification_token_hash,
                         'verification_expires_at' => $existing->verification_expires_at ?: $account->verification_expires_at,
@@ -57,7 +53,6 @@ return new class extends Migration
                 $name = $account->name ?: 'Pengguna UIGenesis';
                 DB::table('users')->insert([
                     'username' => $this->uniqueUsername($name),
-                    'name' => $name,
                     'email' => $email,
                     'password' => $account->password,
                     'email_verified_at' => $account->email_verified_at,
@@ -76,7 +71,6 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table): void {
             $columns = [
-                'name',
                 'verification_token_hash',
                 'verification_expires_at',
                 'mockups_used',
