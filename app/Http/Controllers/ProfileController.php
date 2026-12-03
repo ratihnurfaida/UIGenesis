@@ -11,7 +11,7 @@ class ProfileController
 {
     public function update(Request $request): JsonResponse
     {
-        $id = (int) $request->session()->get('uig_user_id');
+        $id = (string) $request->session()->get('uig_user_id', '');
         $data = $request->validate(['name' => ['required', 'string', 'min:2', 'max:80', Rule::unique('users', 'username')->ignore($id)]]);
         $name = trim($data['name']);
         DB::table('users')->where('id', $id)->update(['username' => $name, 'updated_at' => now()]);

@@ -11,7 +11,7 @@ class EnsureSessionUser
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $userId = $request->session()->get('uig_user_id');
+        $userId = (string) $request->session()->get('uig_user_id', '');
         $account = $userId ? DB::table('users')->where('id', $userId)->first() : null;
         if (!$account || !$account->email_verified_at) {
             $request->session()->invalidate();

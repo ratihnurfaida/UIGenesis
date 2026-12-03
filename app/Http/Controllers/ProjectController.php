@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ReadableCode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,14 +24,14 @@ class ProjectController
         return response()->json(['project' => $project], 201);
     }
 
-    public function update(Request $request, int $project): JsonResponse
+    public function update(Request $request, string $project): JsonResponse
     {
         $payload = $this->validatedPayload($request);
         $saved = $this->persist($request, $payload, $project);
         return response()->json(['project' => $saved]);
     }
 
-    public function destroy(Request $request, int $project): JsonResponse
+    public function destroy(Request $request, string $project): JsonResponse
     {
         $deleted = DB::table('projects')->where('user_id', $this->userId($request))->where('id', $project)->delete();
         abort_unless($deleted, 404);
@@ -91,14 +92,14 @@ class ProjectController
             'customHtml' => ['nullable', 'string', 'max:1000000'],
             'customPages' => ['nullable', 'array', 'max:12'],
             'customPages.*' => ['string', 'max:1000000'],
-            'paletteId' => ['nullable', 'integer', 'min:1'],
+            'paletteId' => ['nullable', 'string', 'regex:/^PAL-[0-9]{6,}$/'],
             'created' => ['nullable', 'integer'],
         ]);
 
         return $input;
     }
 
-    private function persist(Request $request, array $payload, ?int $projectId = null): array
+    private function persist(Request $request, array $payload, ?string $projectId = null): array
     {
         $userId = $this->userId($request);
         $now = now();
@@ -111,7 +112,9 @@ class ProjectController
         $typeId = $this->lookup('website_types', $typeCode, ucfirst($typeCode), 'Jenis website proyek.');
         $fontId = DB::table('fonts')->where('name', $payload['font'])->value('id');
         if (!$fontId) {
-            $fontId = DB::table('fonts')->insertGetId([
+            $fontId = ReadableCode::nextId('fonts');
+            DB::table('fonts')->insert([
+                'id' => $fontId,
                 'name' => $payload['font'], 'css_family' => $payload['font'], 'category' => 'sans-serif',
                 'is_active' => true, 'created_at' => $now, 'updated_at' => $now,
             ]);
@@ -136,7 +139,8 @@ class ProjectController
                 $id = $projectId;
             } else {
                 $projectRow['created_at'] = $now;
-                $id = DB::table('projects')->insertGetId($projectRow);
+                $id = ReadableCode::nextId('projects');
+                DB::table('projects')->insert(['id' => $id, ...$projectRow]);
             }
 
             $paletteId = $this->syncPalette($id, $userId, $payload['paletteId'] ?? null, $styleId, $payload['colors'], $now);
@@ -182,17 +186,20 @@ class ProjectController
         });
     }
 
-    private function syncProjectOptions(int $projectId, int $categoryId, string $categoryCode, array $app): void
+    private function syncProjectOptions(string $projectId, string $categoryId, string $categoryCode, array $app): void
     {
         $now = now();
         $pageRows = [];
         foreach (array_values(array_unique($app['pages'] ?? [])) as $order => $name) {
             $code = Str::limit($categoryCode.'_'.Str::slug($name, '_'), 40, '');
-            DB::table('page_options')->insertOrIgnore([
-                'app_category_id' => $categoryId, 'code' => $code, 'name' => $name,
-                'sort_order' => $order, 'created_at' => $now, 'updated_at' => $now,
-            ]);
             $pageId = DB::table('page_options')->where('app_category_id', $categoryId)->where('code', $code)->value('id');
+            if (!$pageId) {
+                $pageId = ReadableCode::nextId('page_options');
+                DB::table('page_options')->insert([
+                    'id' => $pageId, 'app_category_id' => $categoryId, 'code' => $code, 'name' => $name,
+                    'sort_order' => $order, 'created_at' => $now, 'updated_at' => $now,
+                ]);
+            }
             if ($pageId) {
                 $aiPage = collect($app['aiMockup']['pages'] ?? [])->firstWhere('name', $name);
                 $pageRows[] = [
@@ -209,18 +216,21 @@ class ProjectController
         $featureIds = [];
         foreach (array_values(array_unique($app['features'] ?? [])) as $order => $name) {
             $code = Str::limit($categoryCode.'_'.Str::slug($name, '_'), 40, '');
-            DB::table('feature_options')->insertOrIgnore([
-                'app_category_id' => $categoryId, 'code' => $code, 'name' => $name,
-                'sort_order' => $order, 'created_at' => $now, 'updated_at' => $now,
-            ]);
             $featureId = DB::table('feature_options')->where('app_category_id', $categoryId)->where('code', $code)->value('id');
+            if (!$featureId) {
+                $featureId = ReadableCode::nextId('feature_options');
+                DB::table('feature_options')->insert([
+                    'id' => $featureId, 'app_category_id' => $categoryId, 'code' => $code, 'name' => $name,
+                    'sort_order' => $order, 'created_at' => $now, 'updated_at' => $now,
+                ]);
+            }
             if ($featureId) $featureIds[] = ['project_id' => $projectId, 'feature_option_id' => $featureId, 'created_at' => $now, 'updated_at' => $now];
         }
         DB::table('project_features')->where('project_id', $projectId)->delete();
         if ($featureIds) DB::table('project_features')->insertOrIgnore($featureIds);
     }
 
-    private function syncPalette(int $projectId, int $userId, ?int $paletteId, int $styleId, array $colors, $now): int
+    private function syncPalette(string $projectId, string $userId, ?string $paletteId, string $styleId, array $colors, $now): string
     {
         if (!$paletteId) {
             $currentPaletteId = DB::table('project_palettes')->where('project_id', $projectId)->value('palette_id');
@@ -228,7 +238,7 @@ class ProjectController
                 $storedColors = DB::table('palette_colors')->where('palette_id', $currentPaletteId)->pluck('hex_value', 'role')->all();
                 $sameColors = true;
                 foreach ($colors as $role => $hex) if (strtoupper($storedColors[$role] ?? '') !== strtoupper($hex)) $sameColors = false;
-                if ($sameColors) $paletteId = (int) $currentPaletteId;
+                if ($sameColors) $paletteId = (string) $currentPaletteId;
             }
         } else {
             $storedColors = DB::table('palette_colors')->where('palette_id', $paletteId)->pluck('hex_value', 'role')->all();
@@ -241,7 +251,9 @@ class ProjectController
         }
         DB::table('project_palettes')->where('project_id', $projectId)->delete();
         if (!$paletteId) {
-            $paletteId = DB::table('palettes')->insertGetId([
+            $paletteId = ReadableCode::nextId('palettes');
+            DB::table('palettes')->insert([
+                'id' => $paletteId,
                 'user_id' => $userId, 'design_style_id' => $styleId, 'name' => 'Palet proyek', 'source' => 'custom',
                 'created_at' => $now, 'updated_at' => $now,
             ]);
@@ -258,16 +270,19 @@ class ProjectController
             'project_id' => $projectId, 'palette_id' => $paletteId,
             'is_selected' => true, 'selected_at' => $now, 'created_at' => $now, 'updated_at' => $now,
         ]);
-        return (int) $paletteId;
+        return (string) $paletteId;
     }
 
-    private function lookup(string $table, string $code, string $name, ?string $description = null): int
+    private function lookup(string $table, string $code, string $name, ?string $description = null): string
     {
         $now = now();
         $row = ['code' => $code, 'name' => $name, 'is_active' => true, 'created_at' => $now, 'updated_at' => $now];
         if ($table === 'design_styles' || $table === 'website_types') $row['description'] = $description;
-        DB::table($table)->insertOrIgnore($row);
-        return (int) DB::table($table)->where('code', $code)->value('id');
+        $id = DB::table($table)->where('code', $code)->value('id');
+        if ($id) return (string) $id;
+        $id = ReadableCode::nextId($table);
+        DB::table($table)->insert(['id' => $id, ...$row]);
+        return $id;
     }
 
     private function legacyPayload(array $legacy): array
@@ -291,8 +306,8 @@ class ProjectController
         ];
     }
 
-    private function userId(Request $request): int
+    private function userId(Request $request): string
     {
-        return (int) $request->session()->get('uig_user_id');
+        return (string) $request->session()->get('uig_user_id', '');
     }
 }

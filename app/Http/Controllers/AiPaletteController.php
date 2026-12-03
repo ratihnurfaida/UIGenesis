@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ReadableCode;
+use App\Support\WorkersAiResponse;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,6 +13,8 @@ use Throwable;
 
 class AiPaletteController
 {
+    private const FREE_MOCKUP_LIMIT = 5;
+
     public function __invoke(Request $request)
     {
         $input = $request->validate([
@@ -18,6 +22,20 @@ class AiPaletteController
             'category' => ['required', 'string', 'max:40'],
             'app_name' => ['nullable', 'string', 'max:120'],
         ]);
+
+        $userId = (string) $request->session()->get('uig_user_id', '');
+        $user = DB::table('users')->where('id', $userId)->first();
+        if (!$user || !$user->email_verified_at) {
+            return response()->json(['message' => 'Sesi login tidak valid. Silakan masuk kembali.'], 401);
+        }
+        if ($user->plan === 'free' && (int) $user->mockups_used >= self::FREE_MOCKUP_LIMIT) {
+            return response()->json([
+                'limit_reached' => true,
+                'used' => (int) $user->mockups_used,
+                'limit' => self::FREE_MOCKUP_LIMIT,
+                'message' => 'Kuota gratis 5 mockup sudah habis. Upgrade akun untuk melanjutkan.',
+            ], 429);
+        }
 
         $accountId = config('cloudflare.account_id');
         $apiToken = config('cloudflare.api_token');
@@ -49,6 +67,7 @@ class AiPaletteController
                         ['role' => 'user', 'content' => $prompt],
                     ],
                     'response_format' => ['type' => 'json_object'],
+                    'chat_template_kwargs' => ['enable_thinking' => false],
                 ]);
 
             if (!$response->successful()) {
@@ -59,12 +78,8 @@ class AiPaletteController
                 ], 502);
             }
 
-            $content = $response->json('result.response');
-            if (is_array($content)) {
-                $decoded = $content;
-            } elseif (is_string($content)) {
-                $decoded = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
-            } else {
+            $decoded = WorkersAiResponse::decodeObject($response->json() ?? [], 'palettes');
+            if (!is_array($decoded)) {
                 return response()->json(['message' => 'Respons Workers AI tidak sesuai format.'], 502);
             }
 
@@ -92,16 +107,20 @@ class AiPaletteController
             ];
             $now = now();
             $styleCode = in_array($input['style'], array_keys($styleNames), true) ? $input['style'] : 'modern';
-            DB::table('design_styles')->insertOrIgnore([
-                'code' => $styleCode, 'name' => $styleNames[$styleCode],
-                'description' => 'Gaya palet yang diminta pengguna.', 'is_active' => true,
-                'created_at' => $now, 'updated_at' => $now,
-            ]);
             $styleId = DB::table('design_styles')->where('code', $styleCode)->value('id');
-            $userId = (int) $request->session()->get('uig_user_id');
+            if (!$styleId) {
+                $styleId = ReadableCode::nextId('design_styles');
+                DB::table('design_styles')->insert([
+                    'id' => $styleId, 'code' => $styleCode, 'name' => $styleNames[$styleCode],
+                    'description' => 'Gaya palet yang diminta pengguna.', 'is_active' => true,
+                    'created_at' => $now, 'updated_at' => $now,
+                ]);
+            }
             $palettes = DB::transaction(function () use ($palettes, $roles, $styleId, $userId, $now): array {
                 foreach ($palettes as &$palette) {
-                    $palette['id'] = DB::table('palettes')->insertGetId([
+                    $palette['id'] = ReadableCode::nextId('palettes');
+                    DB::table('palettes')->insert([
+                        'id' => $palette['id'],
                         'user_id' => $userId, 'design_style_id' => $styleId,
                         'name' => mb_substr(trim($palette['name']), 0, 80), 'source' => 'ai',
                         'created_at' => $now, 'updated_at' => $now,
@@ -117,7 +136,9 @@ class AiPaletteController
                 return $palettes;
             });
 
+            $generationId = ReadableCode::nextId('generation_runs');
             DB::table('generation_runs')->insert([
+                'id' => $generationId,
                 'user_id' => $userId,
                 'project_id' => null,
                 'generation_type' => 'palette',

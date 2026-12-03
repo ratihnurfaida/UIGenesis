@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ReadableCode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,7 @@ class StorePaletteController
             'name' => ['required', 'string', 'max:80'],
             'style' => ['required', 'in:modern,playful,elegant,natural,minimal'],
             'source' => ['required', 'in:library,ai,custom'],
-            'palette_id' => ['nullable', 'integer', 'min:1'],
+            'palette_id' => ['nullable', 'string', 'regex:/^PAL-[0-9]{6,}$/'],
             'colors' => ['required', 'array'],
             'colors.primary' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'colors.secondary' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
@@ -32,29 +33,29 @@ class StorePaletteController
             'colors.text' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
         ]);
 
-        $userId = (int) $request->session()->get('uig_user_id');
+        $userId = (string) $request->session()->get('uig_user_id', '');
         $now = now();
 
-        $paletteId = DB::transaction(function () use ($input, $userId, $now): int {
+        $paletteId = DB::transaction(function () use ($input, $userId, $now): string {
             $styleCode = $input['style'];
-            DB::table('design_styles')->insertOrIgnore([
-                'code' => $styleCode,
-                'name' => self::STYLE_NAMES[$styleCode],
-                'description' => 'Gaya desain yang dipilih untuk rekomendasi palet.',
-                'is_active' => true,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-
             $styleId = DB::table('design_styles')->where('code', $styleCode)->value('id');
             if (!$styleId) {
-                throw new \RuntimeException('Gaya desain tidak ditemukan.');
+                $styleId = ReadableCode::nextId('design_styles');
+                DB::table('design_styles')->insert([
+                    'id' => $styleId,
+                    'code' => $styleCode,
+                    'name' => self::STYLE_NAMES[$styleCode],
+                    'description' => 'Gaya desain yang dipilih untuk rekomendasi palet.',
+                    'is_active' => true,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
             }
 
             $paletteName = Str::limit(trim($input['name']), 80, '');
             if ($input['source'] === 'ai' && !empty($input['palette_id'])) {
                 $owned = DB::table('palettes')->where('id', $input['palette_id'])->where('user_id', $userId)->where('source', 'ai')->exists();
-                if ($owned) return (int) $input['palette_id'];
+                if ($owned) return (string) $input['palette_id'];
             }
             $paletteId = $input['source'] === 'library'
                 ? DB::table('palettes')->whereNull('user_id')->where('design_style_id', $styleId)
@@ -62,7 +63,9 @@ class StorePaletteController
                 : null;
 
             if (!$paletteId) {
-                $paletteId = DB::table('palettes')->insertGetId([
+                $paletteId = ReadableCode::nextId('palettes');
+                DB::table('palettes')->insert([
+                    'id' => $paletteId,
                     'user_id' => $input['source'] === 'library' ? null : $userId,
                     'design_style_id' => $styleId,
                     'name' => $paletteName,
@@ -90,7 +93,7 @@ class StorePaletteController
                 );
             }
 
-            return (int) $paletteId;
+            return (string) $paletteId;
         });
 
         return response()->json(['ok' => true, 'palette_id' => $paletteId], 201);

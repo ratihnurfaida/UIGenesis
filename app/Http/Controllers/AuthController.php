@@ -129,7 +129,9 @@ class AuthController
 
         $token = Str::random(64);
         $now = now();
-        $id = DB::table('users')->insertGetId([
+        $id = ReadableCode::nextId('users');
+        DB::table('users')->insert([
+            'id' => $id,
             'username' => $this->uniqueUsername($data['username'], $email),
             'email' => $email,
             'password' => Hash::make($data['password']),
@@ -138,7 +140,6 @@ class AuthController
             'created_at' => $now,
             'updated_at' => $now,
         ]);
-        ReadableCode::assign('users', (int) $id);
 
         if (!$this->sendVerification($email, $token)) {
             return redirect()->route('login')->with('status', 'Akun sudah dibuat. Email verifikasi belum terkirim; periksa konfigurasi email lalu coba masuk untuk meminta tautan baru.');
@@ -231,7 +232,9 @@ class AuthController
 
     private function ensureDemoAccount(): void
     {
-        DB::table('users')->insertOrIgnore([
+        if (DB::table('users')->where('email', self::DEMO_EMAIL)->exists()) return;
+        DB::table('users')->insert([
+            'id' => ReadableCode::nextId('users'),
             'email' => self::DEMO_EMAIL,
             'password' => Hash::make('demo123'),
             'email_verified_at' => now(),
@@ -241,8 +244,6 @@ class AuthController
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-        $id = DB::table('users')->where('email', self::DEMO_EMAIL)->value('id');
-        if ($id) ReadableCode::assign('users', (int) $id);
     }
 
     private function importLegacyAccounts(): void
@@ -260,8 +261,11 @@ class AuthController
                 continue;
             }
             $now = now();
-            DB::table('users')->insertOrIgnore([
-                'email' => Str::lower($email),
+            $normalizedEmail = Str::lower($email);
+            if (DB::table('users')->where('email', $normalizedEmail)->exists()) continue;
+            DB::table('users')->insert([
+                'id' => ReadableCode::nextId('users'),
+                'email' => $normalizedEmail,
                 'password' => $account['password'],
                 'username' => $this->uniqueUsername((string) ($account['name'] ?? 'Pengguna UIGenesis'), $email),
                 'plan' => 'free',
@@ -269,8 +273,6 @@ class AuthController
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
-            $id = DB::table('users')->where('email', Str::lower($email))->value('id');
-            if ($id) ReadableCode::assign('users', (int) $id);
         }
     }
 
@@ -293,7 +295,7 @@ class AuthController
     {
         $request->session()->regenerate();
         $request->session()->put([
-            'uig_user_id' => (int) $account->id,
+            'uig_user_id' => (string) $account->id,
             'uig_user' => ['name' => $account->username, 'email' => $account->email, 'plan' => ucfirst($account->plan ?? 'free')],
         ]);
     }

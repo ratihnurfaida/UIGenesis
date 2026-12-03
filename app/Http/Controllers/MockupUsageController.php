@@ -12,7 +12,7 @@ class MockupUsageController
 
     public function consume(Request $request): JsonResponse
     {
-        $userId = (int) $request->session()->get('uig_user_id');
+        $userId = (string) $request->session()->get('uig_user_id', '');
         $account = DB::table('users')->where('id', $userId)->first();
         if (!$account || !$account->email_verified_at) {
             return response()->json(['ok' => false, 'message' => 'Silakan masuk kembali.'], 401);

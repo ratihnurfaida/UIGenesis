@@ -22,9 +22,9 @@
     <div>
       <div class="side-label">Menu</div>
       <nav class="side-nav" id="sideNav">
-        <a href="#overview" data-view="overview"><i data-icon="home"></i>Ringkasan</a>
+        <a href="#overview" data-view="overview" class="active"><i data-icon="home"></i>Ringkasan</a>
         <a href="#generator" data-view="generator"><i data-icon="wand"></i>Generator UI</a>
-        <a href="#projects" data-view="projects"><i data-icon="folder"></i>Proyek Saya<span class="count" id="projCount">0</span></a>
+        <a href="#projects" data-view="projects"><i data-icon="folder"></i>Proyek Saya<span class="count" id="projCount">{{ count($projects) }}</span></a>
         <a href="#settings" data-view="settings"><i data-icon="gear"></i>Pengaturan</a>
       </nav>
     </div>
@@ -53,15 +53,11 @@
           <p id="viewSub">Pantau aktivitas desain Anda.</p>
         </div>
       </div>
-      <div class="topbar-actions">
-        <button class="icon-btn hide-sm" aria-label="Notifikasi" onclick="toast('Belum ada notifikasi baru')"><i data-icon="bell"></i></button>
-        <a href="#generator" class="btn btn-primary btn-sm" id="topNewProjectBtn"><i data-icon="plus"></i>Desain Baru</a>
-      </div>
     </header>
 
     <main class="content">
       <!-- ============ OVERVIEW ============ -->
-      <section class="view" id="view-overview">
+      <section class="view active" id="view-overview">
         <div class="welcome">
           <div>
             <h2 id="welcomeText">Halo! 👋</h2>
@@ -83,7 +79,7 @@
             <div class="recent" id="recentList"></div>
           </div>
           <div class="card">
-            <div class="card-head"><h3>Proyek per Jenis Website</h3></div>
+            <div class="card-head"><h3>Proyek per Kategori</h3></div>
             <div class="bars" id="typeBars"></div>
             <div class="card-head" style="margin:26px 0 12px"><h3>Palet Cepat</h3><a href="#generator">Generator</a></div>
             <div class="preset-list" id="quickPresets"></div>
@@ -120,10 +116,10 @@
                   <button class="btn btn-ghost btn-sm" type="button" id="removeAppLogoBtn">Hapus</button>
                 </div>
               </div>
-              <label class="field"><span>Kategori aplikasi</span><select class="select" id="appCategory"><option value="commerce">E-commerce</option><option value="productivity">Produktivitas</option><option value="education">Edukasi</option><option value="food">Kuliner</option><option value="portfolio">Portofolio</option><option value="content">Konten &amp; komunitas</option></select></label>
-              <label class="field"><span>Gaya desain</span><select class="select" id="appStyle"><option value="modern">Modern &amp; bersih</option><option value="playful">Ceria &amp; ekspresif</option><option value="elegant">Elegan &amp; premium</option><option value="natural">Natural &amp; hangat</option><option value="minimal">Minimal &amp; profesional</option></select></label>
+              <label class="field"><span>Kategori aplikasi</span><select class="select" id="appCategory" required><option value="" selected disabled>Pilih kategori aplikasi</option><option value="commerce">E-commerce</option><option value="productivity">Produktivitas</option><option value="education">Edukasi</option><option value="food">Kuliner</option><option value="portfolio">Portofolio</option><option value="content">Konten &amp; komunitas</option></select></label>
+              <label class="field"><span>Gaya desain</span><select class="select" id="appStyle" required><option value="" selected disabled>Pilih gaya desain</option><option value="modern">Modern &amp; bersih</option><option value="playful">Ceria &amp; ekspresif</option><option value="elegant">Elegan &amp; premium</option><option value="natural">Natural &amp; hangat</option><option value="minimal">Minimal &amp; profesional</option></select></label>
               <fieldset class="field option-field"><legend>Halaman yang dibutuhkan</legend><div class="option-check-grid" id="pageOptions"></div></fieldset>
-              <fieldset class="field option-field"><legend>Fitur yang dibutuhkan</legend><div class="option-check-grid" id="featureOptions"></div></fieldset>
+              <fieldset class="field option-field"><legend>Fitur untuk halaman yang dipilih</legend><div class="option-check-grid" id="featureOptions"></div></fieldset>
               <button class="btn btn-primary btn-block" id="recommendBtn" type="button" data-endpoint="{{ route('ai.palette') }}"><i data-icon="sparkles"></i>Generate Rekomendasi Palet</button>
             </div>
 
@@ -228,6 +224,10 @@
             <a href="#generator" class="btn btn-primary" id="newProjBtn"><i data-icon="plus"></i>Proyek Baru</a>
           </div>
         </div>
+        <section class="card" id="draftProjectCard" hidden style="margin-bottom:18px">
+          <div class="card-head" style="margin-bottom:10px"><h3>Draft belum disimpan</h3><span class="tag">Draft</span></div>
+          <div id="draftProjectList"></div>
+        </section>
         <div class="proj-grid" id="projGrid"></div>
       </section>
 
@@ -329,13 +329,14 @@
 <script>
   window.UIGENESIS_USER = @json($user);
   window.UIGENESIS_PROJECTS = @json($projects);
-  window.UIGENESIS_DRAFT = @json($draft);
+  window.UIGENESIS_DRAFTS = @json($drafts);
   window.UIGENESIS_STATS = @json($stats);
   window.UIGENESIS_ENDPOINTS = {
     projects: @json(route('projects.store')),
     projectBase: @json(url('/projects')),
     legacyImport: @json(route('projects.import-legacy')),
     draft: @json(route('user-draft.update')),
+    draftDelete: @json(url('/user-draft')),
     profile: @json(route('profile.update')),
     activity: @json(route('activity.store')),
     exportAll: @json(route('projects.destroy-all'))

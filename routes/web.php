@@ -33,11 +33,12 @@ Route::middleware('auth.session')->group(function (): void {
     Route::post('/ai/palette', AiPaletteController::class)->name('ai.palette');
     Route::post('/palettes', StorePaletteController::class)->name('palettes.store');
     Route::post('/projects', [ProjectController::class, 'store'])->name('projects.store');
-    Route::put('/projects/{project}', [ProjectController::class, 'update'])->whereNumber('project')->name('projects.update');
-    Route::delete('/projects/{project}', [ProjectController::class, 'destroy'])->whereNumber('project')->name('projects.destroy');
+    Route::put('/projects/{project}', [ProjectController::class, 'update'])->where('project', 'PRJ-[0-9]{6,}')->name('projects.update');
+    Route::delete('/projects/{project}', [ProjectController::class, 'destroy'])->where('project', 'PRJ-[0-9]{6,}')->name('projects.destroy');
     Route::delete('/projects', [ProjectController::class, 'destroyAll'])->name('projects.destroy-all');
     Route::post('/projects/import-legacy', [ProjectController::class, 'importLegacy'])->name('projects.import-legacy');
     Route::put('/user-draft', [UserDraftController::class, 'update'])->name('user-draft.update');
+    Route::delete('/user-draft/{draft}', [UserDraftController::class, 'destroy'])->whereNumber('draft')->name('user-draft.destroy');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('/activity', [ActivityController::class, 'store'])->name('activity.store');
     Route::post('/ai/mockup', AiMockupController::class)->name('ai.mockup');
