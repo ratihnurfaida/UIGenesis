@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ReadableCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -62,6 +63,7 @@ class AuthController
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+        ReadableCode::assign('users', (int) $id);
 
         if (!$this->sendVerification($email, $token)) {
             return redirect()->route('login')->with('status', 'Akun sudah dibuat. Email verifikasi belum terkirim; periksa konfigurasi email lalu coba masuk untuk meminta tautan baru.');
@@ -164,6 +166,8 @@ class AuthController
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+        $id = DB::table('users')->where('email', self::DEMO_EMAIL)->value('id');
+        if ($id) ReadableCode::assign('users', (int) $id);
     }
 
     private function importLegacyAccounts(): void
@@ -190,6 +194,8 @@ class AuthController
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
+            $id = DB::table('users')->where('email', Str::lower($email))->value('id');
+            if ($id) ReadableCode::assign('users', (int) $id);
         }
     }
 
