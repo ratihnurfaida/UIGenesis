@@ -42,7 +42,7 @@
         </label>
         <div class="auth-row">
           <label><input type="checkbox" id="remember" checked> Ingat saya</label>
-          <a href="#" id="forgot">Lupa password?</a>
+          <a href="{{ route('password.request') }}">Lupa password?</a>
         </div>
         <div class="form-error" id="formError" role="alert">{{ $errors->first('email') ?: $errors->first('password') }}</div>
         <button class="btn btn-primary btn-lg btn-block" type="submit" id="submitBtn">Masuk</button>
@@ -65,6 +65,7 @@
 <script src="{{ asset('assets/js/app.js') }}"></script>
 <script>
   (function () {
+    const DEMO_ACCOUNT = { email: 'demo@uigenesis.id', password: 'demo123' };
     const form = document.getElementById('loginForm');
     const email = document.getElementById('email');
     const pass = document.getElementById('password');
@@ -87,11 +88,6 @@
       email.value = DEMO_ACCOUNT.email;
       pass.value = DEMO_ACCOUNT.password;
       form.requestSubmit();
-    });
-
-    document.getElementById('forgot').addEventListener('click', ev => {
-      ev.preventDefault();
-      toast('Pemulihan password belum tersedia di versi demo.');
     });
 
     document.getElementById('pwToggle').addEventListener('click', () => {

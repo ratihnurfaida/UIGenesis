@@ -26,6 +26,81 @@ class AuthController
         return view('register');
     }
 
+    public function showForgotPassword(): View
+    {
+        return view('forgot-password');
+    }
+
+    public function sendPasswordReset(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+        ]);
+
+        $email = Str::lower(trim($data['email']));
+        $key = 'password-reset|'.$request->ip().'|'.$email;
+        if (RateLimiter::tooManyAttempts($key, 3)) {
+            return back()->withErrors(['email' => 'Terlalu banyak permintaan. Coba lagi dalam beberapa menit.'])->withInput();
+        }
+        RateLimiter::hit($key, 300);
+
+        $user = DB::table('users')->where('email', $email)->first();
+        if ($user) {
+            $token = Str::random(64);
+            DB::table('password_reset_tokens')->updateOrInsert(
+                ['email' => $email],
+                ['token' => Hash::make($token), 'created_at' => now()],
+            );
+
+            try {
+                $url = route('password.reset', ['token' => $token]).'?email='.urlencode($email);
+                Mail::raw("Kami menerima permintaan untuk mengganti password akun UIGenesis Anda. Buka tautan berikut dalam 60 menit:\n\n{$url}\n\nJika Anda tidak meminta perubahan password, abaikan email ini.", function ($message) use ($email): void {
+                    $message->to($email)->subject('Atur ulang password UIGenesis');
+                });
+            } catch (Throwable $exception) {
+                report($exception);
+                return back()->withErrors(['email' => 'Email pemulihan gagal dikirim. Periksa konfigurasi email lalu coba lagi.'])->withInput();
+            }
+        }
+
+        return back()->with('status', 'Jika email terdaftar, tautan untuk mengatur ulang password akan dikirim.');
+    }
+
+    public function showResetPassword(Request $request, string $token): View|RedirectResponse
+    {
+        $email = Str::lower(trim((string) $request->query('email')));
+        $record = DB::table('password_reset_tokens')->where('email', $email)->first();
+
+        if (!$record || !$record->created_at || now()->diffInMinutes($record->created_at) > 60 || !Hash::check($token, $record->token)) {
+            return redirect()->route('password.request')->withErrors(['email' => 'Tautan reset password tidak valid atau sudah kedaluwarsa. Minta tautan baru.']);
+        }
+
+        return view('reset-password', ['email' => $email, 'token' => $token]);
+    }
+
+    public function resetPassword(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+            'token' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $email = Str::lower(trim($data['email']));
+        $record = DB::table('password_reset_tokens')->where('email', $email)->first();
+        if (!$record || !$record->created_at || now()->diffInMinutes($record->created_at) > 60 || !Hash::check($data['token'], $record->token)) {
+            return redirect()->route('password.request')->withErrors(['email' => 'Tautan reset password tidak valid atau sudah kedaluwarsa. Minta tautan baru.']);
+        }
+
+        DB::table('users')->where('email', $email)->update([
+            'password' => Hash::make($data['password']),
+            'updated_at' => now(),
+        ]);
+        DB::table('password_reset_tokens')->where('email', $email)->delete();
+
+        return redirect()->route('login')->with('status', 'Password berhasil diperbarui. Silakan masuk dengan password baru.');
+    }
+
     public function register(Request $request): RedirectResponse
     {
         $registrationKey = 'register|'.$request->ip();

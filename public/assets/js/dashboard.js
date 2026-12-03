@@ -131,6 +131,16 @@
   /* ---------- 05. MODAL & SHORTCUT GLOBAL ---------- */
   function openModal(id) { $(id).classList.add('open'); }
   function closeModals() { $$('.modal-backdrop').forEach(m => m.classList.remove('open')); }
+  $('#sidebarUpgradeBtn').addEventListener('click', () => openModal('#upgradeModal'));
+  $('#upgradeModal').addEventListener('click', e => {
+    const button = e.target.closest('[data-buy-plan]');
+    if (!button) return;
+    const notice = $('#planPurchaseNotice');
+    notice.textContent = button.dataset.buyPlan === 'Studio'
+      ? 'Paket Studio masih rancangan. Fitur tim dan pembelian belum tersedia.'
+      : 'Pembelian Paket Pro belum tersedia karena pembayaran belum terhubung.';
+    notice.hidden = false;
+  });
   $$('.modal-backdrop').forEach(m => {
     m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) closeModals(); });
   });
