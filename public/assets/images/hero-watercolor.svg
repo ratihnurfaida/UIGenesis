@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="pink"><stop stop-color="#ff94bf" stop-opacity=".86"/><stop offset="1" stop-color="#ff94bf" stop-opacity="0"/></radialGradient>
+    <radialGradient id="violet"><stop stop-color="#b69aff" stop-opacity=".76"/><stop offset="1" stop-color="#b69aff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="blue"><stop stop-color="#83cbff" stop-opacity=".82"/><stop offset="1" stop-color="#83cbff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="mint"><stop stop-color="#9be6cf" stop-opacity=".74"/><stop offset="1" stop-color="#9be6cf" stop-opacity="0"/></radialGradient>
+    <radialGradient id="yellow"><stop stop-color="#fff08c" stop-opacity=".88"/><stop offset="1" stop-color="#fff08c" stop-opacity="0"/></radialGradient>
+    <radialGradient id="coral"><stop stop-color="#ffad91" stop-opacity=".78"/><stop offset="1" stop-color="#ffad91" stop-opacity="0"/></radialGradient>
+    <filter id="soft-pigment" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="30"/>
+    </filter>
+    <filter id="watercolor-edges" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".009 .014" numOctaves="3" seed="6" result="pigment"/>
+      <feDisplacementMap in="SourceGraphic" in2="pigment" scale="34" xChannelSelector="R" yChannelSelector="G" result="uneven-edge"/>
+      <feGaussianBlur in="uneven-edge" stdDeviation="8" result="soft-edge"/>
+      <feBlend in="soft-edge" in2="uneven-edge" mode="screen"/>
+    </filter>
+  </defs>
+  <g filter="url(#soft-pigment)" opacity=".9">
+    <ellipse cx="100" cy="230" rx="400" ry="420" fill="url(#coral)"/>
+    <ellipse cx="400" cy="640" rx="450" ry="370" fill="url(#yellow)"/>
+    <ellipse cx="650" cy="180" rx="440" ry="400" fill="url(#mint)"/>
+    <ellipse cx="920" cy="410" rx="490" ry="440" fill="url(#blue)"/>
+    <ellipse cx="1160" cy="230" rx="390" ry="410" fill="url(#pink)"/>
+    <ellipse cx="830" cy="790" rx="470" ry="330" fill="url(#violet)"/>
+  </g>
+  <g filter="url(#watercolor-edges)" opacity=".42">
+    <path d="M-45 140c104-130 278-109 339 8s6 226-111 280S-72 393-112 280s-37-10 67-140Z" fill="url(#coral)"/>
+    <path d="M311 464c121-107 299-54 341 68s-49 224-175 246-238-49-237-174-50-33 71-140Z" fill="url(#yellow)"/>
+    <path d="M1010 48c126-87 297-23 322 103s-60 205-181 209-207-65-189-180  -78-45 48-132Z" fill="url(#pink)"/>
+    <path d="M925 505c101-119 279-89 332 24s8 233-115 276-236-2-252-129-66-52 35-171Z" fill="url(#blue)"/>
+  </g>
+</svg>

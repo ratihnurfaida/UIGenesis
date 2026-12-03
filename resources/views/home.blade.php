@@ -7,8 +7,8 @@
   <meta name="description" content="UIGenesis membantu Anda menentukan palet warna dan langsung menghasilkan mockup UI website: landing page, e-commerce, blog, portofolio, dan dashboard.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Montserrat:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}?v={{ filemtime(public_path('assets/css/style.css')) }}">
 </head>
 <body>
 
@@ -36,7 +36,7 @@
       <p class="lead">Tentukan palet warna brand Anda, lalu lihat langsung bagaimana warna itu hidup di landing page, toko online, blog, portofolio, hingga dashboard aplikasi.</p>
       <div class="hero-cta">
         <a href="{{ route('register') }}" class="btn btn-primary btn-lg"><i data-icon="sparkles"></i>Mulai Mendesain</a>
-        <a href="#cara-kerja" class="btn btn-ghost btn-lg">Lihat Cara Kerja</a>
+        <a href="#palet" class="btn btn-ghost btn-lg">Lihat Galeri</a>
       </div>
       <div class="hero-meta">
         <div><strong>5</strong>Template website</div>
@@ -45,20 +45,25 @@
       </div>
     </div>
 
-    <div class="hero-visual" aria-hidden="true">
-      <div class="hv-window">
-        <div class="hv-bar"><i></i><i></i><i></i><span>nusantara.id/beranda</span></div>
-        <div class="hv-body" id="hvBody">
-          <div class="hv-nav"><b></b><div><i></i><i></i><i></i></div><em></em></div>
-          <div class="hv-hero">
-            <div class="hv-lines"><i></i><i></i><i class="sm"></i><i class="sm"></i><div class="btns"><b></b><b></b></div></div>
-            <div class="hv-img"></div>
+    <div class="hero-visual" aria-label="Pratinjau mockup website dengan palet warna yang berubah">
+      <div class="laptop-photo">
+        <img src="{{ asset('assets/images/laptop-screen.jpg') }}" alt="Laptop dengan layar kosong untuk pratinjau mockup" fetchpriority="high">
+        <div class="laptop-screen">
+          <div class="hv-window">
+            <div class="hv-bar"><i></i><i></i><i></i><span>uigenesis.app/pratinjau</span></div>
+            <div class="hv-body" id="hvBody">
+              <div class="hv-nav"><b></b><div><i></i><i></i><i></i></div><em></em></div>
+              <div class="hv-hero">
+                <div class="hv-lines"><strong>Mulai dari warna,<br>jadi tampilan website.</strong><i></i><i class="sm"></i><div class="btns"><b></b><b></b></div></div>
+                <div class="hv-img"></div>
+              </div>
+              <div class="hv-cards"><div><i></i><b></b></div><div><i></i><b></b></div><div><i></i><b></b></div></div>
+            </div>
           </div>
-          <div class="hv-cards"><div><i></i><b></b></div><div><i></i><b></b></div><div><i></i><b></b></div></div>
         </div>
       </div>
-      <div class="hv-palette" id="hvPalette"><i></i><i></i><i></i><i></i><i></i><span id="hvName">Nusantara</span></div>
-      <div class="hv-chip"><i></i>Kontras AA lulus</div>
+      <div class="hv-palette" id="hvPalette" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><span id="hvName">Pastel Bloom</span></div>
+      <div class="hv-chip"><i></i>Studio warna &amp; mockup website</div>
     </div>
   </div>
 
@@ -73,7 +78,7 @@
     <div class="section-head">
       <span class="eyebrow">Fitur</span>
       <h2>Semua yang Anda butuhkan untuk eksplorasi visual</h2>
-      <p>Dari memilih warna sampai mengekspor kode — tanpa perlu membuka software desain.</p>
+      <p>Dari memilih warna sampai mengekspor kode tanpa perlu membuka software desain.</p>
     </div>
     <div class="feature-grid">
       <div class="feature"><div class="ic" style="background:#efeaff;color:#6d4aff"><i data-icon="palette"></i></div><h3>Generator Palet Cerdas</h3><p>Buat palet otomatis berdasarkan harmoni warna: analog, komplementer, triadik, split, atau monokrom. Kunci warna favorit Anda.</p></div>
@@ -90,12 +95,12 @@
   <div class="container">
     <div class="section-head">
       <span class="eyebrow">Cara Kerja</span>
-      <h2>Tiga langkah menuju desain siap presentasi</h2>
+      <h2>Buat mockup dalam tiga langkah</h2>
     </div>
     <div class="steps">
-      <div class="step"><h3>Tentukan palet</h3><p>Pilih preset, masukkan kode hex brand Anda, atau tekan Spasi untuk generate palet acak yang harmonis.</p></div>
-      <div class="step"><h3>Pilih jenis website</h3><p>Landing page, e-commerce, blog, portofolio, atau dashboard. Atur font, sudut komponen, dan mode gelap.</p></div>
-      <div class="step"><h3>Simpan &amp; ekspor</h3><p>Simpan sebagai proyek, unduh file HTML, atau salin kode warna untuk langsung dipakai developer.</p></div>
+      <div class="step"><h3>Isi kebutuhan aplikasi</h3><p>Tulis nama aplikasi, pilih kategori dan gaya desain, lalu tentukan halaman serta fitur yang dibutuhkan.</p></div>
+      <div class="step"><h3>Pilih palet dan buat mockup</h3><p>Pilih palet dari rekomendasi atau galeri. Setelah itu, AI membuat mockup berdasarkan kebutuhan dan pilihan Anda.</p></div>
+      <div class="step"><h3>Edit, simpan, atau unduh</h3><p>Sesuaikan tampilan mockup, simpan sebagai proyek, lalu unduh hasilnya dalam format HTML atau salin kode palet.</p></div>
     </div>
   </div>
 </section>
@@ -123,9 +128,22 @@
 
 <footer class="footer">
   <div class="container">
-    <a href="{{ route('home') }}" class="logo"><span class="logo-mark" aria-hidden="true">G</span><span>UI<b>Genesis</b></span></a>
-    <nav><a href="#fitur">Fitur</a><a href="#cara-kerja">Cara Kerja</a><a href="#palet">Palet</a><a href="{{ route('login') }}">Masuk</a></nav>
-    <p>© <span id="year"></span> UIGenesis</p>
+    <div class="footer-main">
+      <div class="footer-brand">
+        <a href="{{ route('home') }}" class="logo"><span class="logo-mark" aria-hidden="true">G</span><span>UI<b>Genesis</b></span></a>
+        <p>Temukan palet warna dan buat mockup website sesuai ide Anda.</p>
+        <a class="footer-cta" href="{{ route('register') }}">Mulai gratis <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="footer-links">
+        <h3>Jelajahi</h3>
+        <nav aria-label="Jelajahi UIGenesis"><a href="#fitur">Fitur</a><a href="#cara-kerja">Cara Kerja</a><a href="#palet">Inspirasi Palet</a></nav>
+      </div>
+      <div class="footer-links">
+        <h3>Akun</h3>
+        <nav aria-label="Akun UIGenesis"><a href="{{ route('login') }}">Masuk</a><a href="{{ route('register') }}">Buat akun gratis</a></nav>
+      </div>
+    </div>
+    <div class="footer-bottom"><span>© <span id="year"></span> UIGenesis</span><span>Eksplorasi warna dan mockup website.</span></div>
   </div>
 </footer>
 
@@ -159,7 +177,12 @@
     const body = document.getElementById('hvBody');
     const chips = [...document.querySelectorAll('#hvPalette i')];
     const name = document.getElementById('hvName');
-    const light = PRESETS.filter(p => !Color.isDark(p.colors.background));
+    const light = [
+      { name: 'Pastel Bloom', colors: { primary: '#9B79E8', secondary: '#8FDDE2', accent: '#FF8FAF', background: '#FFF9FC', text: '#282438', warm: '#FFC28C' } },
+      { name: 'Langit Pagi', colors: { primary: '#7D8FE8', secondary: '#9BE0DC', accent: '#FFACB9', background: '#F7FAFF', text: '#24283A', warm: '#FFD1A6' } },
+      { name: 'Peach Studio', colors: { primary: '#A17FE0', secondary: '#8ED7D2', accent: '#FF9C9D', background: '#FFFAF7', text: '#302538', warm: '#FFC37D' } },
+      { name: 'Lavender Air', colors: { primary: '#9577E7', secondary: '#99D9F0', accent: '#F58FC1', background: '#FBF9FF', text: '#29253A', warm: '#FFD0A1' } }
+    ];
     let k = 0;
     function apply(p) {
       const c = p.colors;
@@ -168,11 +191,12 @@
       body.style.setProperty('--hv-a', c.accent);
       body.style.setProperty('--hv-bg', c.background);
       body.style.setProperty('--hv-tx', c.text);
-      chips.forEach((ch, n) => { ch.style.background = c[COLOR_ROLES[n].key]; });
+      const swatches = [c.primary, c.accent, c.warm, c.secondary, c.text];
+      chips.forEach((ch, n) => { ch.style.background = swatches[n]; ch.title = swatches[n]; });
       name.textContent = p.name;
     }
     apply(light[0]);
-    setInterval(() => { k = (k + 1) % light.length; apply(light[k]); }, 2600);
+    setInterval(() => { k = (k + 1) % light.length; apply(light[k]); }, 3200);
   })();
 </script>
 </body>

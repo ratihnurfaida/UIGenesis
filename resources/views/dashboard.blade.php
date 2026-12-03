@@ -30,9 +30,9 @@
     </div>
 
     <div class="side-promo">
-      <b>Paket Pro (Trial)</b>
-      <p>Sisa 12 hari. Nikmati ekspor tanpa batas dan semua template.</p>
-      <a class="btn btn-sm btn-ghost" style="width:100%">Upgrade</a>
+      <b>{{ ucfirst($usage['plan']) }}{{ $usage['plan'] === 'free' ? '' : ' aktif' }}</b>
+      <p>@if($usage['limit'] === null) Nikmati mockup tanpa batas dan semua template.@else Paket gratis: {{ max(0, $usage['limit'] - $usage['used']) }} dari {{ $usage['limit'] }} mockup tersisa.@endif</p>
+      <button class="btn btn-sm btn-ghost" id="sidebarUpgradeBtn" type="button" aria-haspopup="dialog" aria-controls="upgradeModal" style="width:100%">Lihat Paket</button>
     </div>
 
     <div class="side-user">
@@ -296,10 +296,33 @@
 </div>
 
 <div class="modal-backdrop" id="upgradeModal" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle">
-  <div class="modal" style="width:min(440px,100%)">
-    <div class="modal-head"><h3 id="upgradeTitle">Kuota mockup gratis habis</h3><button class="icon-btn" data-close aria-label="Tutup"><i data-icon="x"></i></button></div>
-    <p class="muted" style="margin:8px 0 20px">Akun ini sudah menggunakan 5 mockup gratis. Upgrade paket untuk membuat mockup lagi. Pembayaran online belum tersedia di versi demo ini.</p>
-    <div class="modal-foot"><button class="btn btn-primary" data-close>Tutup</button></div>
+  <div class="modal" style="width:min(760px,100%)">
+    <div class="modal-head"><h3 id="upgradeTitle">Paket Pro UIGenesis</h3><button class="icon-btn" data-close aria-label="Tutup"><i data-icon="x"></i></button></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin-top:12px">
+      <section style="border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column">
+        <h4 style="margin:0 0 6px">Pro</h4>
+        <p style="font-size:26px;font-weight:800;margin:4px 0 14px">Rp49.000 <span class="muted" style="font-size:14px;font-weight:500">/ bulan</span></p>
+        <ul class="muted" style="margin:0 0 20px;padding-left:20px;line-height:1.8">
+          <li>Mockup tanpa batas</li>
+          <li>Akses ke semua 5 template website</li>
+          <li>Ekspor HTML tanpa batas</li>
+          <li>Simpan proyek dan palet warna</li>
+        </ul>
+        <button class="btn btn-primary" type="button" data-buy-plan="Pro" style="margin-top:auto">Pilih Pro</button>
+      </section>
+      <section style="border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column">
+        <h4 style="margin:0 0 6px">Studio <span class="muted" style="font-size:12px;font-weight:500">(rancangan)</span></h4>
+        <p style="font-size:26px;font-weight:800;margin:4px 0 14px">Rp149.000 <span class="muted" style="font-size:14px;font-weight:500">/ bulan</span></p>
+        <ul class="muted" style="margin:0 0 20px;padding-left:20px;line-height:1.8">
+          <li>Semua fitur Pro</li>
+          <li>Ruang kerja bersama untuk tim</li>
+          <li>Berbagi dan kolaborasi pada proyek</li>
+        </ul>
+        <button class="btn btn-primary" type="button" data-buy-plan="Studio" style="margin-top:auto">Pilih Studio</button>
+      </section>
+    </div>
+    <p class="muted" id="planPurchaseNotice" role="status" hidden style="margin:16px 0 0">Pembelian belum tersedia. Pembayaran belum terhubung ke aplikasi.</p>
+    <div class="modal-foot"><button class="btn btn-ghost" data-close>Tutup</button></div>
   </div>
 </div>
 
