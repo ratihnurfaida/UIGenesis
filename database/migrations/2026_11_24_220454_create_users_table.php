@@ -6,23 +6,28 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /**
+     * Run the migrations.
+     */
     public function up(): void
     {
-        Schema::create('uigenesis_accounts', function (Blueprint $table): void {
+        Schema::create('users', function (Blueprint $table) {
             $table->id();
-            $table->string('name', 80);
+            $table->string('username')->unique();
             $table->string('email')->unique();
             $table->string('password');
+            $table->enum('role', ['admin', 'user'])->default('user');
             $table->timestamp('email_verified_at')->nullable();
-            $table->string('verification_token_hash', 64)->nullable();
-            $table->timestamp('verification_expires_at')->nullable();
-            $table->unsignedInteger('mockups_used')->default(0);
+            $table->rememberToken();
             $table->timestamps();
         });
     }
 
+    /**
+     * Reverse the migrations.
+     */
     public function down(): void
     {
-        Schema::dropIfExists('uigenesis_accounts');
+        Schema::dropIfExists('users');
     }
 };

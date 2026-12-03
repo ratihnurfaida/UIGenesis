@@ -109,7 +109,9 @@ const MOCKUP_CSS = `
 .mk svg{width:20px;height:20px;flex:none}
 .mk-nav{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:18px 32px;border-bottom:1px solid var(--border)}
 .mk-logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;white-space:nowrap}
-.mk-logo i{width:30px;height:30px;border-radius:calc(var(--r)*.5 + 4px);background:linear-gradient(135deg,var(--p),var(--a));display:block}
+.mk-logo i,.mk-logo img{width:30px;height:30px;flex:none;border-radius:calc(var(--r)*.5 + 4px);object-fit:contain}
+.mk-logo i{background:linear-gradient(135deg,var(--p),var(--a));display:block}
+.mk-logo img{padding:2px;background:#fff;border:1px solid var(--border)}
 .mk-links{display:flex;gap:28px;font-size:14px;font-weight:500;color:var(--muted)}
 .mk-links a:first-child{color:var(--tx);font-weight:600}
 .mk-navr{display:flex;align-items:center;gap:10px}
@@ -287,6 +289,62 @@ const MOCKUP_CSS = `
 .proto-card p,.proto-copy{color:var(--muted)}
 .proto-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0;border-bottom:1px solid var(--border)}
 .proto-summary{max-width:650px;margin:24px auto;padding:24px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}
+.ai-content-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;max-width:900px;margin:0 auto}
+.ai-content-card{padding:18px;border:1px solid var(--border);border-radius:var(--r);background:var(--card);box-shadow:0 12px 30px rgba(18,24,40,.06)}
+.ai-content-visual{height:170px;border-radius:calc(var(--r) - 6px);display:grid;place-items:center;margin-bottom:16px;background:linear-gradient(135deg,var(--p-soft),var(--s-soft),var(--a-soft));color:var(--p);font-size:36px;font-weight:800}
+.ai-product-art{position:relative;overflow:hidden;background:radial-gradient(circle at 72% 25%,var(--a-soft),transparent 24%),linear-gradient(135deg,var(--p-soft),var(--s-soft))}
+.ai-art-shape{width:42%;height:64%;border-radius:24px;background:linear-gradient(145deg,var(--p),var(--s));box-shadow:22px 18px 0 rgba(255,255,255,.42);transform:rotate(-12deg)}
+.ai-art-spark{position:absolute;top:18%;right:22%;color:var(--a);font-size:30px}
+.ai-product-art.art-1 .ai-art-shape{width:48%;height:48%;border-radius:50% 50% 18px 18px;transform:rotate(8deg);background:linear-gradient(145deg,var(--s),var(--a))}
+.ai-product-art.art-2 .ai-art-shape{width:55%;height:42%;border-radius:18px;transform:rotate(-5deg);background:linear-gradient(145deg,var(--a),var(--p))}
+.ai-product-art.art-3 .ai-art-shape{width:38%;height:62%;border-radius:50px 50px 18px 18px;transform:rotate(10deg);background:linear-gradient(145deg,var(--p),var(--a))}
+.ai-content-card h3{margin:0 0 8px}.ai-content-label{display:inline-flex;border-radius:999px;padding:5px 10px;background:var(--p-soft);color:var(--p);font-size:12px;font-weight:700}
+.ai-course-list{display:grid;gap:12px;max-width:850px;margin:0 auto}
+.ai-course-row{display:grid;grid-template-columns:54px 1fr auto;gap:16px;align-items:center;padding:16px 20px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}
+.ai-course-number{width:48px;height:48px;display:grid;place-items:center;border-radius:14px;background:var(--p-soft);color:var(--p);font-weight:800}
+.ai-workspace{max-width:900px;margin:0 auto;padding:20px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface)}
+.ai-workspace-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.ai-workspace-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ai-work-item{padding:18px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}
+.ai-article-list{display:grid;gap:16px;max-width:850px;margin:0 auto}
+.ai-article-row{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:center;padding:14px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}
+.ai-article-visual{height:110px;border-radius:12px;background:linear-gradient(135deg,var(--s-soft),var(--p-soft));display:grid;place-items:center;color:var(--p);font-weight:800;font-size:26px}
+.ai-page{max-width:1080px;margin:0 auto;padding:48px 32px 76px}
+.ai-page-heading{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:28px}
+.ai-page-heading h1{font-size:40px;margin:10px 0}.ai-page-heading p{max-width:620px;color:var(--muted)}
+.ai-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 22px;padding:14px 16px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}
+.ai-filter-row{display:flex;gap:8px;flex-wrap:wrap}.ai-filter{padding:8px 12px;border-radius:999px;background:var(--surface);font-size:13px;color:var(--muted)}.ai-filter.active{background:var(--p-soft);color:var(--p);font-weight:700}
+.ai-detail-layout,.ai-checkout-layout,.ai-cart-layout{display:grid;grid-template-columns:1.1fr .9fr;gap:30px;align-items:start}
+.ai-detail-art{min-height:460px;border-radius:var(--r);background:radial-gradient(circle at 68% 32%,var(--a-soft),transparent 28%),linear-gradient(135deg,var(--p-soft),var(--s-soft));display:grid;place-items:center;overflow:hidden;position:relative}
+.ai-detail-art::before{content:"";width:48%;aspect-ratio:1;border-radius:28% 72% 56% 44%;background:linear-gradient(145deg,var(--p),var(--s));box-shadow:32px 28px 0 rgba(255,255,255,.35);transform:rotate(-12deg)}
+.ai-detail-panel,.ai-order-panel{padding:26px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}
+.ai-price{font-size:28px;font-weight:800;margin:18px 0}.ai-cart-list{padding:22px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}
+.ai-cart-item{display:grid;grid-template-columns:76px 1fr auto;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid var(--border)}
+.ai-cart-thumb{height:68px;border-radius:14px;background:linear-gradient(135deg,var(--p-soft),var(--s-soft));display:grid;place-items:center;color:var(--p);font-size:22px;font-weight:800}
+.ai-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.ai-form-field{display:grid;gap:7px}.ai-form-field.full{grid-column:1/-1}.ai-form-field label{font-size:13px;font-weight:700}.ai-form-field span{height:44px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
+.ai-checkout-layout{grid-template-columns:1.2fr .8fr}.ai-order-panel{position:sticky;top:20px}
+.ai-hero-scene{min-height:350px;border-radius:var(--r);padding:24px;background:radial-gradient(circle at 80% 15%,var(--a-soft),transparent 26%),linear-gradient(145deg,var(--p-soft),var(--s-soft));display:flex;align-items:end;overflow:hidden}
+.ai-home-hero{padding:40px 0 64px;gap:36px}.ai-home-section{padding:20px 0 40px}.ai-home-section .ai-page-heading{margin-bottom:20px}
+.ai-hero-product{width:100%;padding:22px;border:1px solid rgba(255,255,255,.7);border-radius:18px;background:rgba(255,255,255,.76);backdrop-filter:blur(10px);box-shadow:0 24px 50px rgba(18,24,40,.12)}
+.ai-hero-product small{color:var(--p);font-weight:800;text-transform:uppercase;letter-spacing:.08em}.ai-hero-product h3{font-size:24px;margin:10px 0}
+.ai-generated-section{padding:28px 0 58px}.ai-section-intro{display:flex;align-items:end;justify-content:space-between;gap:28px;margin-bottom:24px}.ai-section-intro h2{font-size:clamp(24px,3vw,36px);margin:8px 0 0}.ai-section-intro>p{max-width:430px;color:var(--muted)}
+.ai-content-grid.ai-catalog-layout{max-width:none;grid-template-columns:repeat(3,minmax(0,1fr));margin:0}.ai-content-card{overflow:hidden;padding:12px}.ai-content-card-copy{padding:4px 6px 8px}.ai-content-card-copy h3{font-size:19px;margin:10px 0 6px}.ai-content-card-copy>p,.ai-editorial-feature p,.ai-split-feature p,.ai-workspace-rail p{color:var(--muted);line-height:1.65}.ai-content-card .mk-btn{margin-top:8px}
+.visual-paper{background:linear-gradient(135deg,#efe4cf,var(--p-soft) 54%,#dfe9de);border-radius:4px 42px 4px 42px}.visual-paper .ai-art-shape{border-radius:4px;transform:rotate(-7deg)}
+.visual-collage{background:linear-gradient(145deg,var(--s-soft),var(--a-soft));border-radius:30px 5px 30px 5px}.visual-collage .ai-art-shape{border-radius:4px;transform:rotate(9deg);box-shadow:22px 16px 0 var(--p),42px 31px 0 rgba(255,255,255,.65)}
+.visual-geometry{background:radial-gradient(circle at 18% 22%,var(--a-soft) 0 8%,transparent 8.5%),linear-gradient(125deg,var(--p-soft),var(--s-soft))}.visual-geometry .ai-art-shape{clip-path:polygon(50% 0,100% 100%,0 100%);border-radius:0;transform:rotate(12deg)}
+.visual-product_stage{background:linear-gradient(180deg,var(--surface),var(--p-soft));border-bottom:8px solid var(--s-soft)}.visual-product_stage .ai-art-shape{height:70%;border-radius:45% 45% 18px 18px;transform:translateY(-8px);box-shadow:0 24px 22px -14px var(--tx)}
+.visual-interface{background:repeating-linear-gradient(0deg,transparent 0 22px,rgba(80,70,120,.08) 23px 24px),linear-gradient(135deg,var(--p-soft),var(--surface))}.visual-interface .ai-art-shape{width:52%;height:40%;border-radius:12px;transform:rotate(0);box-shadow:12px 12px 0 var(--s-soft),-12px -12px 0 var(--a-soft)}
+.ai-art-orbit{position:absolute;width:68%;aspect-ratio:1;border:1px solid color-mix(in srgb,var(--p) 35%,transparent);border-radius:50%;transform:rotate(-24deg) scaleY(.48)}
+.ai-editorial-layout{display:grid;grid-template-columns:1.2fr .8fr;gap:22px}.ai-editorial-feature{display:grid;align-content:start;gap:16px;padding:14px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}.ai-editorial-feature .ai-content-visual{height:310px}.ai-editorial-feature>div:last-child{padding:10px}.ai-editorial-feature h2,.ai-split-feature h2{font-size:28px;margin:10px 0}.ai-editorial-list{display:grid;gap:14px}.ai-editorial-row{display:grid;grid-template-columns:36px 1fr;gap:8px;align-items:start}.ai-editorial-index{font-weight:800;color:var(--p);padding-top:20px}.ai-editorial-row .ai-content-visual{height:110px}.ai-editorial-row .ai-content-card-copy{padding:0 4px 8px}
+.ai-bento-layout{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(190px,auto);gap:16px}.ai-bento-item{min-width:0}.ai-bento-item.item-1{grid-column:span 2;grid-row:span 2}.ai-bento-item.item-1 .ai-content-visual{height:290px}.ai-bento-item.item-2{grid-column:span 2}.ai-bento-item.item-2 .ai-content-visual{height:115px}.ai-bento-item.item-3,.ai-bento-item.item-4{grid-column:span 2}.ai-bento-item.item-3 .ai-content-visual,.ai-bento-item.item-4 .ai-content-visual{height:120px}
+.ai-workspace-layout{display:grid;grid-template-columns:minmax(190px,.65fr) 1.35fr;gap:18px;padding:18px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface)}.ai-workspace-rail{display:flex;flex-direction:column;align-items:start;gap:16px;padding:22px;border-radius:calc(var(--r) - 6px);background:var(--card)}.ai-workspace-rail strong{font-size:24px}.ai-workspace-mark{margin-top:auto;color:var(--p);font-size:13px;font-weight:700}.ai-workspace-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.ai-workspace-tile .ai-content-visual{height:125px}
+.ai-split-layout{display:grid;grid-template-columns:1.25fr .75fr;gap:18px;align-items:stretch}.ai-split-feature{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:center;padding:16px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}.ai-split-feature .ai-content-visual{height:100%;min-height:300px}.ai-split-side{display:grid;gap:14px}.ai-split-side .ai-content-visual{height:105px}.ai-split-side .ai-content-card-copy>p{display:none}
+.ai-home-hero{display:grid;grid-template-columns:1fr 1fr;align-items:center}.ai-home-copy{max-width:560px}.ai-home-copy h1{font-size:clamp(38px,5.5vw,68px);line-height:1.02;letter-spacing:-.045em;margin:18px 0}.ai-home-copy .lead{max-width:510px;color:var(--muted);font-size:18px;line-height:1.6}.ai-home-note{display:block;margin-top:26px;color:var(--muted);font-size:13px}.ai-home-art{position:relative;min-height:360px;display:grid;place-items:center}.ai-home-art>.ai-content-visual{width:78%;height:300px;transform:rotate(3deg)}.ai-home-art .ai-hero-product{position:absolute;width:min(72%,340px);right:0;bottom:0}.ai-home-hero.layout-editorial .ai-home-art{transform:translateY(28px)}.ai-home-hero.layout-bento .ai-home-art>.ai-content-visual{width:100%;height:340px;border-radius:50% 8px 50% 8px}.ai-home-hero.layout-workspace .ai-home-art>.ai-content-visual{border-radius:16px;transform:rotate(0)}.ai-home-hero.layout-catalog .ai-home-art>.ai-content-visual{width:68%;height:280px;border-radius:50%}
+.ai-detail-art .ai-content-visual{width:88%;height:360px}.ai-detail-art::before{display:none}.ai-detail-notes{display:grid;gap:10px;margin:22px 0}.ai-detail-notes>div{padding:14px;border-radius:14px;background:var(--surface)}.ai-detail-notes strong{display:block;margin:6px 0}.ai-detail-notes p{margin:0;color:var(--muted)}.ai-profile-layout{display:grid;grid-template-columns:.8fr 1.2fr;gap:24px;padding:24px;border:1px solid var(--border);border-radius:var(--r);background:var(--card)}
+.ai-prototype-wrap{width:100%;min-width:0;background:var(--bg);color:var(--tx)}
+.ai-prototype-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--card)}
+.ai-prototype-nav a{display:inline-flex;padding:8px 13px;border-radius:999px;color:var(--muted);font-size:13px;font-weight:600;text-decoration:none}
+.ai-prototype-nav a[aria-current="page"]{background:var(--p);color:var(--on-p)}
+.ai-generated-frame{display:block;width:100%;height:1040px;border:0;background:var(--bg);border-radius:var(--r)}
 .proto-form{display:grid;gap:14px;margin-top:20px}
 .proto-form label{display:grid;gap:6px;font-size:13px;font-weight:600}
 .proto-form input{padding:12px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg)}
@@ -299,6 +357,11 @@ const MOCKUP_CSS = `
   .mk-hero{padding:56px 0;gap:40px}
   .mk-g3,.mk-g4,.mk-kpi{grid-template-columns:repeat(2,1fr)}
   .proto-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ai-content-grid,.ai-workspace-list{grid-template-columns:1fr}
+  .ai-section-intro,.ai-editorial-layout,.ai-workspace-layout,.ai-split-layout,.ai-split-feature,.ai-home-hero,.ai-profile-layout{grid-template-columns:1fr;display:grid}
+  .ai-section-intro{align-items:start}.ai-content-grid.ai-catalog-layout{grid-template-columns:repeat(2,minmax(0,1fr))}.ai-bento-layout{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto}.ai-bento-item.item-1,.ai-bento-item.item-2,.ai-bento-item.item-3,.ai-bento-item.item-4{grid-column:span 1;grid-row:auto}.ai-bento-item.item-1 .ai-content-visual{height:170px}.ai-home-art{min-height:300px}.ai-home-art>.ai-content-visual{height:260px}.ai-editorial-feature .ai-content-visual{height:220px}.ai-split-feature .ai-content-visual{min-height:220px}
+  .ai-detail-layout,.ai-checkout-layout,.ai-cart-layout{grid-template-columns:1fr}
+  .ai-page-heading{display:block}.ai-order-panel{position:static}
   .mk-app{grid-template-columns:1fr}
   .mk-aside{display:none}
   .mk-price.hot{transform:none}
@@ -311,6 +374,7 @@ const MOCKUP_CSS = `
   .mk-nav{padding:14px 18px}
   .mk-navr .mk-btn.ghost{display:none}
   .mk-g2,.mk-g3,.mk-g4{grid-template-columns:1fr}
+  .ai-content-grid.ai-catalog-layout,.ai-bento-layout,.ai-workspace-cards{grid-template-columns:1fr}.ai-bento-item.item-1,.ai-bento-item.item-2,.ai-bento-item.item-3,.ai-bento-item.item-4{grid-column:auto}.ai-home-art{min-height:250px}.ai-home-art>.ai-content-visual{height:220px}.ai-cart-item{grid-template-columns:56px 1fr}.ai-cart-item .mk-btn{grid-column:2}
   .mk-kpi{grid-template-columns:1fr 1fr;gap:10px}
   .mk-hero h1{font-size:36px}
   .mk-banner{padding:28px}
@@ -326,6 +390,10 @@ const MOCKUP_CSS = `
   .proto-main{padding:38px 18px 54px;min-height:520px}
   .proto-heading h1{font-size:32px}
   .proto-grid{grid-template-columns:1fr}
+  .ai-course-row{grid-template-columns:42px 1fr}.ai-course-row .mk-btn{grid-column:2}
+  .ai-article-row{grid-template-columns:1fr}.ai-article-visual{height:150px}
+  .ai-page{padding:34px 18px 54px}.ai-page-heading h1{font-size:32px}.ai-form-grid{grid-template-columns:1fr}.ai-form-field.full{grid-column:auto}
+  .ai-cart-item{grid-template-columns:60px 1fr}.ai-cart-item strong{grid-column:2}.ai-detail-art{min-height:300px}
   .proto-detail-grid{grid-template-columns:1fr}
   .mk-foot{padding:30px 18px}
 }
@@ -335,13 +403,17 @@ const MOCKUP_CSS = `
 const mkIcon = n => icon(n);
 const esc = s => escapeHtml(s);
 
-function mkNav(brand, links, right) {
-  return `<header class="mk-nav"><a class="mk-logo"><i></i>${esc(brand)}</a>
+function mkBrandLogo(brand, logo) {
+  const validLogo = typeof logo === 'string' && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(logo);
+  return `<a class="mk-logo">${validLogo ? `<img src="${esc(logo)}" alt="">` : '<i></i>'}${esc(brand)}</a>`;
+}
+function mkNav(brand, links, right, logo) {
+  return `<header class="mk-nav">${mkBrandLogo(brand, logo)}
   <nav class="mk-links">${links.map(l => `<a>${l}</a>`).join('')}</nav>
   <div class="mk-navr">${right}</div></header>`;
 }
-function mkFoot(brand) {
-  return `<footer class="mk-foot"><a class="mk-logo"><i></i>${esc(brand)}</a>
+function mkFoot(brand, logo) {
+  return `<footer class="mk-foot">${mkBrandLogo(brand, logo)}
   <nav><a>Tentang</a><a>Karier</a><a>Bantuan</a><a>Privasi</a></nav>
   <span>© ${new Date().getFullYear()} ${esc(brand)}. Hak cipta dilindungi.</span></footer>`;
 }
@@ -350,15 +422,16 @@ window.UIGenesisPrototypeUtils = {
   products: [['Produk pilihan', 'Rp125.000'], ['Favorit pelanggan', 'Rp189.000'], ['Koleksi terbaru', 'Rp249.000']],
   go(st, name, label, className = 'mk-btn') {
     const pages = st.application?.pages?.length ? st.application.pages : ['Home'];
-    const target = pages.includes(name) ? name : pages[0];
+    if (!pages.includes(name)) return '';
+    const target = name;
     return `<a href="#" class="${className}" data-proto-goto="${esc(target)}">${label}</a>`;
   },
   frame(st, content) {
     const brand = st.brand || 'Aplikasi Baru';
     const pages = st.application?.pages?.length ? st.application.pages : ['Home'];
     const cart = pages.includes('Cart') ? this.go(st, 'Cart', 'Keranjang', 'mk-btn ghost sm') : '';
-    const header = `<header class="mk-nav"><a class="mk-logo"><i></i>${esc(brand)}</a><nav class="mk-links">${pages.slice(0, 5).map(page => `<a href="#" data-proto-goto="${esc(page)}">${esc(page)}</a>`).join('')}</nav><div class="mk-navr">${cart}</div></header>`;
-    return `${header}${content}${mkFoot(brand)}`;
+    const header = `<header class="mk-nav">${mkBrandLogo(brand, st.logo)}<nav class="mk-links">${pages.slice(0, 5).map(page => `<a href="#" data-proto-goto="${esc(page)}">${esc(page)}</a>`).join('')}</nav><div class="mk-navr">${cart}</div></header>`;
+    return `${header}${content}${mkFoot(brand, st.logo)}`;
   }
 };
 
@@ -366,8 +439,8 @@ window.UIGenesisPrototypeUtils = {
 const TEMPLATES = {
   landing: {
     label: 'Landing Page', icon: 'rocket', url: 'beranda',
-    render: b => `
-${mkNav(b, ['Produk', 'Fitur', 'Harga', 'Blog'], '<a class="mk-btn ghost sm">Masuk</a><a class="mk-btn sm">Mulai Gratis</a>')}
+    render: (b, st = {}) => `
+${mkNav(b, ['Produk', 'Fitur', 'Harga', 'Blog'], '<a class="mk-btn ghost sm">Masuk</a><a class="mk-btn sm">Mulai Gratis</a>', st.logo)}
 <section class="w mk-hero">
   <div>
     <span class="mk-badge"><i></i>Versi 2.0 telah hadir</span>
@@ -400,12 +473,12 @@ ${mkNav(b, ['Produk', 'Fitur', 'Harga', 'Blog'], '<a class="mk-btn ghost sm">Mas
   </div>
 </div></section>
 <section class="mk-sec"><div class="w"><div class="mk-cta"><h2>Siap memulai perjalanan Anda?</h2><p>Bergabung dengan ribuan tim yang sudah tumbuh bersama ${esc(b)}.</p><a class="mk-btn">Daftar Sekarang</a></div></div></section>
-${mkFoot(b)}`
+${mkFoot(b, st.logo)}`
   },
 
   ecommerce: {
     label: 'E-Commerce', icon: 'cart', url: 'toko',
-    render: b => {
+    render: (b, st = {}) => {
       const products = [
         ['Kemeja Linen', '289.000', '359.000', 'Baru', ''], ['Sneakers Urban', '649.000', '', '', 'v2'],
         ['Tas Kanvas', '199.000', '249.000', '-20%', 'v3'], ['Jam Minimalis', '899.000', '', '', 'v4'],
@@ -414,7 +487,7 @@ ${mkFoot(b)}`
       ];
       return `
 <div class="mk-promo">Gratis ongkir untuk pembelian di atas Rp250rb — gunakan kode <b>HEMAT25</b></div>
-${mkNav(b, ['Pria', 'Wanita', 'Aksesoris', 'Promo'], `<div class="mk-search">${mkIcon('search')}Cari produk…</div><a class="mk-iconbtn">${mkIcon('user')}</a><a class="mk-iconbtn">${mkIcon('cart')}<sup>3</sup></a>`)}
+${mkNav(b, ['Pria', 'Wanita', 'Aksesoris', 'Promo'], `<div class="mk-search">${mkIcon('search')}Cari produk…</div><a class="mk-iconbtn">${mkIcon('user')}</a><a class="mk-iconbtn">${mkIcon('cart')}<sup>3</sup></a>`, st.logo)}
 <div class="w">
   <section class="mk-banner">
     <div><span class="mk-badge"><i></i>Koleksi Musim Ini</span><h1>Gaya baru, cerita baru.</h1><p class="mk-muted">Diskon hingga 40% untuk koleksi pilihan. Hanya minggu ini.</p><div class="mk-row" style="margin-top:24px"><a class="mk-btn">Belanja Sekarang</a><a class="mk-btn ghost">Lihat Katalog</a></div></div>
@@ -428,13 +501,13 @@ ${mkNav(b, ['Pria', 'Wanita', 'Aksesoris', 'Promo'], `<div class="mk-search">${m
   </div>
   <section class="mk-sec" style="padding-bottom:70px"><div class="mk-news"><div><h3>Dapatkan diskon 15%</h3><p>Langganan newsletter untuk promo eksklusif dan rilis terbaru.</p></div><div class="mk-row"><input class="mk-input" placeholder="Alamat email Anda"><a class="mk-btn acc">Langganan</a></div></div></section>
 </div>
-${mkFoot(b)}`;
+${mkFoot(b, st.logo)}`;
     }
   },
 
   blog: {
     label: 'Blog', icon: 'pen', url: 'blog',
-    render: b => {
+    render: (b, st = {}) => {
       const posts = [
         ['Desain', '7 Prinsip Tipografi untuk Antarmuka Modern', 'Panduan praktis memilih dan memadukan huruf agar konten mudah dibaca.', ''],
         ['Produk', 'Cara Menyusun Roadmap yang Disukai Tim', 'Pelajari teknik prioritas yang membuat semua orang selaras.', 'v2'],
@@ -442,7 +515,7 @@ ${mkFoot(b)}`;
         ['Karier', 'Membangun Portofolio Desainer yang Menonjol', 'Tips dari perekrut tentang apa yang benar-benar mereka cari.', 'v4']
       ];
       return `
-${mkNav(b, ['Terbaru', 'Desain', 'Teknologi', 'Karier'], '<a class="mk-btn sm">Berlangganan</a>')}
+${mkNav(b, ['Terbaru', 'Desain', 'Teknologi', 'Karier'], '<a class="mk-btn sm">Berlangganan</a>', st.logo)}
 <div class="w">
   <section class="mk-feat">
     <div class="mk-img"></div>
@@ -458,14 +531,14 @@ ${mkNav(b, ['Terbaru', 'Desain', 'Teknologi', 'Karier'], '<a class="mk-btn sm">B
     </aside>
   </div>
 </div>
-${mkFoot(b)}`;
+${mkFoot(b, st.logo)}`;
     }
   },
 
   portfolio: {
     label: 'Portofolio', icon: 'user', url: 'karya',
-    render: b => `
-${mkNav(b, ['Karya', 'Layanan', 'Tentang', 'Kontak'], '<a class="mk-btn sm">Hubungi Saya</a>')}
+    render: (b, st = {}) => `
+${mkNav(b, ['Karya', 'Layanan', 'Tentang', 'Kontak'], '<a class="mk-btn sm">Hubungi Saya</a>', st.logo)}
 <section class="w mk-port">
   <div class="hey"><i></i><div><b>Halo, saya ${esc(b)} 👋</b><div class="mk-muted">Product Designer · Bandung, Indonesia</div></div></div>
   <h1>Saya merancang <em>pengalaman digital</em> yang sederhana dan bermakna.</h1>
@@ -484,18 +557,18 @@ ${mkNav(b, ['Karya', 'Layanan', 'Tentang', 'Kontak'], '<a class="mk-btn sm">Hubu
   <div class="mk-svc"><span class="n">03</span><h3>Branding &amp; Web</h3><p>Identitas visual dan website yang menyampaikan cerita brand dengan jelas.</p></div>
 </div></section>
 <section class="w" style="padding-bottom:80px"><div class="mk-cta"><h2>Punya ide proyek? Mari ngobrol.</h2><p>Saya biasanya membalas dalam 24 jam.</p><a class="mk-btn">halo@${esc(b.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'studio')}.id</a></div></section>
-${mkFoot(b)}`
+${mkFoot(b, st.logo)}`
   },
 
   saas: {
     label: 'Dashboard App', icon: 'layout', url: 'app/dashboard',
-    render: b => {
+    render: (b, st = {}) => {
       const bars = [42, 58, 46, 72, 64, 88, 76, 94, 70, 82, 60, 78];
       const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
       const rows = [['Andi Wijaya', 'Paket Pro', 'Rp149.000', 'ok', 'Lunas'], ['Siti Rahma', 'Paket Bisnis', 'Rp499.000', 'ok', 'Lunas'], ['Budi Santoso', 'Paket Pro', 'Rp149.000', 'pd', 'Tertunda'], ['Dewi Lestari', 'Paket Starter', 'Rp0', 'ok', 'Aktif']];
       return `
 <div class="mk-app">
-  <aside class="mk-aside"><a class="mk-logo"><i></i>${esc(b)}</a>
+  <aside class="mk-aside">${mkBrandLogo(b, st.logo)}
     <nav><a class="on">${mkIcon('home')}Ringkasan</a><a>${mkIcon('chart')}Analitik</a><a>${mkIcon('user')}Pelanggan</a><a>${mkIcon('folder')}Proyek</a><a>${mkIcon('mail')}Pesan</a><a>${mkIcon('gear')}Pengaturan</a></nav>
     <div class="up"><b>Upgrade ke Pro</b><span class="mk-muted">Buka semua fitur analitik.</span><div style="margin-top:12px"><a class="mk-btn sm">Upgrade</a></div></div>
   </aside>
@@ -522,7 +595,86 @@ ${mkFoot(b)}`
 };
 
 /* ---------- Dispatcher prototype: isi tiap layar ada di file tersendiri ---------- */
+function renderAiPrototypePage(st, pageName, page) {
+  const ui = window.UIGenesisPrototypeUtils;
+  const safe = value => esc(String(value || ''));
+  if (typeof page.html === 'string' && page.html && typeof page.css === 'string' && page.css) {
+    const colors = st.colors || {};
+    const variables = `:root{--primary:${colors.primary || '#456B78'};--secondary:${colors.secondary || '#A8C0BF'};--accent:${colors.accent || '#D28D6E'};--background:${colors.background || '#F6F7F5'};--text:${colors.text || '#29373A'}}`;
+    const fontName = String(st.font || 'Inter').replace(/[^a-z0-9 _-]/gi, '') || 'Inter';
+    const source = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safe(st.brand)} · ${safe(pageName)}</title><link rel="stylesheet" href="${safe(fontHref(fontName))}"><style>*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--background);color:var(--text);font-family:"${fontName}",sans-serif}body{overflow-x:hidden;line-height:1.6;padding:clamp(16px,4vw,48px)}:where(body>header,body>nav,body>main,body>section,body>article,body>footer,body>.page-shell){width:min(100%,1200px);margin-inline:auto}:where(h1){font-size:clamp(2rem,5vw,4rem);line-height:1.08;letter-spacing:-.04em;color:var(--text)}:where(h2){font-size:clamp(1.5rem,3vw,2.5rem);line-height:1.15;letter-spacing:-.03em;color:var(--text)}:where(p){max-width:68ch;line-height:1.7;color:color-mix(in srgb,var(--text) 72%,var(--background))}:where(nav){display:flex;align-items:center;flex-wrap:wrap;gap:clamp(10px,2vw,24px)}:where(a,button){font:inherit}:where(a){color:var(--primary);text-underline-offset:3px}:where(button){padding:10px 16px;border:0;border-radius:999px;background:var(--primary);color:#fff;font-weight:600;cursor:pointer}:where(section,article){min-width:0}body>header{padding-block:16px;border-bottom:1px solid color-mix(in srgb,var(--text) 12%,transparent)}body>main{padding-block:clamp(28px,6vw,76px)}body>footer{padding-block:24px;border-top:1px solid color-mix(in srgb,var(--text) 12%,transparent)}${variables}${page.css}img.ai-generated-visual{display:block;width:min(100%,720px)!important;height:clamp(220px,34vw,420px)!important;max-height:420px!important;object-fit:cover!important;border-radius:20px!important}@media(max-width:700px){body{padding:16px}:where(body>header,body>nav,body>main,body>section,body>article,body>footer,body>.page-shell){width:100%}:where(nav){gap:10px}}</style></head><body>${page.html}</body></html>`;
+    const pages = st.application?.pages || [];
+    const navigation = pages.map(name => `<a href="#" data-prototype-page="${safe(name)}"${name === pageName ? ' aria-current="page"' : ''}>${safe(name)}</a>`).join('');
+    return `<div class="ai-prototype-wrap"><nav class="ai-prototype-nav" aria-label="Navigasi halaman prototype">${navigation}</nav><iframe class="ai-generated-frame" data-ai-code-page="${safe(pageName)}" title="Prototype ${safe(pageName)}" sandbox="allow-same-origin" srcdoc="${safe(source)}"></iframe></div>`;
+  }
+  const pageNames = st.application?.pages || [];
+  const findPage = pattern => pageNames.find(name => pattern.test(String(name))) || null;
+  const detailTarget = findPage(/detail|rincian|informasi/i);
+  const listingTarget = findPage(/product|catalog|course|menu|portfolio|project|explore|feed|artikel|katalog|kelas/i);
+  const cartTarget = findPage(/cart|keranjang|basket/i);
+  const checkoutTarget = findPage(/checkout|payment|pembayaran/i);
+  const linkTo = (target, label, className = 'mk-btn') => target ? ui.go(st, target, safe(label), className) : '';
+  const category = st.application?.category || 'commerce';
+  const pageKey = String(pageName).toLowerCase();
+  const isCart = /cart|keranjang|basket/.test(pageKey);
+  const isCheckout = /checkout|payment|pembayaran/.test(pageKey);
+  const isDetail = /detail|product detail|course detail/.test(pageKey);
+  const isListing = /product|catalog|course|menu|portfolio|project|explore|feed|artikel/.test(pageKey);
+  const isProfile = /profile|profil|account|akun|setting|pengaturan/.test(pageKey);
+  const items = (page.sections || []).flatMap(section => section.items || []).slice(0, 4);
+  const contentCards = items.map((item, index) => ({
+    title: safe(item.title),
+    description: safe(item.description),
+    label: safe(item.label || page.eyebrow),
+    number: String(index + 1).padStart(2, '0'),
+  }));
+  const section = page.sections[0] || { title: page.title, description: '', items: [] };
+  const layoutNames = ['editorial', 'bento', 'catalog', 'workspace', 'split'];
+  const artNames = ['paper', 'collage', 'geometry', 'product_stage', 'interface'];
+  const layout = layoutNames.includes(page.layout) ? page.layout : 'split';
+  const artDirection = artNames.includes(page.art_direction) ? page.art_direction : 'geometry';
+  const heading = `<div class="ai-page-heading"><div><span class="mk-badge"><i></i>${safe(page.eyebrow)}</span><h1>${safe(page.title)}</h1><p>${safe(page.description)}</p></div>${!isCart && !isCheckout && !isProfile ? linkTo(listingTarget || detailTarget, page.cta_label, 'mk-btn ghost') : ''}</div>`;
+  const art = index => `<div class="ai-content-visual visual-${artDirection} art-${index % 4}" aria-hidden="true"><span class="ai-art-shape"></span><span class="ai-art-spark">✦</span><span class="ai-art-orbit"></span></div>`;
+  const productCards = contentCards.map((card, index) => `<article class="ai-content-card">${art(index)}<div class="ai-content-card-copy"><span class="ai-content-label">${card.label}</span><h3>${card.title}</h3><p>${card.description}</p>${linkTo(detailTarget || listingTarget, page.cta_label || 'Lihat selengkapnya', 'mk-btn sm')}</div></article>`);
+  const collection = () => {
+    if (layout === 'editorial') {
+      return `<div class="ai-editorial-layout"><article class="ai-editorial-feature">${art(0)}<div><span class="ai-content-label">${contentCards[0]?.label || safe(page.eyebrow)}</span><h2>${contentCards[0]?.title || safe(section.title)}</h2><p>${contentCards[0]?.description || safe(section.description || page.description)}</p>${linkTo(detailTarget || listingTarget, page.cta_label, 'mk-btn')}</div></article><div class="ai-editorial-list">${productCards.slice(1).map((card, index) => `<div class="ai-editorial-row"><span class="ai-editorial-index">0${index + 2}</span>${card}</div>`).join('')}</div></div>`;
+    }
+    if (layout === 'bento') {
+      return `<div class="ai-bento-layout">${productCards.map((card, index) => `<div class="ai-bento-item item-${index + 1}">${card}</div>`).join('')}</div>`;
+    }
+    if (layout === 'workspace') {
+      return `<div class="ai-workspace-layout"><aside class="ai-workspace-rail"><span class="ai-content-label">${safe(st.brand)}</span><strong>${safe(section.title)}</strong><p>${safe(section.description || page.description)}</p><span class="ai-workspace-mark">${safe(page.eyebrow)}</span></aside><div class="ai-workspace-cards">${productCards.map((card, index) => `<div class="ai-workspace-tile tile-${index + 1}">${card}</div>`).join('')}</div></div>`;
+    }
+    if (layout === 'split') {
+      return `<div class="ai-split-layout"><article class="ai-split-feature">${art(0)}<div><span class="ai-content-label">${contentCards[0]?.label || safe(page.eyebrow)}</span><h2>${contentCards[0]?.title || safe(section.title)}</h2><p>${contentCards[0]?.description || safe(section.description || page.description)}</p>${linkTo(detailTarget || listingTarget, page.cta_label, 'mk-btn')}</div></article><div class="ai-split-side">${productCards.slice(1).join('')}</div></div>`;
+    }
+    return `<div class="ai-content-grid ai-catalog-layout">${productCards.join('')}</div>`;
+  };
+  let body;
+
+  if (isCart) {
+    body = `<main class="ai-page">${heading}<div class="ai-cart-layout"><section class="ai-cart-list"><span class="ai-content-label">${safe(page.eyebrow)}</span><h2>${safe(section.title)}</h2><p>${safe(section.description)}</p>${contentCards.map((card, index) => `<div class="ai-cart-item"><div class="ai-cart-thumb">${String(index + 1).padStart(2, '0')}</div><div><span class="ai-content-label">${card.label}</span><strong>${card.title}</strong><p class="proto-copy">${card.description}</p></div><button class="mk-btn ghost sm" type="button">Ubah pilihan</button></div>`).join('')}</section><aside class="ai-order-panel"><span class="ai-content-label">${safe(page.eyebrow)}</span><h2>${safe(section.title)}</h2><p>${safe(page.description)}</p>${linkTo(checkoutTarget, page.cta_label, 'mk-btn')}</aside></div></main>`;
+  } else if (isCheckout) {
+    body = `<main class="ai-page">${heading}<div class="ai-checkout-layout"><section class="ai-detail-panel"><span class="ai-content-label">${safe(page.eyebrow)}</span><h2>${safe(section.title)}</h2><p>${safe(section.description || page.description)}</p><div class="ai-form-grid">${contentCards.map(card => `<div class="ai-form-field"><label>${card.title}</label><span></span></div>`).join('')}</div></section><aside class="ai-order-panel"><span class="ai-content-label">${contentCards[0]?.label || safe(page.eyebrow)}</span><h2>${safe(page.title)}</h2>${contentCards.map(card => `<div class="proto-row"><span>${card.title}</span><span>${card.description}</span></div>`).join('')}${linkTo(cartTarget, page.cta_label, 'mk-btn')}</aside></div></main>`;
+  } else if (isDetail) {
+    body = `<main class="ai-page">${heading}<div class="ai-detail-layout layout-${layout}"><div class="ai-detail-art visual-${artDirection}">${art(0)}</div><article class="ai-detail-panel"><span class="ai-content-label">${contentCards[0]?.label || safe(page.eyebrow)}</span><h2>${contentCards[0]?.title || safe(section.title)}</h2><p>${contentCards[0]?.description || safe(section.description || page.description)}</p><div class="ai-detail-notes">${contentCards.slice(1).map(card => `<div><span>${card.label}</span><strong>${card.title}</strong><p>${card.description}</p></div>`).join('')}</div>${linkTo(cartTarget || listingTarget, page.cta_label, 'mk-btn')}</article></div></main>`;
+  } else if (isProfile) {
+    body = `<main class="ai-page">${heading}<section class="ai-profile-layout layout-${layout}"><div><span class="ai-content-label">${safe(page.eyebrow)}</span><h2>${safe(section.title)}</h2><p>${safe(section.description || page.description)}</p></div><div class="ai-form-grid">${contentCards.map(card => `<div class="ai-form-field"><label>${card.title}</label><span></span></div>`).join('')}</div></section></main>`;
+  } else {
+    const heroItem = contentCards[0];
+    const hero = `<section class="ai-home-hero layout-${layout} art-${artDirection}"><div class="ai-home-copy"><span class="mk-badge"><i></i>${safe(page.eyebrow)}</span><h1>${safe(page.title)}</h1><p class="lead">${safe(page.description)}</p><div class="mk-row">${linkTo(listingTarget || detailTarget, page.cta_label)}</div><span class="ai-home-note">${safe(section.description)}</span></div><div class="ai-home-art">${art(0)}<article class="ai-hero-product"><small>${heroItem?.label || safe(page.eyebrow)}</small><h3>${heroItem?.title || safe(section.title)}</h3><p>${heroItem?.description || safe(page.description)}</p></article></div></section>`;
+    const toolbar = isListing ? `<div class="ai-toolbar"><div class="ai-filter-row">${contentCards.slice(0, 3).map((card, index) => `<span class="ai-filter${index === 0 ? ' active' : ''}">${card.label || card.title}</span>`).join('')}</div><span class="proto-copy">${safe(section.title)}</span></div>` : '';
+    body = `<main class="ai-page ai-page-layout-${layout}">${isListing ? heading : ''}${isListing ? toolbar : hero}<section class="ai-generated-section"><div class="ai-section-intro"><div><span class="ai-content-label">${safe(page.eyebrow)}</span><h2>${safe(section.title)}</h2></div><p>${safe(section.description)}</p></div>${collection()}</section></main>`;
+  }
+
+  return ui.frame(st, body);
+}
+
 function renderPrototypePage(st, pageName) {
+  const aiPage = st.application?.aiMockup?.pages?.find(page => page.name === pageName);
+  if (aiPage) return renderAiPrototypePage(st, pageName, aiPage);
+
   const pages = window.UIGenesisPrototypePages || {};
   const renderPage = pages[pageName] || pages.Generic || pages.Home;
   return renderPage ? renderPage(st, window.UIGenesisPrototypeUtils, pageName) : '';
@@ -547,7 +699,7 @@ ${MOCKUP_CSS}
 </head>
 <body>
 <div class="mk" style="${mockupVars(st)}">
-${st.customPages?.[st.currentPage] || st.customHtml || (st.application ? renderPrototypePage(st, st.currentPage || st.application.pages?.[0] || 'Home') : tpl.render(st.brand))}
+${st.customPages?.[st.currentPage] || st.customHtml || (st.application ? renderPrototypePage(st, st.currentPage || st.application.pages?.[0] || 'Home') : tpl.render(st.brand, st))}
 </div>
 </body>
 </html>`;

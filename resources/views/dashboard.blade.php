@@ -9,7 +9,7 @@
   <meta name="description" content="Dashboard UIGenesis: atur palet warna dan hasilkan mockup UI website.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link id="mockFont" rel="stylesheet" href="">
   <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}?v={{ filemtime(public_path('assets/css/style.css')) }}">
 </head>
@@ -17,22 +17,22 @@
 <div class="app">
   <!-- ============ SIDEBAR ============ -->
   <aside class="sidebar" id="sidebar">
-    <a href="{{ route('home') }}" class="logo"><span class="logo-mark"></span><span>UI<b>Genesis</b></span></a>
+    <a href="{{ route('home') }}" class="logo"><span class="logo-mark" aria-hidden="true">G</span><span>UI<b>Genesis</b></span></a>
 
     <div>
       <div class="side-label">Menu</div>
       <nav class="side-nav" id="sideNav">
-        <a href="#overview" data-view="overview"><i data-icon="home"></i>Ringkasan</a>
+        <a href="#overview" data-view="overview" class="active"><i data-icon="home"></i>Ringkasan</a>
         <a href="#generator" data-view="generator"><i data-icon="wand"></i>Generator UI</a>
-        <a href="#projects" data-view="projects"><i data-icon="folder"></i>Proyek Saya<span class="count" id="projCount">0</span></a>
+        <a href="#projects" data-view="projects"><i data-icon="folder"></i>Proyek Saya<span class="count" id="projCount">{{ count($projects) }}</span></a>
         <a href="#settings" data-view="settings"><i data-icon="gear"></i>Pengaturan</a>
       </nav>
     </div>
 
     <div class="side-promo">
-      <b>Paket Pro (Trial)</b>
-      <p>Sisa 12 hari. Nikmati ekspor tanpa batas dan semua template.</p>
-      <a class="btn btn-sm btn-ghost" style="width:100%">Upgrade</a>
+      <b>{{ ucfirst($usage['plan']) }}{{ $usage['plan'] === 'free' ? '' : ' aktif' }}</b>
+      <p>@if($usage['limit'] === null) Nikmati mockup tanpa batas dan semua template.@else Paket gratis: {{ max(0, $usage['limit'] - $usage['used']) }} dari {{ $usage['limit'] }} mockup tersisa.@endif</p>
+      <button class="btn btn-sm btn-ghost" id="sidebarUpgradeBtn" type="button" aria-haspopup="dialog" aria-controls="upgradeModal" style="width:100%">Lihat Paket</button>
     </div>
 
     <div class="side-user">
@@ -53,15 +53,11 @@
           <p id="viewSub">Pantau aktivitas desain Anda.</p>
         </div>
       </div>
-      <div class="topbar-actions">
-        <button class="icon-btn hide-sm" aria-label="Notifikasi" onclick="toast('Belum ada notifikasi baru')"><i data-icon="bell"></i></button>
-        <a href="#generator" class="btn btn-primary btn-sm" id="topNewProjectBtn"><i data-icon="plus"></i>Desain Baru</a>
-      </div>
     </header>
 
     <main class="content">
       <!-- ============ OVERVIEW ============ -->
-      <section class="view" id="view-overview">
+      <section class="view active" id="view-overview">
         <div class="welcome">
           <div>
             <h2 id="welcomeText">Halo! 👋</h2>
@@ -83,7 +79,7 @@
             <div class="recent" id="recentList"></div>
           </div>
           <div class="card">
-            <div class="card-head"><h3>Proyek per Jenis Website</h3></div>
+            <div class="card-head"><h3>Proyek per Kategori</h3></div>
             <div class="bars" id="typeBars"></div>
             <div class="card-head" style="margin:26px 0 12px"><h3>Palet Cepat</h3><a href="#generator">Generator</a></div>
             <div class="preset-list" id="quickPresets"></div>
@@ -107,11 +103,24 @@
             <div class="panel-sec" id="briefSection">
               <h4>Formulir Kebutuhan Aplikasi</h4>
               <label class="field"><span>Nama aplikasi</span><input class="input" id="appNameInput" maxlength="40" placeholder="Contoh: TokoKita"></label>
-              <label class="field"><span>Kategori aplikasi</span><select class="select" id="appCategory"><option value="commerce">E-commerce</option><option value="productivity">Produktivitas</option><option value="education">Edukasi</option><option value="food">Kuliner</option><option value="portfolio">Portofolio</option><option value="content">Konten &amp; komunitas</option></select></label>
-              <label class="field"><span>Gaya desain</span><select class="select" id="appStyle"><option value="modern">Modern &amp; bersih</option><option value="playful">Ceria &amp; ekspresif</option><option value="elegant">Elegan &amp; premium</option><option value="natural">Natural &amp; hangat</option><option value="minimal">Minimal &amp; profesional</option></select></label>
+              <div class="field logo-upload-field">
+                <span>Logo <small>(opsional)</small></span>
+                <div class="logo-upload-row">
+                  <label class="btn btn-ghost btn-sm" for="appLogoInput"><i data-icon="upload"></i>Pilih logo</label>
+                  <input id="appLogoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+                  <small class="muted">PNG, JPG, atau WebP · maks. 4 MB</small>
+                </div>
+                <div class="logo-upload-preview" id="appLogoPreview" hidden>
+                  <img id="appLogoPreviewImage" alt="Pratinjau logo">
+                  <span class="muted">Logo siap digunakan</span>
+                  <button class="btn btn-ghost btn-sm" type="button" id="removeAppLogoBtn">Hapus</button>
+                </div>
+              </div>
+              <label class="field"><span>Kategori aplikasi</span><select class="select" id="appCategory" required><option value="" selected disabled>Pilih kategori aplikasi</option><option value="commerce">E-commerce</option><option value="productivity">Produktivitas</option><option value="education">Edukasi</option><option value="food">Kuliner</option><option value="portfolio">Portofolio</option><option value="content">Konten &amp; komunitas</option></select></label>
+              <label class="field"><span>Gaya desain</span><select class="select" id="appStyle" required><option value="" selected disabled>Pilih gaya desain</option><option value="modern">Modern &amp; bersih</option><option value="playful">Ceria &amp; ekspresif</option><option value="elegant">Elegan &amp; premium</option><option value="natural">Natural &amp; hangat</option><option value="minimal">Minimal &amp; profesional</option></select></label>
               <fieldset class="field option-field"><legend>Halaman yang dibutuhkan</legend><div class="option-check-grid" id="pageOptions"></div></fieldset>
-              <fieldset class="field option-field"><legend>Fitur yang dibutuhkan</legend><div class="option-check-grid" id="featureOptions"></div></fieldset>
-              <button class="btn btn-primary btn-block" id="recommendBtn" type="button"><i data-icon="sparkles"></i>Generate Rekomendasi Palet</button>
+              <fieldset class="field option-field"><legend>Fitur untuk halaman yang dipilih</legend><div class="option-check-grid" id="featureOptions"></div></fieldset>
+              <button class="btn btn-primary btn-block" id="recommendBtn" type="button" data-endpoint="{{ route('ai.palette') }}"><i data-icon="sparkles"></i>Generate Rekomendasi Palet</button>
             </div>
 
             <div class="panel-sec" id="recommendationSection" hidden>
@@ -124,7 +133,7 @@
                 <div class="community-palette-editor" id="communityPaletteEditor" hidden></div>
               </div>
               <button class="btn btn-ghost btn-block" id="backToBriefBtn" type="button">Ubah kebutuhan aplikasi</button>
-              <button class="btn btn-dark btn-block" id="prepareDesignBtn" type="button" disabled>Lanjut: Generate Desain</button>
+              <button class="btn btn-dark btn-block" id="prepareDesignBtn" type="button" data-save-endpoint="{{ route('palettes.store') }}" disabled>Generate Desain</button>
             </div>
 
             <div class="panel-sec" id="designSection" hidden>
@@ -132,7 +141,7 @@
               <p class="muted">Pastikan informasi dan palet sudah sesuai sebelum membuat mockup. Anda bisa kembali untuk mengganti palet.</p>
               <div id="designSummary"></div>
               <button class="btn btn-ghost btn-block" id="backToPaletteBtn" type="button">Kembali pilih palet</button>
-              <button class="btn btn-dark btn-block" id="buildAppBtn" type="button">Lanjut: Generate Mockup</button>
+              <button class="btn btn-dark btn-block" id="buildAppBtn" type="button" data-ai-endpoint="{{ route('ai.mockup') }}">Generate Desain</button>
             </div>
 
             <div id="editControls" hidden>
@@ -215,6 +224,10 @@
             <a href="#generator" class="btn btn-primary" id="newProjBtn"><i data-icon="plus"></i>Proyek Baru</a>
           </div>
         </div>
+        <section class="card" id="draftProjectCard" hidden style="margin-bottom:18px">
+          <div class="card-head" style="margin-bottom:10px"><h3>Draft belum disimpan</h3><span class="tag">Draft</span></div>
+          <div id="draftProjectList"></div>
+        </section>
         <div class="proj-grid" id="projGrid"></div>
       </section>
 
@@ -283,14 +296,52 @@
 </div>
 
 <div class="modal-backdrop" id="upgradeModal" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle">
-  <div class="modal" style="width:min(440px,100%)">
-    <div class="modal-head"><h3 id="upgradeTitle">Kuota mockup gratis habis</h3><button class="icon-btn" data-close aria-label="Tutup"><i data-icon="x"></i></button></div>
-    <p class="muted" style="margin:8px 0 20px">Akun ini sudah menggunakan 5 mockup gratis. Upgrade paket untuk membuat mockup lagi. Pembayaran online belum tersedia di versi demo ini.</p>
-    <div class="modal-foot"><button class="btn btn-primary" data-close>Tutup</button></div>
+  <div class="modal" style="width:min(760px,100%)">
+    <div class="modal-head"><h3 id="upgradeTitle">Paket Pro UIGenesis</h3><button class="icon-btn" data-close aria-label="Tutup"><i data-icon="x"></i></button></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin-top:12px">
+      <section style="border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column">
+        <h4 style="margin:0 0 6px">Pro</h4>
+        <p style="font-size:26px;font-weight:800;margin:4px 0 14px">Rp49.000 <span class="muted" style="font-size:14px;font-weight:500">/ bulan</span></p>
+        <ul class="muted" style="margin:0 0 20px;padding-left:20px;line-height:1.8">
+          <li>Mockup tanpa batas</li>
+          <li>Akses ke semua 5 template website</li>
+          <li>Ekspor HTML tanpa batas</li>
+          <li>Simpan proyek dan palet warna</li>
+        </ul>
+        <button class="btn btn-primary" type="button" data-buy-plan="Pro" style="margin-top:auto">Pilih Pro</button>
+      </section>
+      <section style="border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column">
+        <h4 style="margin:0 0 6px">Studio <span class="muted" style="font-size:12px;font-weight:500">(rancangan)</span></h4>
+        <p style="font-size:26px;font-weight:800;margin:4px 0 14px">Rp149.000 <span class="muted" style="font-size:14px;font-weight:500">/ bulan</span></p>
+        <ul class="muted" style="margin:0 0 20px;padding-left:20px;line-height:1.8">
+          <li>Semua fitur Pro</li>
+          <li>Ruang kerja bersama untuk tim</li>
+          <li>Berbagi dan kolaborasi pada proyek</li>
+        </ul>
+        <button class="btn btn-primary" type="button" data-buy-plan="Studio" style="margin-top:auto">Pilih Studio</button>
+      </section>
+    </div>
+    <p class="muted" id="planPurchaseNotice" role="status" hidden style="margin:16px 0 0">Pembelian belum tersedia. Pembayaran belum terhubung ke aplikasi.</p>
+    <div class="modal-foot"><button class="btn btn-ghost" data-close>Tutup</button></div>
   </div>
 </div>
 
-<script>window.UIGENESIS_USER = @json($user);</script>
+<script>
+  window.UIGENESIS_USER = @json($user);
+  window.UIGENESIS_PROJECTS = @json($projects);
+  window.UIGENESIS_DRAFTS = @json($drafts);
+  window.UIGENESIS_STATS = @json($stats);
+  window.UIGENESIS_ENDPOINTS = {
+    projects: @json(route('projects.store')),
+    projectBase: @json(url('/projects')),
+    legacyImport: @json(route('projects.import-legacy')),
+    draft: @json(route('user-draft.update')),
+    draftDelete: @json(url('/user-draft')),
+    profile: @json(route('profile.update')),
+    activity: @json(route('activity.store')),
+    exportAll: @json(route('projects.destroy-all'))
+  };
+</script>
 <script src="{{ asset('assets/js/app.js') }}"></script>
 <script src="{{ asset('assets/js/mockups.js') }}?v={{ filemtime(public_path('assets/js/mockups.js')) }}"></script>
 <script src="{{ asset('assets/js/prototype-pages/home.js') }}"></script>

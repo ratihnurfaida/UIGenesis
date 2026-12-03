@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ReadableCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,81 @@ class AuthController
         return view('register');
     }
 
+    public function showForgotPassword(): View
+    {
+        return view('forgot-password');
+    }
+
+    public function sendPasswordReset(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+        ]);
+
+        $email = Str::lower(trim($data['email']));
+        $key = 'password-reset|'.$request->ip().'|'.$email;
+        if (RateLimiter::tooManyAttempts($key, 3)) {
+            return back()->withErrors(['email' => 'Terlalu banyak permintaan. Coba lagi dalam beberapa menit.'])->withInput();
+        }
+        RateLimiter::hit($key, 300);
+
+        $user = DB::table('users')->where('email', $email)->first();
+        if ($user) {
+            $token = Str::random(64);
+            DB::table('password_reset_tokens')->updateOrInsert(
+                ['email' => $email],
+                ['token' => Hash::make($token), 'created_at' => now()],
+            );
+
+            try {
+                $url = route('password.reset', ['token' => $token]).'?email='.urlencode($email);
+                Mail::raw("Kami menerima permintaan untuk mengganti password akun UIGenesis Anda. Buka tautan berikut dalam 60 menit:\n\n{$url}\n\nJika Anda tidak meminta perubahan password, abaikan email ini.", function ($message) use ($email): void {
+                    $message->to($email)->subject('Atur ulang password UIGenesis');
+                });
+            } catch (Throwable $exception) {
+                report($exception);
+                return back()->withErrors(['email' => 'Email pemulihan gagal dikirim. Periksa konfigurasi email lalu coba lagi.'])->withInput();
+            }
+        }
+
+        return back()->with('status', 'Jika email terdaftar, tautan untuk mengatur ulang password akan dikirim.');
+    }
+
+    public function showResetPassword(Request $request, string $token): View|RedirectResponse
+    {
+        $email = Str::lower(trim((string) $request->query('email')));
+        $record = DB::table('password_reset_tokens')->where('email', $email)->first();
+
+        if (!$record || !$record->created_at || now()->diffInMinutes($record->created_at) > 60 || !Hash::check($token, $record->token)) {
+            return redirect()->route('password.request')->withErrors(['email' => 'Tautan reset password tidak valid atau sudah kedaluwarsa. Minta tautan baru.']);
+        }
+
+        return view('reset-password', ['email' => $email, 'token' => $token]);
+    }
+
+    public function resetPassword(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+            'token' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $email = Str::lower(trim($data['email']));
+        $record = DB::table('password_reset_tokens')->where('email', $email)->first();
+        if (!$record || !$record->created_at || now()->diffInMinutes($record->created_at) > 60 || !Hash::check($data['token'], $record->token)) {
+            return redirect()->route('password.request')->withErrors(['email' => 'Tautan reset password tidak valid atau sudah kedaluwarsa. Minta tautan baru.']);
+        }
+
+        DB::table('users')->where('email', $email)->update([
+            'password' => Hash::make($data['password']),
+            'updated_at' => now(),
+        ]);
+        DB::table('password_reset_tokens')->where('email', $email)->delete();
+
+        return redirect()->route('login')->with('status', 'Password berhasil diperbarui. Silakan masuk dengan password baru.');
+    }
+
     public function register(Request $request): RedirectResponse
     {
         $registrationKey = 'register|'.$request->ip();
@@ -33,11 +109,11 @@ class AuthController
             return back()->withErrors(['email' => 'Terlalu banyak pendaftaran dari jaringan ini. Coba lagi nanti.'])->withInput($request->except('password', 'password_confirmation'));
         }
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:80'],
+            'username' => ['required', 'string', 'max:80'],
             'email' => ['required', 'email', 'max:255'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
-            'name.required' => 'Nama wajib diisi.',
+            'username.required' => 'Username wajib diisi.',
             'email.email' => 'Masukkan alamat email yang valid.',
             'password.min' => 'Password minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi password belum cocok.',
@@ -45,7 +121,7 @@ class AuthController
 
         $email = Str::lower(trim($data['email']));
         $this->importLegacyAccounts();
-        if ($email === self::DEMO_EMAIL || DB::table('uigenesis_accounts')->where('email', $email)->exists()) {
+        if ($email === self::DEMO_EMAIL || DB::table('users')->where('email', $email)->exists()) {
             RateLimiter::hit($registrationKey, 3600);
             return back()->withErrors(['email' => 'Email ini sudah terdaftar. Silakan masuk.'])->withInput($request->except('password', 'password_confirmation'));
         }
@@ -53,8 +129,10 @@ class AuthController
 
         $token = Str::random(64);
         $now = now();
-        $id = DB::table('uigenesis_accounts')->insertGetId([
-            'name' => trim($data['name']),
+        $id = ReadableCode::nextId('users');
+        DB::table('users')->insert([
+            'id' => $id,
+            'username' => $this->uniqueUsername($data['username'], $email),
             'email' => $email,
             'password' => Hash::make($data['password']),
             'verification_token_hash' => hash('sha256', $token),
@@ -75,7 +153,7 @@ class AuthController
 
     public function verifyEmail(string $token): RedirectResponse
     {
-        $account = DB::table('uigenesis_accounts')
+        $account = DB::table('users')
             ->where('verification_token_hash', hash('sha256', $token))
             ->where('verification_expires_at', '>', now())
             ->first();
@@ -84,7 +162,7 @@ class AuthController
             return redirect()->route('login')->withErrors(['email' => 'Tautan verifikasi tidak valid atau sudah kedaluwarsa. Masuk untuk meminta tautan baru.']);
         }
 
-        DB::table('uigenesis_accounts')->where('id', $account->id)->update([
+        DB::table('users')->where('id', $account->id)->update([
             'email_verified_at' => now(),
             'verification_token_hash' => null,
             'verification_expires_at' => null,
@@ -112,7 +190,7 @@ class AuthController
 
         $this->ensureDemoAccount();
         $this->importLegacyAccounts();
-        $account = DB::table('uigenesis_accounts')->where('email', $email)->first();
+        $account = DB::table('users')->where('email', $email)->first();
         if (!$account || !Hash::check($credentials['password'], $account->password)) {
             RateLimiter::hit($key, 60);
             return back()->withErrors(['email' => 'Email atau password tidak cocok. Jika belum punya akun, silakan daftar.'])->onlyInput('email');
@@ -125,7 +203,7 @@ class AuthController
             }
             RateLimiter::hit($verificationKey, 60);
             $token = Str::random(64);
-            DB::table('uigenesis_accounts')->where('id', $account->id)->update([
+            DB::table('users')->where('id', $account->id)->update([
                 'verification_token_hash' => hash('sha256', $token),
                 'verification_expires_at' => now()->addHour(),
                 'updated_at' => now(),
@@ -154,11 +232,14 @@ class AuthController
 
     private function ensureDemoAccount(): void
     {
-        DB::table('uigenesis_accounts')->insertOrIgnore([
-            'name' => 'Demo Designer',
+        if (DB::table('users')->where('email', self::DEMO_EMAIL)->exists()) return;
+        DB::table('users')->insert([
+            'id' => ReadableCode::nextId('users'),
             'email' => self::DEMO_EMAIL,
             'password' => Hash::make('demo123'),
             'email_verified_at' => now(),
+            'username' => $this->uniqueUsername('Demo Designer', self::DEMO_EMAIL),
+            'plan' => 'free',
             'mockups_used' => 0,
             'created_at' => now(),
             'updated_at' => now(),
@@ -180,10 +261,14 @@ class AuthController
                 continue;
             }
             $now = now();
-            DB::table('uigenesis_accounts')->insertOrIgnore([
-                'name' => mb_substr((string) ($account['name'] ?? 'Pengguna UIGenesis'), 0, 80),
-                'email' => Str::lower($email),
+            $normalizedEmail = Str::lower($email);
+            if (DB::table('users')->where('email', $normalizedEmail)->exists()) continue;
+            DB::table('users')->insert([
+                'id' => ReadableCode::nextId('users'),
+                'email' => $normalizedEmail,
                 'password' => $account['password'],
+                'username' => $this->uniqueUsername((string) ($account['name'] ?? 'Pengguna UIGenesis'), $email),
+                'plan' => 'free',
                 'mockups_used' => 0,
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -191,12 +276,27 @@ class AuthController
         }
     }
 
+    private function uniqueUsername(string $name, string $email): string
+    {
+        $base = Str::slug($name) ?: Str::slug(Str::before($email, '@')) ?: 'pengguna';
+        $base = mb_substr($base, 0, 180);
+        $username = $base;
+        $suffix = 2;
+
+        while (DB::table('users')->where('username', $username)->exists()) {
+            $username = mb_substr($base, 0, 180 - strlen((string) $suffix)).'-'.$suffix;
+            $suffix++;
+        }
+
+        return $username;
+    }
+
     private function startSession(Request $request, object $account): void
     {
         $request->session()->regenerate();
         $request->session()->put([
-            'uig_account_id' => (int) $account->id,
-            'uig_user' => ['name' => $account->name, 'email' => $account->email, 'plan' => ucfirst($account->plan ?? 'free')],
+            'uig_user_id' => (string) $account->id,
+            'uig_user' => ['name' => $account->username, 'email' => $account->email, 'plan' => ucfirst($account->plan ?? 'free')],
         ]);
     }
 
