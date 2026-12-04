@@ -26,7 +26,7 @@
   /* ---------- 01. DATA DRAFT & STATE ---------- */
   const defaultState = () => ({
     brand: 'Nusantara', logo: null, type: 'landing', font: 'Inter', radius: 'rounded',
-    mode: 'light', harmony: 'analogous', colors: { ...PRESETS[0].colors }, locks: {}
+    mode: 'light', harmony: 'analogous', colors: { ...PRESETS[0].colors }, locks: {}, templateReady: false
   });
   let state = defaultState();
   let activeDraft = null;
@@ -63,6 +63,7 @@
         name: briefName,
         category: briefCategory,
         style: briefStyle,
+        generationMode: generatorMode,
         pages: $$('#pageOptions input:checked').map(item => item.value),
         features: $$('#featureOptions input:checked').map(item => item.value),
       },
@@ -117,7 +118,7 @@
   /* ---------- 03. ROUTER HALAMAN DASHBOARD ---------- */
   const VIEWS = {
     overview: ['Ringkasan', 'Pantau aktivitas desain Anda.'],
-    generator: ['Generator UI', 'Isi kebutuhan aplikasi dan siapkan desain prototype.'],
+    generator: ['Generator UI', 'Pilih template siap pakai atau generate desain dengan AI.'],
     projects: ['Proyek Saya', 'Semua desain yang telah Anda simpan.'],
     settings: ['Pengaturan', 'Kelola profil dan data akun demo.']
   };
@@ -157,7 +158,7 @@
       );
       const hasCustomPage = typeof state.customHtml === 'string' && state.customHtml.trim().length > 20
         || Object.values(state.customPages || {}).some(page => typeof page === 'string' && page.trim().length > 20);
-      const hasPrototype = hasGeneratedPage || hasCustomPage;
+      const hasPrototype = hasGeneratedPage || hasCustomPage || Boolean(state.templateReady);
       const resumeStep = resumeDraftAfterRoute
         ? (['mockup', 'edit', 'finished'].includes(requestedStep) && !hasPrototype ? 'form' : requestedStep)
         : 'form';
@@ -403,9 +404,12 @@
       'Upload media': ['Create Post'], 'Moderasi konten': ['Dashboard']
     }
   };
+  let generatorMode = null;
+  let customPageChoices = [];
   function featuresForPages(category, pages) {
     const config = CATEGORY_FIELDS[category] || CATEGORY_FIELDS.commerce;
     const mapping = FEATURE_PAGES[category] || {};
+    if (pages.some(page => !config.pages.includes(page))) return config.features;
     return config.features.filter(feature => {
       const supportedPages = mapping[feature];
       return !supportedPages || supportedPages.some(page => pages.includes(page));
@@ -415,28 +419,130 @@
     if (!category || !CATEGORY_FIELDS[category]) {
       $('#pageOptions').innerHTML = '';
       $('#featureOptions').innerHTML = '';
+      $('#pageOptionsPrompt').hidden = false;
+      $('#featureOptionsPrompt').hidden = false;
+      $('#customPageBuilder').hidden = true;
       return;
     }
     const config = CATEGORY_FIELDS[category];
-    const validPages = selectedPages.filter(page => config.pages.includes(page));
-    const pages = validPages;
+    $('#pageOptionsPrompt').hidden = true;
+    $('#customPageBuilder').hidden = false;
+    const selectedCustomPages = selectedPages.filter(page => !config.pages.includes(page));
+    customPageChoices = [...new Map([...customPageChoices, ...selectedCustomPages].map(page => [page.toLocaleLowerCase(), page])).values()];
+    const pages = selectedPages;
     const availableFeatures = featuresForPages(category, pages);
-    $('#pageOptions').innerHTML = config.pages.map(page => `<label><input type="checkbox" value="${escapeHtml(page)}" ${pages.includes(page) ? 'checked' : ''}> ${escapeHtml(page)}</label>`).join('');
+    const presetOptions = config.pages.map(page => `<label><input type="checkbox" value="${escapeHtml(page)}" ${pages.includes(page) ? 'checked' : ''}> ${escapeHtml(page)}</label>`).join('');
+    const customOptions = customPageChoices.map(page => `<div class="custom-page-option"><label><input type="checkbox" value="${escapeHtml(page)}" ${pages.includes(page) ? 'checked' : ''}> ${escapeHtml(page)}</label><button class="custom-page-remove" type="button" data-remove-custom-page="${escapeHtml(page)}" aria-label="Hapus halaman ${escapeHtml(page)}" title="Hapus halaman">×</button></div>`).join('');
+    $('#pageOptions').innerHTML = presetOptions + customOptions;
     $('#featureOptions').innerHTML = availableFeatures.map(feature => `<label><input type="checkbox" value="${escapeHtml(feature)}" ${selectedFeatures.includes(feature) ? 'checked' : ''}> ${escapeHtml(feature)}</label>`).join('');
+    $('#featureOptionsPrompt').hidden = availableFeatures.length > 0;
+    $('#customPageMessage').textContent = '';
   }
   let appBrief = {};
   $('#appNameInput').value = '';
   $('#appCategory').value = appBrief.category || '';
   $('#appStyle').value = appBrief.style || '';
   renderCategoryOptions($('#appCategory').value, appBrief.pages || [], appBrief.features || []);
+  const templateDescriptions = {
+    landing: 'Halaman promosi dengan hero, fitur, dan ajakan bertindak.',
+    ecommerce: 'Etalase produk dengan kategori, harga, dan tombol belanja.',
+    portfolio: 'Tampilkan karya, layanan, dan informasi kontak.',
+    blog: 'Susunan artikel dan konten editorial yang mudah dibaca.',
+    saas: 'Tampilan dashboard untuk produk aplikasi dan layanan.'
+  };
+  $('#templateChoiceGrid').innerHTML = Object.entries(TEMPLATES).map(([key, template], index) => `
+    <article class="template-choice-card">
+      <div class="template-choice-preview preview-${index + 1}" aria-hidden="true"><span></span><i></i><b></b><small></small></div>
+      <div class="template-choice-copy"><strong>${escapeHtml(template.label)}</strong><p>${escapeHtml(templateDescriptions[key] || 'Template siap pakai yang bisa disesuaikan.')}</p></div>
+      <button class="btn btn-ghost btn-sm" type="button" data-use-template="${escapeHtml(key)}">Gunakan template</button>
+    </article>`).join('');
   $('#appNameInput').addEventListener('input', saveDraft);
   $('#appStyle').addEventListener('change', saveDraft);
-  $('#appCategory').addEventListener('change', e => { renderCategoryOptions(e.target.value); saveDraft(); });
-  $('#pageOptions').addEventListener('change', () => {
+  $('#methodSection').addEventListener('click', event => {
+    const choice = event.target.closest('[data-generation-mode]');
+    if (!choice) return;
+    generatorMode = choice.dataset.generationMode;
+    if (generatorMode === 'template') $('#templateBrandInput').value = $('#appNameInput').value.trim();
+    setFlowStep('form');
+    saveDraft();
+  });
+  $('#backToMethodBtn').addEventListener('click', () => { generatorMode = null; setFlowStep('form'); });
+  $('#backToMethodFromBriefBtn').addEventListener('click', () => { generatorMode = null; setFlowStep('form'); });
+  $('#templateChoiceGrid').addEventListener('click', event => {
+    const button = event.target.closest('[data-use-template]');
+    if (!button) return;
+    const type = button.dataset.useTemplate;
+    if (!TEMPLATES[type]) return;
+    state = defaultState();
+    state.type = type;
+    state.brand = $('#templateBrandInput').value.trim() || 'Brand Anda';
+    state.templateReady = true;
+    state.customPages = {};
+    state.customHtml = null;
+    editingId = null;
+    appBrief = { name: state.brand, generationMode: 'template', pages: [], features: [] };
+    $('#appNameInput').value = state.brand;
+    syncLogoPreview(); syncControls(); syncSwatches();
+    setFlowStep('mockup');
+    state.customPages = {};
+    state.customHtml = null;
+    renderMockup(true);
+    saveDraft();
+    toast(`${TEMPLATES[type].label} siap disesuaikan`);
+  });
+  $('#appCategory').addEventListener('change', e => { customPageChoices = []; renderCategoryOptions(e.target.value); saveDraft(); });
+  $('#addCustomPageBtn').addEventListener('click', () => {
+    const input = $('#customPageInput');
+    const message = $('#customPageMessage');
+    const name = input.value.trim();
+    if (!name) { message.textContent = 'Tulis nama halaman terlebih dahulu.'; input.focus(); return; }
     const category = $('#appCategory').value;
-    const pages = $$('#pageOptions input:checked').map(input => input.value);
+    if (!category || !CATEGORY_FIELDS[category]) { message.textContent = 'Pilih kategori aplikasi terlebih dahulu.'; return; }
+    const key = name.toLocaleLowerCase();
+    const existing = [...CATEGORY_FIELDS[category].pages, ...customPageChoices].find(page => page.toLocaleLowerCase() === key);
+    const selectedPages = $$('#pageOptions input:checked').map(item => item.value);
+    if (existing) {
+      if (!selectedPages.includes(existing) && selectedPages.length >= 12) { message.textContent = 'Maksimal 12 halaman. Hapus pilihan lain untuk menambah halaman.'; return; }
+      if (!selectedPages.includes(existing)) selectedPages.push(existing);
+      renderCategoryOptions(category, selectedPages, $$('#featureOptions input:checked').map(item => item.value));
+      saveDraft();
+      input.value = '';
+      return;
+    }
+    if (selectedPages.length >= 12) { message.textContent = 'Maksimal 12 halaman. Hapus pilihan lain untuk menambah halaman.'; return; }
+    customPageChoices.push(name);
+    selectedPages.push(name);
+    renderCategoryOptions(category, selectedPages, $$('#featureOptions input:checked').map(item => item.value));
+    input.value = '';
+    input.focus();
+    saveDraft();
+  });
+  $('#customPageInput').addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); $('#addCustomPageBtn').click(); }
+  });
+  $('#pageOptions').addEventListener('click', event => {
+    const removeButton = event.target.closest('[data-remove-custom-page]');
+    if (!removeButton) return;
+    const category = $('#appCategory').value;
+    const removedPage = removeButton.dataset.removeCustomPage;
+    customPageChoices = customPageChoices.filter(page => page !== removedPage);
+    const pages = $$('#pageOptions input:checked').map(input => input.value).filter(page => page !== removedPage);
+    const features = $$('#featureOptions input:checked').map(input => input.value);
+    renderCategoryOptions(category, pages, features);
+    saveDraft();
+  });
+  $('#pageOptions').addEventListener('change', event => {
+    const category = $('#appCategory').value;
+    let pages = $$('#pageOptions input:checked').map(input => input.value);
+    const exceededPageLimit = pages.length > 12;
+    if (exceededPageLimit) {
+      const changedInput = event.target;
+      if (changedInput.matches('input[type="checkbox"]')) changedInput.checked = false;
+      pages = $$('#pageOptions input:checked').map(input => input.value);
+    }
     const selectedFeatures = $$('#featureOptions input:checked').map(input => input.value);
     renderCategoryOptions(category, pages, selectedFeatures);
+    if (exceededPageLimit) $('#customPageMessage').textContent = 'Maksimal 12 halaman yang bisa dipilih.';
     saveDraft();
   });
   $('#featureOptions').addEventListener('change', saveDraft);
@@ -445,7 +551,10 @@
     const panel = $('.gen-panel');
     if (panel) panel.scrollTop = 0;
     $('#viewSub').textContent = GENERATOR_STEP_COPY[step] || VIEWS.generator[1];
-    $('#briefSection').hidden = step !== 'form';
+    const formStep = step === 'form';
+    $('#methodSection').hidden = !formStep || Boolean(generatorMode);
+    $('#templateSection').hidden = !formStep || generatorMode !== 'template';
+    $('#briefSection').hidden = !formStep || generatorMode !== 'ai';
     $('#recommendationSection').hidden = step !== 'palette';
     $('#designSection').hidden = step !== 'design';
     $('#editControls').hidden = true;
@@ -1218,6 +1327,9 @@
     $('#appNameInput').value = '';
     $('#appCategory').value = '';
     $('#appStyle').value = '';
+    $('#templateBrandInput').value = '';
+    generatorMode = null;
+    customPageChoices = [];
     renderCategoryOptions('', [], []);
     Store.remove('uig_app_brief');
     setFlowStep('form');
@@ -1306,9 +1418,11 @@
       state = selectedDraft.state || defaultState();
       editingId = selectedDraft.editingId || null;
       appBrief = selectedDraft.appBrief || {};
+      generatorMode = appBrief.generationMode || (appBrief.category ? 'ai' : state.templateReady ? 'template' : null);
       $('#appNameInput').value = appBrief.name || '';
       $('#appCategory').value = appBrief.category || '';
       $('#appStyle').value = appBrief.style || '';
+      customPageChoices = (appBrief.pages || []).filter(page => !CATEGORY_FIELDS[appBrief.category]?.pages.includes(page));
       renderCategoryOptions($('#appCategory').value, appBrief.pages || [], appBrief.features || []);
       syncLogoPreview(); syncControls(); syncSwatches(); applyColors();
       savedFlowStep = selectedDraft.flowStep || 'form';

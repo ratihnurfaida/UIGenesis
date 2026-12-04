@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PageLayoutBlueprint;
 use App\Support\ReadableCode;
 use App\Support\WorkersAiResponse;
 use Illuminate\Http\Client\ConnectionException;
@@ -129,72 +130,84 @@ class AiMockupController
         }
 
         $variationSeed = random_int(100000, 999999);
+        $blueprints = PageLayoutBlueprint::assignForPages(
+            array_values($input['pages']),
+            $input['category'],
+            $input['style'],
+            array_values($input['features'] ?? []),
+            $variationSeed,
+        );
         $designPages = [];
+        $previousSummaries = [];
+
         // Meminta satu halaman per panggilan mengurangi risiko model memotong
-        // JSON atau menghilangkan CSS/image_prompt pada respons yang panjang.
-        foreach (array_chunk(array_values($input['pages']), 1) as $pageBatch) {
-            $prompt = [
-                'Rancang satu halaman website yang terlihat seperti desain produk siap dipresentasikan. Tulis HTML dan CSS orisinal khusus untuk nama aplikasi, kategori, halaman, fitur, dan gaya ini; jangan gunakan template siap pakai atau konten placeholder.',
-                'Keluarkan JSON {"pages":[{"name":"nama persis","html":"fragmen HTML halaman dari header sampai footer","css":"CSS lengkap halaman ini","image_prompt":"prompt bahasa Inggris untuk gambar hero unik"}]}. HTML harus berupa fragmen, jangan bungkus dengan doctype/html/head/body.',
-                'Setiap HTML wajib memuat <img class="ai-generated-visual" src="{{AI_IMAGE}}" alt="..."> tepat satu kali. Navigasi antarhalaman gunakan <a href="#" data-prototype-page="NAMA HALAMAN"> dengan nama persis dari all_pages. Jangan gunakan JavaScript, event handler, iframe, script, form action, font eksternal, gambar lain, URL eksternal, lorem ipsum, atau data klaim yang tidak diberikan.',
-                'Tampilkan satu header navigasi ringkas, satu judul utama, deskripsi singkat, satu tombol aksi yang relevan, konten utama yang spesifik untuk fungsi halaman, dan footer sederhana. Gunakan semantic header, nav, main, section, article, dan footer; bungkus konten dengan .page-shell. Jangan menumpuk seluruh teks di atas gambar atau menaruh teks tanpa container.',
-                'Gambar AI adalah satu visual pendukung, bukan latar layar penuh: tempatkan di hero atau kartu dengan container yang jelas, rasio landscape, dan ukuran tidak lebih dari sekitar 45 persen area konten desktop. Atur tata letak desktop dua kolom jika sesuai, lalu ubah menjadi satu kolom di layar sempit.',
-                'Buat layout dan komponen berbeda sesuai fungsi halaman, kategori, fitur, gaya dan seed. Variasikan grid, hierarki, komposisi, navigasi, dan jenis konten; hindari susunan hero + kartu yang sama di setiap halaman.',
-                'Gunakan CSS mandiri, responsif, tanpa @import dan tanpa url(). Definisikan warna menggunakan --primary, --secondary, --accent, --background, --text. Atur lebar konten, jarak, ukuran heading, warna teks, kontras, tombol, card, dan gambar secara eksplisit; jangan mengandalkan style browser default. Tulis HTML ringkas, maksimal 2200 karakter dan CSS maksimal 3000 karakter per halaman.',
-                'Konten utama berbahasa Indonesia, visual prompt bahasa Inggris, jangan minta teks/logo terbaca di dalam gambar. Jangan mengulang layout dari aplikasi lain.',
-                'Konteks: '.json_encode([
-                    'app_name' => $input['app_name'], 'category' => $input['category'], 'style' => $input['style'],
-                    'features' => array_values($input['features'] ?? []), 'palette' => $input['palette'],
-                    'all_pages' => array_values($input['pages']), 'generate_pages' => $pageBatch, 'variation_seed' => $variationSeed,
-                ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-            ];
+        // JSON atau menghilangkan CSS/image_prompt pada respons yang panjang,
+        // sambil mengunci blueprint arsitektur berbeda untuk setiap halaman.
+        foreach ($blueprints as $blueprint) {
+            $pageName = $blueprint['page_name'];
+            $prompt = $this->buildPagePrompt($input, $blueprint, $previousSummaries);
             $content = $this->requestJson($accountId, $model, $prompt);
-            if (!is_array($content['pages'] ?? null)) {
-                throw new UnexpectedValueException('Workers AI did not return generated HTML pages.');
+            $page = $this->extractPageFromResponse($content, $pageName);
+            if (!is_array($page)) {
+                throw new UnexpectedValueException('Workers AI omitted generated code for '.$pageName.'.');
             }
-            $byName = [];
-            foreach ($content['pages'] as $generatedPage) {
-                if (!is_array($generatedPage)) continue;
-                $name = $this->text($generatedPage['name'] ?? '');
-                if ($name !== '') $byName[$this->pageKey($name)] = $generatedPage;
-            }
-            foreach ($pageBatch as $index => $pageName) {
-                $page = $byName[$this->pageKey($pageName)] ?? $content['pages'][$index] ?? null;
-                if (!is_array($page)) throw new UnexpectedValueException('Workers AI omitted generated code for '.$pageName.'.');
-                $html = $this->text($page['html'] ?? '');
-                $css = $this->text($page['css'] ?? '');
-                $imagePrompt = $this->text($page['image_prompt'] ?? '');
-                if (mb_strlen($html) < 80 || $css === '' || $imagePrompt === '') {
-                    $repairPrompt = $prompt;
-                    $repairPrompt[] = 'Respons sebelumnya kehilangan bagian wajib. Buat ulang satu halaman ini saja. Keluarkan tepat satu objek pada pages dan isi name, html minimal 500 karakter, css minimal 500 karakter, serta image_prompt yang spesifik. Jangan menghilangkan field mana pun.';
-                    $repaired = $this->requestJson($accountId, $model, $repairPrompt);
-                    $repairedPages = $repaired['pages'] ?? [];
-                    $repairedByName = [];
-                    foreach ($repairedPages as $repairedPage) {
-                        if (is_array($repairedPage) && $this->text($repairedPage['name'] ?? '') !== '') {
-                            $repairedByName[$this->pageKey($this->text($repairedPage['name']))] = $repairedPage;
-                        }
+
+            $html = $this->text($page['html'] ?? '');
+            $css = $this->text($page['css'] ?? '');
+            $imagePrompt = $this->text($page['image_prompt'] ?? '');
+            $usesInlineStyles = preg_match('/\sstyle\s*=/i', $html) === 1;
+            $isIncomplete = mb_strlen($html) < 120 || $css === '' || $imagePrompt === '' || $usesInlineStyles;
+            $diversity = $isIncomplete
+                ? ['ok' => false, 'reason' => $usesInlineStyles
+                    ? 'HTML memakai inline style. Semua aturan tampilan harus ditulis di CSS terpisah.'
+                    : 'HTML, CSS, atau image_prompt terlalu singkat atau kosong.', 'skeleton' => '']
+                : PageLayoutBlueprint::inspectDiversity($blueprint, $html, $css, $previousSummaries);
+
+            if ($isIncomplete || !$diversity['ok']) {
+                $repairPrompt = $prompt;
+                $repairPrompt[] = 'PERBAIKAN WAJIB: '.$diversity['reason']
+                    .' Bangun ulang satu halaman ini saja dengan layout "'.$blueprint['id'].'" ('.$blueprint['title'].').'
+                    .' Isi name, html (minimal 600 karakter dengan komponen wajib), css (minimal 600 karakter dengan aturan layout & warna lengkap), serta image_prompt yang spesifik.'
+                    .' DILARANG menyalin susunan hero + grid 3 kartu generik dari halaman lain.';
+                $repaired = $this->requestJson($accountId, $model, $repairPrompt);
+                $repairedPage = $this->extractPageFromResponse($repaired, $pageName);
+                if (is_array($repairedPage)) {
+                    $repairedHtml = $this->text($repairedPage['html'] ?? '');
+                    $repairedCss = $this->text($repairedPage['css'] ?? '');
+                    $repairedImagePrompt = $this->text($repairedPage['image_prompt'] ?? '');
+                    if (mb_strlen($repairedHtml) >= 120 && $repairedCss !== '' && $repairedImagePrompt !== '') {
+                        $html = $repairedHtml;
+                        $css = $repairedCss;
+                        $imagePrompt = $repairedImagePrompt;
+                        $usesInlineStyles = preg_match('/\sstyle\s*=/i', $html) === 1;
+                        $diversity['skeleton'] = PageLayoutBlueprint::extractSkeleton($html);
                     }
-                    $page = $repairedByName[$this->pageKey($pageName)] ?? $repairedPages[0] ?? null;
-                    if (!is_array($page)) throw new UnexpectedValueException('Workers AI omitted generated code for '.$pageName.'.');
-                    $html = $this->text($page['html'] ?? '');
-                    $css = $this->text($page['css'] ?? '');
-                    $imagePrompt = $this->text($page['image_prompt'] ?? '');
                 }
-                if (mb_strlen($html) < 80 || $css === '' || $imagePrompt === '') {
-                    $missing = [];
-                    if (mb_strlen($html) < 80) $missing[] = 'HTML';
-                    if ($css === '') $missing[] = 'CSS';
-                    if ($imagePrompt === '') $missing[] = 'image_prompt';
-                    throw new UnexpectedValueException('Workers AI still returned incomplete '.implode(', ', $missing).' for '.$pageName.' after a repair attempt.');
-                }
-                $designPages[] = [
-                    'name' => $pageName,
-                    'html' => $this->sanitizeHtml($html),
-                    'css' => $this->sanitizeCss($css),
-                    'image_prompt' => mb_substr($imagePrompt, 0, 1800),
-                ];
             }
+
+            if (mb_strlen($html) < 80 || $css === '' || $imagePrompt === '' || $usesInlineStyles) {
+                $missing = [];
+                if (mb_strlen($html) < 80) $missing[] = 'HTML';
+                if ($css === '') $missing[] = 'CSS';
+                if ($imagePrompt === '') $missing[] = 'image_prompt';
+                if ($usesInlineStyles) $missing[] = 'HTML tanpa inline style';
+                throw new UnexpectedValueException('Workers AI still returned incomplete '.implode(', ', $missing).' for '.$pageName.' after a repair attempt.');
+            }
+
+            $sanitizedHtml = $this->sanitizeHtml($html);
+            $sanitizedCss = $this->sanitizeCss($css);
+            $previousSummaries[] = [
+                'name' => $pageName,
+                'layout_id' => $blueprint['id'],
+                'layout_title' => $blueprint['title'],
+                'skeleton' => $diversity['skeleton'] !== '' ? $diversity['skeleton'] : PageLayoutBlueprint::extractSkeleton($sanitizedHtml),
+            ];
+            $designPages[] = [
+                'name' => $pageName,
+                'html' => $sanitizedHtml,
+                'css' => $sanitizedCss,
+                'image_prompt' => mb_substr($imagePrompt, 0, 1800),
+            ];
         }
 
         $imageResponses = [];
@@ -248,12 +261,12 @@ class AiMockupController
             $assetUrl = url(str_replace('public/', '', $assetFolder).'/'.$filename);
             $safeAssetUrl = htmlspecialchars($assetUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $imageMarkup = '<img class="ai-generated-visual" src="'.$safeAssetUrl.'" alt="Visual yang dibuat AI untuk '.htmlspecialchars($page['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'">';
-            if (str_contains($page['html'], '{{AI_IMAGE}}')) {
-                $page['html'] = str_replace('{{AI_IMAGE}}', $safeAssetUrl, $page['html']);
-            } else {
-                $page['html'] = preg_replace('/<img\b[^>]*>/i', $imageMarkup, $page['html'], 1) ?? $page['html'];
-                if (!str_contains($page['html'], $safeAssetUrl)) $page['html'] = $imageMarkup.$page['html'];
-            }
+            $page['html'] = str_replace('{{AI_IMAGE}}', $safeAssetUrl, $page['html']);
+            $imageCount = 0;
+            $page['html'] = preg_replace_callback('/<img\b[^>]*>/i', function () use (&$imageCount, $imageMarkup): string {
+                return $imageCount++ === 0 ? $imageMarkup : '';
+            }, $page['html']) ?? $page['html'];
+            if ($imageCount === 0) $page['html'] = $imageMarkup.$page['html'];
             unset($page['image_prompt']);
             $page['image_url'] = $assetUrl;
             $pages[] = $page;
@@ -261,6 +274,75 @@ class AiMockupController
 
         $this->generatedAssetFiles = [];
         return ['pages' => $pages];
+    }
+
+    /**
+     * Susun prompt terarah per halaman agar tiap halaman memakai struktur layout unik.
+     *
+     * @param  array<string, mixed>  $input
+     * @param  array<string, mixed>  $blueprint
+     * @param  array<int, array{name:string, layout_id:string, layout_title:string, skeleton:string}>  $previousSummaries
+     * @return array<int, string>
+     */
+    private function buildPagePrompt(array $input, array $blueprint, array $previousSummaries): array
+    {
+        $usedLayouts = array_map(
+            static fn (array $item): string => $item['name'].' => '.$item['layout_id'].' ('.$item['layout_title'].')',
+            $previousSummaries,
+        );
+
+        return [
+            'Rancang TEPAT SATU halaman website: "'.$blueprint['page_name'].'" untuk aplikasi "'.$input['app_name'].'" (kategori: '.$input['category'].', gaya: '.$input['style'].').',
+            'PENTING - VARIASI ANTARHALAMAN: Setiap halaman di aplikasi ini WAJIB memiliki struktur HTML, komposisi CSS grid, dan komponen UI yang BERBEDA. DILARANG menggunakan template single-page yang sama (misal header + hero besar + 3 kartu yang sama) untuk halaman ini.',
+            'Blueprint layout WAJIB untuk halaman ini -> ID: '.$blueprint['id'].' ('.$blueprint['title'].').',
+            'Pola navigasi: '.$blueprint['navigation_style'].'.',
+            'Struktur grid & komposisi wajib: '.$blueprint['grid_structure'],
+            'Komponen HTML wajib ada di halaman ini: '.implode('; ', $blueprint['required_components']).'.',
+            'Penempatan visual AI: '.$blueprint['image_placement'],
+            $usedLayouts !== []
+                ? 'Layout yang SUDAH dipakai halaman sebelumnya (JANGAN diulang struktur & susunan DOM-nya): '.implode(' | ', $usedLayouts).'.'
+                : 'Ini halaman pertama; jadikan tampilannya khas sesuai perannya tanpa mendominasi gaya halaman transaksi/dashboard.',
+            'Keluarkan JSON {"pages":[{"name":"'.$blueprint['page_name'].'","html":"fragmen HTML halaman","css":"CSS lengkap halaman ini","image_prompt":"prompt bahasa Inggris spesifik sesuai peran halaman: '.$blueprint['image_prompt_style'].'"}]}. HTML harus fragmen, jangan bungkus dengan doctype/html/head/body.',
+            'Gunakan kelas tata letak bawaan berikut agar grid selalu rapi dan responsif: .ug-shell (pembungkus utama), .ug-nav (header), .ug-hero (hero 2 kolom), .ug-toolbar (bar pencarian & filter), .ug-catalog (sidebar + grid katalog), .ug-sidebar (panel filter/menu kiri), .ug-grid-3 / .ug-grid-2 (grid kartu), .ug-detail (galeri + spesifikasi), .ug-cart + .ug-cart-list + .ug-cart-row + .ug-summary (keranjang), .ug-dash + .ug-kpi (dashboard), .ug-stepper + .ug-form-grid (checkout/form), .ug-badge, .ug-chip, .ug-price, .ug-breadcrumb. Kamu tetap bebas menambahkan gaya CSS tambahan pada elemen-elemen ini.',
+            'Setiap HTML wajib memuat <img class="ai-generated-visual" src="{{AI_IMAGE}}" alt="..."> TEPAT SATU KALI. DILARANG membuat tag <img> kedua (untuk thumbnail kartu lain gunakan <div class="ug-thumb-placeholder"></div>). Navigasi antarhalaman gunakan <a href="#" data-prototype-page="NAMA HALAMAN"> dengan nama persis dari all_pages.',
+            'DILARANG keras memakai Bootstrap (class="row", "col-md-*"), FontAwesome (class="fa*"), teks generik seperti "Kategori 1", "Produk 2", "Nama Produk", JavaScript, event handler, inline style="...", iframe, script, form action eksternal, font eksternal, URL eksternal, atau lorem ipsum. Tulis nama produk/konten nyata berbahasa Indonesia sesuai '.$input['app_name'].'.',
+            'Jangan pernah menulis position:fixed, position:absolute, width:100vw, height:100vh, atau margin negatif; dan JANGAN menimpa rule grid desktop (misal grid-template-columns: 1.6fr 1fr) dengan 1fr di luar @media(max-width:768px).',
+            'Gunakan CSS mandiri tanpa @import dan tanpa url(). Semua warna wajib memakai var(--primary), var(--secondary), var(--accent), var(--background), atau var(--text). Gunakan var(--text) untuk teks biasa (bukan var(--primary)). Batas ringkas: HTML maksimal 3600 karakter, CSS maksimal 3800 karakter.',
+            'Konten UI berbahasa Indonesia, image_prompt berbahasa Inggris tanpa teks/logo di dalam gambar.',
+            'Konteks: '.json_encode([
+                'app_name' => $input['app_name'],
+                'category' => $input['category'],
+                'style' => $input['style'],
+                'highlight_features' => $blueprint['relevant_features'],
+                'all_features' => array_values($input['features'] ?? []),
+                'palette' => $input['palette'],
+                'all_pages' => array_values($input['pages']),
+                'target_page' => $blueprint['page_name'],
+                'layout_id' => $blueprint['id'],
+                'page_seed' => $blueprint['page_seed'],
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        ];
+    }
+
+    private function extractPageFromResponse(array $content, string $pageName): ?array
+    {
+        $pages = $content['pages'] ?? null;
+        if (!is_array($pages)) {
+            throw new UnexpectedValueException('Workers AI did not return generated HTML pages.');
+        }
+
+        $targetKey = $this->pageKey($pageName);
+        foreach ($pages as $generatedPage) {
+            if (!is_array($generatedPage)) {
+                continue;
+            }
+            $name = $this->text($generatedPage['name'] ?? '');
+            if ($name !== '' && $this->pageKey($name) === $targetKey) {
+                return $generatedPage;
+            }
+        }
+
+        return is_array($pages[0] ?? null) ? $pages[0] : null;
     }
 
     private function requestJson(string $accountId, string $model, array $prompt): array
@@ -272,7 +354,7 @@ class AiMockupController
             $response = Http::withToken($apiToken)->acceptJson()->timeout(90)
                 ->post("https://api.cloudflare.com/client/v4/accounts/{$accountId}/ai/run/{$model}", [
                     'messages' => [
-                        ['role' => 'system', 'content' => 'Kamu adalah desainer produk dan frontend developer. Tulis kode HTML/CSS orisinal, aman, responsif, dan keluarkan JSON saja.'],
+                        ['role' => 'system', 'content' => 'Kamu adalah desainer produk dan frontend developer senior. Rancang setiap halaman dengan arsitektur layout dan komponen UI yang berbeda sesuai perannya, bukan satu template hero+kartu yang diulang. Keluarkan JSON saja.'],
                         ['role' => 'user', 'content' => implode("\n", $attemptPrompt)],
                     ],
                     'response_format' => ['type' => 'json_object'],
@@ -297,6 +379,27 @@ class AiMockupController
         $html = preg_replace('/\s+on[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html) ?? $html;
         $html = preg_replace('/\s+style\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html) ?? $html;
         $html = preg_replace('/\s+(href|src|action|formaction)\s*=\s*(["\'])\s*(?:javascript:|data:text\/html|https?:\/\/|\/\/)[^"\']*\2/i', ' $1="#"', $html) ?? $html;
+        // Hapus ikon FontAwesome mati (tidak dimuat di preview iframe).
+        $html = preg_replace('/<i\b[^>]*class\s*=\s*["\'][^"\']*\bfa-(?:angle|chevron)-right\b[^"\']*["\'][^>]*>\s*<\/i>/i', '›', $html) ?? $html;
+        $html = preg_replace('/<i\b[^>]*class\s*=\s*["\'][^"\']*\bfas?\b[^"\']*["\'][^>]*>\s*<\/i>/i', '', $html) ?? $html;
+        // Sisakan tepat satu tag <img> (yang memuat {{AI_IMAGE}}, atau tag pertama); ganti sisanya agar tidak ada ikon gambar rusak.
+        $keptMainImage = false;
+        $hasPlaceholderToken = str_contains($html, '{{AI_IMAGE}}');
+        $html = preg_replace_callback('/<img\b[^>]*>/i', static function (array $match) use (&$keptMainImage, $hasPlaceholderToken): string {
+            $tag = $match[0];
+            if ($hasPlaceholderToken) {
+                if (str_contains($tag, '{{AI_IMAGE}}') && !$keptMainImage) {
+                    $keptMainImage = true;
+                    return $tag;
+                }
+                return '<div class="ug-thumb-placeholder" aria-hidden="true"></div>';
+            }
+            if (!$keptMainImage) {
+                $keptMainImage = true;
+                return $tag;
+            }
+            return '<div class="ug-thumb-placeholder" aria-hidden="true"></div>';
+        }, $html) ?? $html;
         return trim($html);
     }
 
@@ -307,6 +410,12 @@ class AiMockupController
         $css = preg_replace('/url\s*\([^)]*\)/i', 'none', $css) ?? $css;
         $css = preg_replace('/expression\s*\([^)]*\)/i', 'none', $css) ?? $css;
         $css = preg_replace('/(?:-moz-binding|behavior)\s*:[^;}]+;?/i', '', $css) ?? $css;
+        // Perbaiki kesalahan CSS umum dari AI yang merusak layout di dalam iframe preview.
+        $css = preg_replace('/\.@media\b/i', '@media', $css) ?? $css;
+        $css = preg_replace('/position\s*:\s*fixed\b/i', 'position:static', $css) ?? $css;
+        $css = preg_replace('/\b100vw\b/i', '100%', $css) ?? $css;
+        $css = preg_replace('/height\s*:\s*100vh\b/i', 'min-height:420px', $css) ?? $css;
+        $css = preg_replace('/(?:margin-left|left|margin-right|right)\s*:\s*-[^;}]+;?/i', '', $css) ?? $css;
         $css = preg_replace('#</style#i', '\\3c /style', $css) ?? $css;
         return trim($css);
     }

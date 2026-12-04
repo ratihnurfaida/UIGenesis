@@ -90,7 +90,7 @@
       <!-- ============ GENERATOR ============ -->
       <section class="view" id="view-generator">
         <div class="flow-steps" id="flowSteps" aria-label="Alur pembuatan mockup">
-          <span data-flow="form" class="active"><b>1</b> Kebutuhan</span><i></i>
+          <span data-flow="form" class="active"><b>1</b> Mulai</span><i></i>
           <span data-flow="palette"><b>2</b> Pilih palet</span><i></i>
           <span data-flow="design"><b>3</b> Desain</span><i></i>
           <span data-flow="mockup"><b>4</b> Mockup</span><i></i>
@@ -100,8 +100,24 @@
         <p class="muted" id="mockupQuota" data-used="{{ $usage['used'] }}" data-limit="{{ $usage['limit'] ?? '' }}" data-plan="{{ $usage['plan'] }}" style="margin:0 0 14px">@if($usage['limit'] === null) Paket Pro: mockup tanpa batas.@else Mockup gratis tersisa: {{ max(0, $usage['limit'] - $usage['used']) }} dari {{ $usage['limit'] }}.@endif</p>
         <div class="gen stage-form" id="generatorFlow">
           <div class="gen-panel">
+            <div class="panel-sec" id="methodSection">
+              <h4>Pilih cara membuat desain</h4>
+              <p class="muted">Gunakan template yang sudah tersedia atau biarkan AI menyusun mockup dari kebutuhan Anda.</p>
+              <div class="creation-method-grid">
+                <button class="creation-method-card" type="button" data-generation-mode="template"><span class="creation-method-icon"><i data-icon="layout"></i></span><span><strong>Pilih Template</strong><small>Gunakan desain siap pakai dan langsung sesuaikan.</small></span><b class="creation-method-action">Lihat template →</b></button>
+                <button class="creation-method-card" type="button" data-generation-mode="ai"><span class="creation-method-icon"><i data-icon="sparkles"></i></span><span><strong>Generate dengan AI</strong><small>Isi kebutuhan, lalu AI membuat halaman dan visual khusus.</small></span><b class="creation-method-action">Mulai dengan AI →</b></button>
+              </div>
+            </div>
+
+            <div class="panel-sec" id="templateSection" hidden>
+              <div class="template-choice-heading"><div><h4>Pilih template</h4><p class="muted">Pilih tampilan awal. Setelah dibuka, Anda bisa mengubah teks, warna, dan jenis tampilannya.</p></div><button class="btn btn-ghost btn-sm" id="backToMethodBtn" type="button">Kembali</button></div>
+              <label class="field"><span>Nama brand</span><input class="input" id="templateBrandInput" maxlength="32" placeholder="Contoh: TokoKita"></label>
+              <div class="template-choice-grid" id="templateChoiceGrid"></div>
+            </div>
+
             <div class="panel-sec" id="briefSection">
               <h4>Formulir Kebutuhan Aplikasi</h4>
+              <button class="btn btn-ghost btn-sm method-back-link" id="backToMethodFromBriefBtn" type="button">← Ganti cara membuat</button>
               <label class="field"><span>Nama aplikasi</span><input class="input" id="appNameInput" maxlength="40" placeholder="Contoh: TokoKita"></label>
               <div class="field logo-upload-field">
                 <span>Logo <small>(opsional)</small></span>
@@ -118,8 +134,8 @@
               </div>
               <label class="field"><span>Kategori aplikasi</span><select class="select" id="appCategory" required><option value="" selected disabled>Pilih kategori aplikasi</option><option value="commerce">E-commerce</option><option value="productivity">Produktivitas</option><option value="education">Edukasi</option><option value="food">Kuliner</option><option value="portfolio">Portofolio</option><option value="content">Konten &amp; komunitas</option></select></label>
               <label class="field"><span>Gaya desain</span><select class="select" id="appStyle" required><option value="" selected disabled>Pilih gaya desain</option><option value="modern">Modern &amp; bersih</option><option value="playful">Ceria &amp; ekspresif</option><option value="elegant">Elegan &amp; premium</option><option value="natural">Natural &amp; hangat</option><option value="minimal">Minimal &amp; profesional</option></select></label>
-              <fieldset class="field option-field"><legend>Halaman yang dibutuhkan</legend><div class="option-check-grid" id="pageOptions"></div></fieldset>
-              <fieldset class="field option-field"><legend>Fitur untuk halaman yang dipilih</legend><div class="option-check-grid" id="featureOptions"></div></fieldset>
+              <fieldset class="field option-field"><legend>Halaman yang dibutuhkan</legend><small class="muted" id="pageOptionsPrompt">Pilih kategori aplikasi terlebih dahulu untuk melihat pilihan halaman.</small><div class="option-check-grid" id="pageOptions"></div><div class="custom-page-builder" id="customPageBuilder" hidden><div class="custom-page-heading"><span class="custom-page-plus" aria-hidden="true">+</span><div><strong>Tambah halaman sendiri</strong><small class="muted">Buat halaman lain sesuai kebutuhan aplikasi Anda.</small></div></div><div class="custom-page-input-row"><input class="input" id="customPageInput" type="text" maxlength="80" placeholder="Contoh: Harga, FAQ, Tim kami" aria-label="Nama halaman custom"><button class="btn btn-ghost btn-sm" id="addCustomPageBtn" type="button">Tambah</button></div><small class="muted">Maksimal 12 halaman termasuk pilihan di atas.</small><small class="custom-page-message" id="customPageMessage" role="status" aria-live="polite"></small></div></fieldset>
+              <fieldset class="field option-field"><legend>Fitur untuk halaman yang dipilih</legend><small class="muted" id="featureOptionsPrompt">Pilih kategori dan halaman terlebih dahulu untuk melihat fitur yang sesuai.</small><div class="option-check-grid" id="featureOptions"></div></fieldset>
               <button class="btn btn-primary btn-block" id="recommendBtn" type="button" data-endpoint="{{ route('ai.palette') }}"><i data-icon="sparkles"></i>Generate Rekomendasi Palet</button>
             </div>
 
