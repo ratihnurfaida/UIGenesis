@@ -110,13 +110,13 @@
             </div>
 
             <div class="panel-sec" id="templateSection" hidden>
-              <div class="template-choice-heading"><div><h4>Pilih template</h4><p class="muted">Pilih tampilan awal. Setelah dibuka, Anda bisa mengubah teks, warna, dan jenis tampilannya.</p></div><button class="btn btn-ghost btn-sm" id="backToMethodBtn" type="button">Kembali</button></div>
+              <div class="template-choice-heading"><div><h4>Pilih template</h4><p class="muted">Pilih desain yang paling cocok. Setelah itu, isi kebutuhan aplikasi dan halaman yang ingin dibuat.</p></div><button class="btn btn-ghost btn-sm" id="backToMethodBtn" type="button">Kembali</button></div>
               <label class="field"><span>Nama brand</span><input class="input" id="templateBrandInput" maxlength="32" placeholder="Contoh: TokoKita"></label>
               <div class="template-choice-grid" id="templateChoiceGrid"></div>
             </div>
 
             <div class="panel-sec" id="briefSection">
-              <h4>Formulir Kebutuhan Aplikasi</h4>
+              <h4 id="briefTitle">Formulir Kebutuhan Aplikasi</h4>
               <button class="btn btn-ghost btn-sm method-back-link" id="backToMethodFromBriefBtn" type="button">← Ganti cara membuat</button>
               <label class="field"><span>Nama aplikasi</span><input class="input" id="appNameInput" maxlength="40" placeholder="Contoh: TokoKita"></label>
               <div class="field logo-upload-field">
@@ -206,6 +206,7 @@
         <div class="preview-wrap" id="mockupSection" hidden>
           <nav class="prototype-pages" id="prototypePages" aria-label="Navigasi halaman prototype"></nav>
           <div class="preview-toolbar">
+            <button class="btn btn-ghost btn-sm" id="chooseAnotherTemplateBtn" type="button" hidden>← Pilih template lain</button>
             <div class="seg" id="deviceSeg">
               <button data-device="desktop" class="active" aria-label="Desktop"><i data-icon="desktop"></i><span class="hide-sm">Desktop</span></button>
               <button data-device="tablet" aria-label="Tablet"><i data-icon="tablet"></i><span class="hide-sm">Tablet</span></button>

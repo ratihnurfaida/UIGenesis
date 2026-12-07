@@ -4,7 +4,7 @@ UIGenesis is a Laravel 12 application converted from the original static HTML pr
 
 ## Requirements
 
-- PHP 8.2+
+- PHP 8.4.1+ (the installed Composer dependencies require it)
 - Composer
 
 ## Run locally
@@ -12,9 +12,11 @@ UIGenesis is a Laravel 12 application converted from the original static HTML pr
 ```bash
 composer install
 copy .env.example .env
-php artisan key:generate
-php artisan serve
+./artisan.ps1 key:generate
+./artisan.ps1 serve
 ```
+
+On Windows PowerShell, run `.\artisan.ps1 serve` from the project directory. This project launcher uses Laragon's PHP 8.4.28 for Artisan commands without changing your global PATH. For example, use `.\artisan.ps1 key:generate` or `.\artisan.ps1 serve --host=0.0.0.0`.
 
 Open http://localhost:8000. Demo login: `demo@uigenesis.id` / `demo123`.
 

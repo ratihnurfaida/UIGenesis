@@ -17,14 +17,14 @@
       <a class="auth-back-link" href="{{ route('home') }}" aria-label="Kembali ke landing page" title="Kembali ke landing page">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
       </a>
-      <a href="{{ route('home') }}" class="logo"><span class="logo-mark" aria-hidden="true">G</span><span>UI<b style="color:#b9a8ff">Genesis</b></span></a>
+      <a href="{{ route('home') }}" class="logo"><span class="logo-mark" aria-hidden="true">G</span><span>UI<b>Genesis</b></span></a>
     </div>
     <div>
-      <div class="auth-swatches"><i style="background:#6d4aff"></i><i style="background:#00c2a8"></i><i style="background:#ff7a59"></i><i style="background:#fbfaff"></i><i style="background:#1b1530"></i></div>
-      <h2>Mulai dari satu warna. Bangun seluruh ide visualmu.</h2>
-      <p>Buat palet, jelajahi inspirasi, lalu lihat konsep desainmu menjadi mockup website.</p>
+      <div class="auth-swatches"><i style="background:#7b61f6"></i><i style="background:#f48eb9"></i><i style="background:#76bde9"></i><i style="background:#67c391"></i><i style="background:#f5df78"></i></div>
+      <h2>Mulai buat mockup website sesuai kebutuhanmu.</h2>
+      <p>Pilih template siap pakai atau isi kebutuhan aplikasi agar AI menyusun mockup untukmu.</p>
     </div>
-    <p class="auth-quote">Ruang kreatif untuk merancang, bereksperimen, dan menyimpan setiap ide desainmu.</p>
+    <p class="auth-quote">Sesuaikan warna, font, dan tampilan mockup sebelum menyimpan atau mengekspor hasilnya.</p>
   </aside>
 
   <main class="auth-form-wrap">

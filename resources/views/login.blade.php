@@ -13,15 +13,15 @@
 <body>
 <div class="auth">
   <aside class="auth-art">
-    <a href="{{ route('home') }}" class="logo"><span class="logo-mark" aria-hidden="true">G</span><span>UI<b style="color:#b9a8ff">Genesis</b></span></a>
+    <a href="{{ route('home') }}" class="logo"><span class="logo-mark" aria-hidden="true">G</span><span>UI<b>Genesis</b></span></a>
     <div>
       <div class="auth-swatches" id="artSwatches">
-        <i style="background:#6d4aff"></i><i style="background:#00c2a8"></i><i style="background:#ff7a59"></i><i style="background:#fbfaff"></i><i style="background:#1b1530"></i>
+        <i style="background:#7b61f6"></i><i style="background:#f48eb9"></i><i style="background:#76bde9"></i><i style="background:#67c391"></i><i style="background:#f5df78"></i>
       </div>
-      <h2>Dari palet warna menjadi website utuh, dalam hitungan detik.</h2>
-      <p>Masuk untuk menyimpan proyek, mengekspor mockup HTML, dan mengelola koleksi palet Anda.</p>
+      <h2>Buat mockup website sesuai kebutuhan aplikasi.</h2>
+      <p>Pilih template siap pakai, atau isi kebutuhan aplikasi agar AI menyusun mockup untuk Anda.</p>
     </div>
-    <p class="auth-quote">“UIGenesis memangkas waktu eksplorasi visual tim kami dari berhari-hari menjadi satu sore.” — Rani, Lead Designer</p>
+    <p class="auth-quote">Mockup yang dibuat bisa diedit, disimpan sebagai proyek, dan diekspor dalam format HTML.</p>
   </aside>
 
   <div class="auth-form-wrap">

@@ -27,6 +27,7 @@ class AiMockupController
             'app_name' => ['required', 'string', 'max:80'],
             'category' => ['required', 'in:commerce,productivity,education,food,portfolio,content'],
             'style' => ['required', 'in:modern,playful,elegant,natural,minimal'],
+            'template_name' => ['nullable', 'in:Landing Page,E-Commerce,Blog,Portofolio,Dashboard App,Kafe & Kuliner,Kursus Online,Akademi Burgundy,Kelas Interaktif,Perpustakaan Digital,Travel & Wisata,Beauty & Skincare,Studio Arsitektur,Restoran & Bistro,Wellness & Yoga,Acara & Festival,Hotel & Penginapan'],
             'pages' => ['required', 'array', 'min:1', 'max:12'],
             'pages.*' => ['required', 'string', 'max:80'],
             'features' => ['nullable', 'array', 'max:16'],
@@ -290,9 +291,13 @@ class AiMockupController
             static fn (array $item): string => $item['name'].' => '.$item['layout_id'].' ('.$item['layout_title'].')',
             $previousSummaries,
         );
+        $templateDirection = !empty($input['template_name'])
+            ? 'Template pilihan pengguna: "'.$input['template_name'].'". Pertahankan ciri visual template sebagai satu sistem desain di semua halaman: karakter navigasi, tipografi, bentuk komponen, treatment gambar, dan ritme layout. Susun struktur tiap halaman sesuai fungsinya dan blueprint halaman tersebut. Isi konten harus dibuat dari kategori, nama aplikasi, halaman, serta fitur pada formulir; jangan menyalin teks demo atau membatasi hasil menjadi isi template contoh. Palet yang dipilih pengguna tetap menjadi sumber semua warna.'
+            : null;
 
         return [
             'Rancang TEPAT SATU halaman website: "'.$blueprint['page_name'].'" untuk aplikasi "'.$input['app_name'].'" (kategori: '.$input['category'].', gaya: '.$input['style'].').',
+            ...($templateDirection ? [$templateDirection] : []),
             'PENTING - VARIASI ANTARHALAMAN: Setiap halaman di aplikasi ini WAJIB memiliki struktur HTML, komposisi CSS grid, dan komponen UI yang BERBEDA. DILARANG menggunakan template single-page yang sama (misal header + hero besar + 3 kartu yang sama) untuk halaman ini.',
             'Blueprint layout WAJIB untuk halaman ini -> ID: '.$blueprint['id'].' ('.$blueprint['title'].').',
             'Pola navigasi: '.$blueprint['navigation_style'].'.',
@@ -313,6 +318,7 @@ class AiMockupController
                 'app_name' => $input['app_name'],
                 'category' => $input['category'],
                 'style' => $input['style'],
+                'selected_template' => $input['template_name'] ?? null,
                 'highlight_features' => $blueprint['relevant_features'],
                 'all_features' => array_values($input['features'] ?? []),
                 'palette' => $input['palette'],
