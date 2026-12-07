@@ -31,7 +31,7 @@
 
     <div class="side-promo">
       <b>{{ ucfirst($usage['plan']) }}{{ $usage['plan'] === 'free' ? '' : ' aktif' }}</b>
-      <p>@if($usage['limit'] === null) Nikmati mockup tanpa batas dan semua template.@else Paket gratis: {{ max(0, $usage['limit'] - $usage['used']) }} dari {{ $usage['limit'] }} mockup tersisa.@endif</p>
+      <p id="sidebarQuotaText">@if($usage['limit'] === null) Nikmati mockup tanpa batas dan semua template.@else Paket gratis: {{ max(0, $usage['limit'] - $usage['used']) }} dari {{ $usage['limit'] }} mockup tersisa.@endif</p>
       <button class="btn btn-sm btn-ghost" id="sidebarUpgradeBtn" type="button" aria-haspopup="dialog" aria-controls="upgradeModal" style="width:100%">Lihat Paket</button>
     </div>
 
@@ -90,22 +90,31 @@
       <!-- ============ GENERATOR ============ -->
       <section class="view" id="view-generator">
         <div class="flow-steps" id="flowSteps" aria-label="Alur pembuatan mockup">
-          <span data-flow="form" class="active"><b>1</b> Mulai</span><i></i>
+          <span data-flow="form" class="active"><b>1</b> Kebutuhan</span><i></i>
           <span data-flow="palette"><b>2</b> Pilih palet</span><i></i>
-          <span data-flow="design"><b>3</b> Desain</span><i></i>
+          <span data-flow="design"><b>3</b> Ringkasan</span><i></i>
           <span data-flow="mockup"><b>4</b> Mockup</span><i></i>
           <span data-flow="edit"><b>5</b> Edit</span><i></i>
-          <span data-flow="finished"><b>6</b> Selesai</span>
+          <span data-flow="finished"><b>6</b> Simpan</span>
         </div>
-        <p class="muted" id="mockupQuota" data-used="{{ $usage['used'] }}" data-limit="{{ $usage['limit'] ?? '' }}" data-plan="{{ $usage['plan'] }}" style="margin:0 0 14px">@if($usage['limit'] === null) Paket Pro: mockup tanpa batas.@else Mockup gratis tersisa: {{ max(0, $usage['limit'] - $usage['used']) }} dari {{ $usage['limit'] }}.@endif</p>
+        <p class="muted" id="mockupQuota" data-used="{{ $usage['used'] }}" data-limit="{{ $usage['limit'] ?? '' }}" data-plan="{{ $usage['plan'] }}" hidden>@if($usage['limit'] === null) Paket Pro: mockup tanpa batas.@else Mockup gratis tersisa: {{ max(0, $usage['limit'] - $usage['used']) }} dari {{ $usage['limit'] }}.@endif</p>
         <div class="gen stage-form" id="generatorFlow">
           <div class="gen-panel">
             <div class="panel-sec" id="methodSection">
-              <h4>Pilih cara membuat desain</h4>
-              <p class="muted">Gunakan template yang sudah tersedia atau biarkan AI menyusun mockup dari kebutuhan Anda.</p>
+              <div class="method-intro"><span class="method-eyebrow">MULAI PROYEK</span><h4>Pilih cara membuat desain</h4><p class="muted">Pilih template atau buat desain dengan AI.</p></div>
               <div class="creation-method-grid">
-                <button class="creation-method-card" type="button" data-generation-mode="template"><span class="creation-method-icon"><i data-icon="layout"></i></span><span><strong>Pilih Template</strong><small>Gunakan desain siap pakai dan langsung sesuaikan.</small></span><b class="creation-method-action">Lihat template →</b></button>
-                <button class="creation-method-card" type="button" data-generation-mode="ai"><span class="creation-method-icon"><i data-icon="sparkles"></i></span><span><strong>Generate dengan AI</strong><small>Isi kebutuhan, lalu AI membuat halaman dan visual khusus.</small></span><b class="creation-method-action">Mulai dengan AI →</b></button>
+                <button class="creation-method-card method-template-card" type="button" data-generation-mode="template">
+                  <span class="creation-method-top"><span class="creation-method-icon"><i data-icon="layout"></i></span></span>
+                  <span class="creation-method-copy"><strong>Pilih Template</strong></span>
+                  <span class="creation-method-art template-method-art" aria-hidden="true"><svg viewBox="0 0 360 104" focusable="false"><defs><linearGradient id="templateHero" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6d4aff"/><stop offset="1" stop-color="#00c2a8"/></linearGradient></defs><rect x="12" y="8" width="336" height="88" rx="13" fill="#fff" stroke="#e7e2f5"/><path d="M12 21a13 13 0 0 1 13-13h310a13 13 0 0 1 13 13v7H12z" fill="#f3f0ff"/><circle cx="25" cy="18" r="3" fill="#6d4aff"/><circle cx="36" cy="18" r="3" fill="#b8a9ff"/><circle cx="47" cy="18" r="3" fill="#00c2a8"/><rect x="27" y="42" width="105" height="6" rx="3" fill="#33236f"/><rect x="27" y="54" width="82" height="4" rx="2" fill="#b9b2ce"/><rect x="27" y="66" width="45" height="12" rx="6" fill="#6d4aff"/><rect x="206" y="38" width="118" height="44" rx="9" fill="url(#templateHero)"/><circle cx="266" cy="57" r="13" fill="#fff" fill-opacity=".34"/><path d="M258 62l9-12 10 12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                  <span class="creation-method-action">Jelajahi template <span aria-hidden="true">→</span></span>
+                </button>
+                <button class="creation-method-card method-ai-card" type="button" data-generation-mode="ai">
+                  <span class="creation-method-top"><span class="creation-method-icon"><i data-icon="sparkles"></i></span></span>
+                  <span class="creation-method-copy"><strong>Generate dengan AI</strong></span>
+                  <span class="creation-method-art ai-method-art" aria-hidden="true"><svg viewBox="0 0 360 104" focusable="false"><defs><linearGradient id="aiPanel" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#eee9ff"/><stop offset="1" stop-color="#d8fff5"/></linearGradient></defs><rect x="26" y="17" width="248" height="74" rx="12" fill="#fff" stroke="#e7e2f5"/><path d="M26 29a12 12 0 0 1 12-12h224a12 12 0 0 1 12 12v6H26z" fill="#f4f1ff"/><circle cx="39" cy="26" r="3" fill="#6d4aff"/><circle cx="50" cy="26" r="3" fill="#b8a9ff"/><circle cx="61" cy="26" r="3" fill="#00c2a8"/><rect x="43" y="48" width="85" height="6" rx="3" fill="#33236f"/><rect x="43" y="60" width="62" height="4" rx="2" fill="#b9b2ce"/><rect x="43" y="70" width="34" height="10" rx="5" fill="#6d4aff"/><rect x="168" y="44" width="86" height="35" rx="8" fill="url(#aiPanel)"/><path d="M211 46l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#6d4aff"/><path d="M291 34l5 12 12 5-12 5-5 12-5-12-12-5 12-5z" fill="#00a891"/><path d="M321 67l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#8d73ff"/></svg></span>
+                  <span class="creation-method-action">Mulai dengan AI <span aria-hidden="true">→</span></span>
+                </button>
               </div>
             </div>
 
@@ -134,7 +143,8 @@
               </div>
               <label class="field"><span>Kategori aplikasi</span><select class="select" id="appCategory" required><option value="" selected disabled>Pilih kategori aplikasi</option><option value="commerce">E-commerce</option><option value="productivity">Produktivitas</option><option value="education">Edukasi</option><option value="food">Kuliner</option><option value="portfolio">Portofolio</option><option value="content">Konten &amp; komunitas</option></select></label>
               <label class="field"><span>Gaya desain</span><select class="select" id="appStyle" required><option value="" selected disabled>Pilih gaya desain</option><option value="modern">Modern &amp; bersih</option><option value="playful">Ceria &amp; ekspresif</option><option value="elegant">Elegan &amp; premium</option><option value="natural">Natural &amp; hangat</option><option value="minimal">Minimal &amp; profesional</option></select></label>
-              <fieldset class="field option-field"><legend>Halaman yang dibutuhkan</legend><small class="muted" id="pageOptionsPrompt">Pilih kategori aplikasi terlebih dahulu untuk melihat pilihan halaman.</small><div class="option-check-grid" id="pageOptions"></div><div class="custom-page-builder" id="customPageBuilder" hidden><div class="custom-page-heading"><span class="custom-page-plus" aria-hidden="true">+</span><div><strong>Tambah halaman sendiri</strong><small class="muted">Buat halaman lain sesuai kebutuhan aplikasi Anda.</small></div></div><div class="custom-page-input-row"><input class="input" id="customPageInput" type="text" maxlength="80" placeholder="Contoh: Harga, FAQ, Tim kami" aria-label="Nama halaman custom"><button class="btn btn-ghost btn-sm" id="addCustomPageBtn" type="button">Tambah</button></div><small class="muted">Maksimal 12 halaman termasuk pilihan di atas.</small><small class="custom-page-message" id="customPageMessage" role="status" aria-live="polite"></small></div></fieldset>
+              <label class="field"><span>Struktur situs</span><select class="select" id="siteStructure" required><option value="multi_page" selected>Halaman terpisah</option><option value="single_page">Satu halaman (scroll)</option></select><small class="muted" id="siteStructureHint">Setiap halaman dibuka terpisah melalui navigasi.</small></label>
+              <fieldset class="field option-field"><legend>Halaman atau bagian yang dibutuhkan</legend><small class="muted" id="pageOptionsPrompt">Pilih kategori aplikasi terlebih dahulu untuk melihat pilihan halaman.</small><div class="option-check-grid" id="pageOptions"></div><div class="custom-page-builder" id="customPageBuilder" hidden><div class="custom-page-heading"><span class="custom-page-plus" aria-hidden="true">+</span><div><strong>Tambah halaman atau bagian sendiri</strong><small class="muted">Buat halaman atau bagian lain sesuai kebutuhan aplikasi Anda.</small></div></div><div class="custom-page-input-row"><input class="input" id="customPageInput" type="text" maxlength="80" placeholder="Contoh: Harga, FAQ, Tim kami" aria-label="Nama halaman atau bagian custom"><button class="btn btn-ghost btn-sm" id="addCustomPageBtn" type="button">Tambah</button></div><small class="muted">Maksimal 12 halaman atau bagian termasuk pilihan di atas.</small><small class="custom-page-message" id="customPageMessage" role="status" aria-live="polite"></small></div></fieldset>
               <fieldset class="field option-field"><legend>Fitur untuk halaman yang dipilih</legend><small class="muted" id="featureOptionsPrompt">Pilih kategori dan halaman terlebih dahulu untuk melihat fitur yang sesuai.</small><div class="option-check-grid" id="featureOptions"></div></fieldset>
               <button class="btn btn-primary btn-block" id="recommendBtn" type="button" data-endpoint="{{ route('ai.palette') }}"><i data-icon="sparkles"></i>Generate Rekomendasi Palet</button>
             </div>
@@ -157,6 +167,11 @@
               <p class="muted">Pastikan informasi dan palet sudah sesuai sebelum membuat mockup. Anda bisa kembali untuk mengganti palet.</p>
               <div id="designSummary"></div>
               <button class="btn btn-ghost btn-block" id="backToPaletteBtn" type="button">Kembali pilih palet</button>
+              <div class="mockup-progress" id="mockupProgress" hidden role="status" aria-live="polite">
+                <div class="mockup-progress-head"><strong id="mockupProgressLabel">AI sedang menyusun desain</strong><span id="mockupProgressElapsed">00:00</span></div>
+                <div class="mockup-progress-track"><span></span></div>
+                <small>Proses AI berjalan. Waktu tampil dihitung sejak generate dimulai.</small>
+              </div>
               <button class="btn btn-dark btn-block" id="buildAppBtn" type="button" data-ai-endpoint="{{ route('ai.mockup') }}">Generate Desain</button>
             </div>
 
@@ -216,7 +231,7 @@
               <label class="btn btn-ghost btn-sm canvas-color-tool" id="canvasColorTool" hidden>Warna utama<input type="color" id="canvasColorInput" aria-label="Ubah warna utama mockup"></label>
               <span class="muted" id="canvasEditHint" hidden>Klik teks pada mockup untuk mengubahnya</span>
               <button class="btn btn-ghost btn-sm" id="codeBtn" hidden><i data-icon="code"></i>Kode Warna</button>
-              <button class="btn btn-ghost btn-sm" id="exportBtn" hidden><i data-icon="download"></i>Ekspor HTML</button>
+              <button class="btn btn-ghost btn-sm" id="exportBtn" hidden><i data-icon="download"></i>Ekspor Kode</button>
               <button class="btn btn-ghost btn-sm" id="openBtn" title="Buka di tab baru" hidden><i data-icon="open"></i></button>
               <button class="btn btn-primary btn-sm" id="saveBtn" hidden><i data-icon="save"></i>Simpan Proyek</button>
               <button class="btn btn-ghost btn-sm" id="editMockupBtn" hidden><i data-icon="wand"></i>Edit di Mockup</button>
@@ -286,6 +301,20 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+  <div class="modal" style="width:min(760px,100%)">
+    <div class="modal-head"><h3 id="exportTitle">Ekspor Kode</h3><button class="icon-btn" type="button" data-close aria-label="Tutup"><i data-icon="x"></i></button></div>
+    <p class="muted" style="margin:0 0 18px">Pilih format proyek untuk mengunduh ZIP dan melanjutkan pengembangan di editor kode.</p>
+    <div class="export-framework-grid" id="exportFrameworkOptions">
+      <article class="export-framework-card"><strong>HTML + CSS</strong><p class="muted">Situs statis tanpa dependency.</p><button class="btn btn-primary" type="button" data-framework="html">Unduh ZIP</button></article>
+      <article class="export-framework-card"><strong>React + Vite</strong><p class="muted">Jalankan dengan npm install dan npm run dev.</p><button class="btn btn-primary" type="button" data-framework="react">Unduh ZIP</button></article>
+      <article class="export-framework-card"><strong>Next.js</strong><p class="muted">Struktur App Router siap dikembangkan.</p><button class="btn btn-primary" type="button" data-framework="next">Unduh ZIP</button></article>
+      <article class="export-framework-card"><strong>Laravel + Blade</strong><p class="muted">Paket view Blade, route, dan aset.</p><button class="btn btn-primary" type="button" data-framework="laravel">Unduh ZIP</button></article>
+    </div>
+    <p class="muted" style="margin:16px 0 0">Untuk GitHub, ekstrak ZIP di VS Code lalu push ke repository Anda.</p>
+  </div>
+</div>
+
 <!-- ============ CODE MODAL ============ -->
 <div class="modal-backdrop" id="codeModal" role="dialog" aria-modal="true" aria-labelledby="codeTitle">
   <div class="modal">
@@ -351,6 +380,7 @@
   window.UIGENESIS_ENDPOINTS = {
     projects: @json(route('projects.store')),
     projectBase: @json(url('/projects')),
+    exportProject: @json(url('/projects')),
     legacyImport: @json(route('projects.import-legacy')),
     draft: @json(route('user-draft.update')),
     draftDelete: @json(url('/user-draft')),

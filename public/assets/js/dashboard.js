@@ -8,24 +8,29 @@
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   const quotaEl = $('#mockupQuota');
+  // The creation method is the welcome screen, before the numbered workflow.
+  $('#view-generator').insertBefore($('#methodSection'), $('#flowSteps'));
   const endpoints = window.UIGENESIS_ENDPOINTS || {};
   const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
 
   function updateMockupQuota(used, limit) {
     quotaEl.dataset.used = used;
     quotaEl.dataset.limit = limit ?? '';
+    const sidebarQuota = $('#sidebarQuotaText');
     if (limit === null) {
       quotaEl.textContent = 'Paket Pro: mockup tanpa batas.';
+      if (sidebarQuota) sidebarQuota.textContent = 'Nikmati mockup tanpa batas dan semua template.';
       return;
     }
     quotaEl.textContent = used >= limit
       ? `Kuota gratis habis: ${used} dari ${limit} mockup.`
       : `Mockup gratis tersisa: ${limit - used} dari ${limit}.`;
+    if (sidebarQuota) sidebarQuota.textContent = `Paket gratis: ${Math.max(0, limit - used)} dari ${limit} mockup tersisa.`;
   }
 
   /* ---------- 01. DATA DRAFT & STATE ---------- */
   const defaultState = () => ({
-    brand: 'Nusantara', logo: null, type: 'landing', font: 'Inter', radius: 'rounded',
+    projectId: null, brand: 'Nusantara', logo: null, type: 'landing', font: 'Inter', radius: 'rounded',
     mode: 'light', harmony: 'analogous', colors: { ...PRESETS[0].colors }, locks: {}, templateReady: false
   });
   let state = defaultState();
@@ -54,7 +59,7 @@
       || state.paletteId || state.selectedPalette || state.application || state.customHtml
       || Object.keys(state.customPages || {}).length
       || ['palette', 'design', 'mockup', 'edit', 'finished'].includes(flowStep));
-    if (!hasUserContent) return;
+    if (!hasUserContent || flowStep === 'export') return;
     activeDraft = {
       state,
       editingId,
@@ -63,6 +68,7 @@
         name: briefName,
         category: briefCategory,
         style: briefStyle,
+        site_structure: $('#siteStructure')?.value || 'multi_page',
         generationMode: generatorMode,
         templateKey: state.selectedTemplateKey || null,
         pages: $$('#pageOptions input:checked').map(item => item.value),
@@ -129,10 +135,11 @@
     design: 'Periksa ringkasan kebutuhan dan palet sebelum mockup dibuat.',
     mockup: 'AI menyusun konten dan tampilan halaman dari pilihan Anda.',
     edit: 'Sesuaikan teks, warna, dan elemen prototype secara langsung.',
-    finished: 'Desain siap disimpan sebagai proyek atau diekspor menjadi HTML.'
+    finished: 'Simpan desain ini sebagai proyek.',
   };
   let openRequestedProject = false;
   let openDraftSaveAfterRoute = false;
+  let openExportAfterSave = false;
   let resumeDraftAfterRoute = false;
   function route() {
     const requestedView = (location.hash || '#overview').slice(1);
@@ -140,6 +147,7 @@
     const v = requestedView;
     const view = VIEWS[v] ? v : 'overview';
     $$('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + view));
+    $('.main').classList.toggle('generator-theme', view === 'generator');
     $$('#sideNav a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
     updateCount();
     $('#viewTitle').textContent = VIEWS[view][0];
@@ -151,7 +159,9 @@
     if (view === 'generator') {
       if (!resumeDraftAfterRoute && !openRequestedProject && !preservePendingPalette) startNewDesign();
       preservePendingPalette = false;
-      const requestedStep = ['form', 'palette', 'design', 'mockup', 'edit', 'finished'].includes(savedFlowStep) ? savedFlowStep : 'form';
+      let requestedStep = ['form', 'palette', 'framework', 'design', 'mockup', 'edit', 'finished', 'export'].includes(savedFlowStep) ? savedFlowStep : 'form';
+      if (requestedStep === 'framework') requestedStep = 'design';
+      if (requestedStep === 'export') requestedStep = 'finished';
       const aiPages = state.application?.aiMockup?.pages || [];
       const hasGeneratedPage = aiPages.some(page =>
         (typeof page?.html === 'string' && page.html.trim() && typeof page?.css === 'string' && page.css.trim())
@@ -161,7 +171,7 @@
         || Object.values(state.customPages || {}).some(page => typeof page === 'string' && page.trim().length > 20);
       const hasPrototype = hasGeneratedPage || hasCustomPage || Boolean(state.templateReady);
       const resumeStep = resumeDraftAfterRoute
-        ? (['mockup', 'edit', 'finished'].includes(requestedStep) && !hasPrototype ? 'form' : requestedStep)
+        ? (['mockup', 'edit', 'finished', 'export'].includes(requestedStep) && !hasPrototype ? 'form' : requestedStep)
         : 'form';
       setFlowStep(openRequestedProject ? 'edit' : resumeStep);
       savedFlowStep = null;
@@ -444,6 +454,13 @@
   $('#appNameInput').value = '';
   $('#appCategory').value = appBrief.category || '';
   $('#appStyle').value = appBrief.style || '';
+  $('#siteStructure').value = appBrief.site_structure || 'multi_page';
+  $('#siteStructure').addEventListener('change', () => {
+    $('#siteStructureHint').textContent = $('#siteStructure').value === 'single_page'
+      ? 'Semua bagian tampil memanjang; navigasi menggulir ke bagian yang dipilih.'
+      : 'Setiap halaman dibuka terpisah melalui navigasi.';
+    saveDraft();
+  });
   renderCategoryOptions($('#appCategory').value, appBrief.pages || [], appBrief.features || []);
   const templateDescriptions = {
     landing: 'Landing page bisnis dengan hero foto, bukti sosial, fitur, dan paket harga.',
@@ -617,7 +634,11 @@
     if (panel) panel.scrollTop = 0;
     $('#viewSub').textContent = GENERATOR_STEP_COPY[step] || VIEWS.generator[1];
     const formStep = step === 'form';
-    $('#methodSection').hidden = !formStep || Boolean(generatorMode);
+    const choosingMethod = formStep && !generatorMode;
+    $('.main').classList.toggle('generator-intro', choosingMethod);
+    $('#flowSteps').hidden = choosingMethod;
+    quotaEl.hidden = choosingMethod;
+    $('#methodSection').hidden = !choosingMethod;
     const templateConfigStep = formStep && generatorMode === 'template' && Boolean(state.templatePending);
     $('#templateSection').hidden = !formStep || generatorMode !== 'template' || templateConfigStep;
     $('#briefSection').hidden = !formStep || (generatorMode !== 'ai' && !templateConfigStep);
@@ -654,8 +675,9 @@
       name: $('#appNameInput').value.trim(),
       category: $('#appCategory').value,
       style: $('#appStyle').value,
+      site_structure: $('#siteStructure').value,
       pages,
-      features: $$('#featureOptions input:checked').map(o => o.value)
+      features: $$('#featureOptions input:checked').map(o => o.value),
     };
   };
   const logoInput = $('#appLogoInput');
@@ -714,6 +736,7 @@
     const bar = $('#prototypePages');
     const pages = state.application?.pages || (state.templateReady ? state.templatePages || TEMPLATES[state.type]?.pages : []) || [];
     bar.hidden = !pages.length || !['mockup', 'edit'].some(step => $('#generatorFlow').classList.contains(`stage-${step}`));
+    if (state.application?.site_structure === 'single_page') bar.hidden = true;
     bar.innerHTML = pages.map(page => `<button type="button" data-prototype-page="${escapeHtml(page)}" class="${page === state.currentPage ? 'active' : ''}" aria-pressed="${page === state.currentPage}">${escapeHtml(page)}</button>`).join('');
   }
   function currentPrototypePages() {
@@ -857,7 +880,7 @@
       const response = await fetch(button.dataset.endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf || '' },
-        body: JSON.stringify({ style: brief.style, category: brief.category, app_name: brief.name })
+        body: JSON.stringify({ style: brief.style, category: brief.category, app_name: brief.name, project_id: state.projectId || null })
       });
       const result = await response.json();
       if (response.status === 429 && result.limit_reached) {
@@ -870,6 +893,7 @@
       if (!response.ok) throw new Error(result.message || 'AI belum bisa membuat palet.');
       if (!Array.isArray(result.palettes) || result.palettes.length !== 3) throw new Error('Format palet dari AI tidak valid.');
       aiPaletteChoices = result.palettes;
+      state.projectId = result.project_id || state.projectId || null;
       paletteChoices = [0, 1, 2];
       selectedPaletteSource = 'ai';
       Stats.bump('palettes', 1, { app_name: brief.name, category: brief.category, style: brief.style });
@@ -1027,6 +1051,7 @@
         <section class="design-summary-item"><small>Kategori</small><strong>${escapeHtml(category)}</strong></section>
         <section class="design-summary-item"><small>Gaya desain</small><strong>${escapeHtml(style)}</strong></section>
         ${templateKey && TEMPLATES[templateKey] ? `<section class="design-summary-item"><small>Template acuan</small><strong>${escapeHtml(TEMPLATES[templateKey].label)}</strong></section>` : ''}
+        <section class="design-summary-item"><small>Struktur situs</small><strong>${brief.site_structure === 'single_page' ? 'Satu halaman (scroll)' : 'Halaman terpisah'}</strong></section>
         <section class="design-summary-item summary-wide"><small>Halaman yang dibutuhkan · ${brief.pages.length}</small>${list(brief.pages)}</section>
         <section class="design-summary-item summary-wide"><small>Fitur yang dibutuhkan · ${brief.features.length}</small>${list(brief.features)}</section>
         <section class="design-summary-item summary-wide"><small>Palet warna terpilih</small><strong>${escapeHtml(palette.name)}</strong><div class="summary-palette">${COLOR_ROLES.map(role => `<span title="${role.label}: ${palette.colors[role.key]}"><i style="background:${palette.colors[role.key]}"></i><small>${role.label}</small></span>`).join('')}</div></section>
@@ -1034,6 +1059,7 @@
     setFlowStep('design');
   });
   $('#backToPaletteBtn').addEventListener('click', () => setFlowStep('palette'));
+  let mockupProgressTimer = null;
   $('#buildAppBtn').addEventListener('click', async () => {
     if (selectedPalette == null) return;
     const button = $('#buildAppBtn');
@@ -1043,6 +1069,18 @@
     const palette = getSelectedPalette();
     const templateKey = generatorMode === 'template' ? state.selectedTemplateKey || appBrief.templateKey : null;
     button.textContent = templateKey ? 'AI sedang menyesuaikan halaman dengan template…' : 'AI sedang membuat halaman dan gambar…';
+    const progress = $('#mockupProgress');
+    const elapsed = $('#mockupProgressElapsed');
+    $('#mockupProgressLabel').textContent = 'AI sedang menyusun halaman dan gambar';
+    progress.hidden = false;
+    const startedAt = Date.now();
+    const updateElapsed = () => {
+      const seconds = Math.floor((Date.now() - startedAt) / 1000);
+      elapsed.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    };
+    updateElapsed();
+    clearInterval(mockupProgressTimer);
+    mockupProgressTimer = setInterval(updateElapsed, 1000);
     try {
       const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
       const response = await fetch(button.dataset.aiEndpoint, {
@@ -1052,10 +1090,12 @@
           app_name: brief.name,
           category: brief.category,
           style: brief.style,
+          site_structure: brief.site_structure,
           pages: brief.pages,
           features: brief.features,
           palette,
-          ...(templateKey && TEMPLATES[templateKey] ? { template_name: TEMPLATES[templateKey].label } : {})
+          ...(templateKey && TEMPLATES[templateKey] ? { template_name: TEMPLATES[templateKey].label } : {}),
+          project_id: state.projectId || null,
         })
       });
       const result = await response.json();
@@ -1075,6 +1115,7 @@
       if (!templateKey) state.type = typeByCategory[brief.category] || 'landing';
       state.templateReady = false;
       state.templatePending = false;
+      state.projectId = result.project_id || state.projectId || null;
       state.application = { ...brief, aiMockup: result.mockup, generationMode: templateKey ? 'template-ai' : 'ai', templateKey };
       state.currentPage = brief.pages[0] || 'Home';
       state.customPages = {};
@@ -1090,6 +1131,9 @@
     } catch (error) {
       toast(error.message || 'Mockup AI belum dapat dibuat. Coba lagi.', 'error');
     } finally {
+      clearInterval(mockupProgressTimer);
+      mockupProgressTimer = null;
+      progress.hidden = true;
       button.disabled = false;
       button.innerHTML = originalMarkup;
     }
@@ -1138,6 +1182,14 @@
     if (!force && !$('#generatorFlow').classList.contains('stage-edit')) return;
     const frame = mockEl.querySelector('iframe[data-ai-code-page]');
     if (frame?.contentDocument?.body && state.application?.aiMockup?.pages) {
+      if (state.application.site_structure === 'single_page') {
+        frame.contentDocument.querySelectorAll('[data-generated-page]').forEach(section => {
+          const generatedPage = state.application.aiMockup.pages.find(item => item.name === section.dataset.generatedPage);
+          if (generatedPage) generatedPage.html = section.innerHTML.replace(/\scontenteditable="(?:true|false)"/g, '');
+        });
+        saveDraft();
+        return;
+      }
       const page = state.application.aiMockup.pages.find(item => item.name === state.currentPage);
       if (page) page.html = frame.contentDocument.body.innerHTML.replace(/\scontenteditable="(?:true|false)"/g, '');
       saveDraft();
@@ -1290,14 +1342,33 @@
         const doc = aiFrame.contentDocument;
         if (!doc || doc.__uigenesisPageLinks) return;
         doc.addEventListener('click', event => {
-          const link = event.target.closest('[data-prototype-page]');
-          const target = link?.getAttribute('data-prototype-page');
+          const link = event.target.closest('[data-prototype-page], [data-proto-goto]');
+          const navLink = event.target.closest('nav a');
+          if (!link && !(navLink && state.application?.site_structure !== 'single_page')) return;
+          let target = link?.getAttribute('data-prototype-page') || link?.getAttribute('data-proto-goto');
+          if (!target && navLink) {
+            const label = (navLink.textContent || '').trim().toLocaleLowerCase();
+            const pages = state.application?.pages || [];
+            const aliases = {
+              beranda: /^(home|beranda|utama)$/i,
+              katalog: /(catalog|katalog|product|produk|menu|course|kelas|portfolio|project)/i,
+              promo: /(promo|discount|diskon|offer|sale)/i,
+            };
+            const alias = Object.entries(aliases).find(([key]) => label.includes(key))?.[1];
+            target = pages.find(page => alias?.test(page)) || pages.find(page => page.toLocaleLowerCase() === label);
+            if (!target) {
+              const navLinks = [...doc.querySelectorAll('nav a')];
+              const position = navLinks.indexOf(navLink);
+              target = pages[position] || null;
+            }
+          }
           if (!target || !state.application?.pages?.includes(target)) return;
           event.preventDefault();
           persistCanvasPage();
           state.currentPage = target;
           saveDraft(); renderMockup(true);
         });
+        doc.addEventListener('submit', event => event.preventDefault());
         doc.__uigenesisPageLinks = true;
       }, { once: true });
       if (!$('#generatorFlow').classList.contains('stage-edit')) {
@@ -1348,11 +1419,14 @@
 
   /* ---------- 11. EKSPOR & BUKA MOCKUP ---------- */
   // Export / open
-  const fileSlug = () => (state.brand.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'mockup') + '-' + state.type;
   $('#exportBtn').addEventListener('click', () => {
-    download(fileSlug() + '.html', buildMockupHtml(state));
-    Stats.bump('exports', 1, { project_id: editingId || null, file_name: fileSlug() + '.html', export_type: 'html' });
-    toast('Mockup HTML berhasil diunduh');
+    if (editingId) {
+      openModal('#exportModal');
+      return;
+    }
+    openExportAfterSave = true;
+    $('#saveBtn').click();
+    toast('Simpan proyek terlebih dahulu agar file ekspor terhubung ke proyek ini.');
   });
   $('#openBtn').addEventListener('click', () => {
     const url = URL.createObjectURL(new Blob([buildMockupHtml(state)], { type: 'text/html' }));
@@ -1376,6 +1450,7 @@
     void (async () => {
     const existing = editingId && !$('#saveAsNew').checked ? Projects.get(editingId) : null;
     const payload = {
+      project_id: (!editingId || !$('#saveAsNew').checked) ? (state.projectId || null) : null,
       name: $('#saveName').value.trim() || state.brand,
       brand: state.brand, logo: state.logo || null, type: state.type, font: state.font, radius: state.radius,
       mode: state.mode, harmony: state.harmony, colors: { ...state.colors }, application: state.application || null, customHtml: state.customHtml || null,
@@ -1398,6 +1473,7 @@
       const p = result.project;
       Projects.upsert(p);
       editingId = p.id;
+      state.projectId = p.id;
       state.paletteId = p.paletteId || state.paletteId || null;
       if (activeDraftId) {
         const savedDraftId = activeDraftId;
@@ -1409,6 +1485,12 @@
       }
       closeModals(); updateCount(); renderProjects();
       toast(isUpdate ? 'Proyek diperbarui' : 'Proyek berhasil disimpan ke database');
+      setFlowStep('finished');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (openExportAfterSave) {
+        openExportAfterSave = false;
+        openModal('#exportModal');
+      }
     } catch (error) {
       toast(error.message || 'Proyek gagal disimpan ke database.', 'error');
     } finally {
@@ -1421,7 +1503,7 @@
   function loadProject(id) {
     const p = Projects.get(id);
     if (!p) return;
-    state = { brand: p.brand || p.name, logo: p.logo || null, type: p.type, font: p.font, radius: p.radius, mode: p.mode, harmony: p.harmony || 'analogous', colors: { ...p.colors }, application: p.application || null, templateReady: Boolean(p.templateReady || p.application?.generationMode === 'template' || (!p.application && TEMPLATES[p.type]?.pages?.length)), templatePages: p.templatePages || p.application?.pages || [], paletteId: p.paletteId || null, currentPage: p.currentPage || p.application?.pages?.[0] || p.templatePages?.[0] || TEMPLATES[p.type]?.pages?.[0] || 'Home', customPages: p.customPages || {}, customHtml: p.customHtml || null, locks: {} };
+    state = { projectId: p.id, brand: p.brand || p.name, logo: p.logo || null, type: p.type, font: p.font, radius: p.radius, mode: p.mode, harmony: p.harmony || 'analogous', colors: { ...p.colors }, application: p.application || null, templateReady: Boolean(p.templateReady || p.application?.generationMode === 'template' || (!p.application && TEMPLATES[p.type]?.pages?.length)), templatePages: p.templatePages || p.application?.pages || [], paletteId: p.paletteId || null, currentPage: p.currentPage || p.application?.pages?.[0] || p.templatePages?.[0] || TEMPLATES[p.type]?.pages?.[0] || 'Home', customPages: p.customPages || {}, customHtml: p.customHtml || null, locks: {} };
     syncLogoPreview();
     editingId = p.id;
     saveDraft(); syncControls(); syncSwatches();
@@ -1441,6 +1523,8 @@
     $('#appNameInput').value = '';
     $('#appCategory').value = '';
     $('#appStyle').value = '';
+    $('#siteStructure').value = 'multi_page';
+    $('#siteStructureHint').textContent = 'Setiap halaman dibuka terpisah melalui navigasi.';
     $('#templateBrandInput').value = '';
     generatorMode = null;
     customPageChoices = [];
@@ -1498,7 +1582,7 @@
     const card = $('#draftProjectCard');
     const list = $('#draftProjectList');
     if (!card || !list) return;
-    const stepLabels = { form: 'Kebutuhan diisi', palette: 'Memilih palet', design: 'Meninjau desain', mockup: 'Mockup dibuat', edit: 'Mockup diedit', finished: 'Siap disimpan' };
+    const stepLabels = { form: 'Kebutuhan diisi', palette: 'Memilih palet', framework: 'Meninjau desain', design: 'Meninjau desain', mockup: 'Mockup dibuat', edit: 'Mockup diedit', finished: 'Siap disimpan', export: 'Siap ekspor kode' };
     list.innerHTML = draftEntries.map(draft => {
       const brief = draft.appBrief || {};
       const draftState = draft.state || {};
@@ -1536,6 +1620,10 @@
       $('#appNameInput').value = appBrief.name || '';
       $('#appCategory').value = appBrief.category || '';
       $('#appStyle').value = appBrief.style || '';
+      $('#siteStructure').value = appBrief.site_structure || 'multi_page';
+      $('#siteStructureHint').textContent = $('#siteStructure').value === 'single_page'
+        ? 'Semua bagian tampil memanjang; navigasi menggulir ke bagian yang dipilih.'
+        : 'Setiap halaman dibuka terpisah melalui navigasi.';
       customPageChoices = (appBrief.pages || []).filter(page => !CATEGORY_FIELDS[appBrief.category]?.pages.includes(page));
       renderCategoryOptions($('#appCategory').value, appBrief.pages || [], appBrief.features || []);
       syncLogoPreview(); syncControls(); syncSwatches(); applyColors();
@@ -1565,6 +1653,7 @@
     }
   });
 
+  const projectPreviewCache = new Map();
   function renderProjects() {
     renderDraftCard();
     const q = $('#projSearch').value.trim().toLowerCase();
@@ -1572,12 +1661,15 @@
     const list = sorted().filter(p => (!f || p.type === f) && (!q || p.name.toLowerCase().includes(q)));
     $('#projGrid').innerHTML = list.length ? list.map(p => {
       const c = p.colors;
+      const previewKey = `${p.id}:${p.updated}`;
+      let previewDoc = projectPreviewCache.get(previewKey);
+      if (!previewDoc) {
+        previewDoc = buildMockupHtml({ ...p, brand: p.brand || p.name });
+        projectPreviewCache.set(previewKey, previewDoc);
+      }
       return `<article class="proj-card">
-        <div class="proj-thumb" style="background:${c.background}">
-          <span class="t-blob" style="background:linear-gradient(135deg,${c.primary},${c.accent})"></span>
-          <span class="t-line" style="background:${c.text}"></span>
-          <span class="t-line sm" style="background:${c.text}"></span>
-          <span class="t-btn" style="background:${c.primary}"></span>
+        <div class="proj-thumb">
+          <iframe class="proj-thumb-frame" title="Pratinjau ${escapeHtml(p.name)}" loading="lazy" sandbox="" srcdoc="${escapeHtml(previewDoc)}"></iframe>
         </div>
         <div class="proj-sw">${swatchStrip(c)}</div>
         <div class="proj-body">
@@ -1615,6 +1707,38 @@
           toast('Proyek dihapus dari database');
         } catch (error) { toast(error.message || 'Proyek gagal dihapus.', 'error'); }
       })();
+    }
+  });
+
+  $('#exportFrameworkOptions').addEventListener('click', async event => {
+    const button = event.target.closest('[data-framework]');
+    const projectId = state.projectId || editingId;
+    if (!button || !projectId || !endpoints.exportProject) return;
+    const framework = button.dataset.framework;
+    const original = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Menyiapkan ZIP…';
+    try {
+      const response = await fetch(`${endpoints.exportProject}/${encodeURIComponent(projectId)}/export/${encodeURIComponent(framework)}`, { headers: { 'Accept': 'application/zip' } });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.message || 'ZIP proyek gagal dibuat.');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${(state.brand || 'uigenesis').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${framework}.zip`;
+      link.click();
+      URL.revokeObjectURL(url);
+      Stats.bump('exports', 1, { project_id: projectId, export_type: framework });
+      closeModals();
+      toast('ZIP proyek berhasil diunduh');
+    } catch (error) {
+      toast(error.message || 'ZIP proyek gagal dibuat.', 'error');
+    } finally {
+      button.disabled = false;
+      button.textContent = original;
     }
   });
 

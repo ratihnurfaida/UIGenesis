@@ -8,6 +8,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MockupUsageController;
 use App\Http\Controllers\StorePaletteController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\ProjectExportController;
 use App\Http\Controllers\UserDraftController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ActivityController;
@@ -33,6 +34,7 @@ Route::middleware('auth.session')->group(function (): void {
     Route::post('/ai/palette', AiPaletteController::class)->name('ai.palette');
     Route::post('/palettes', StorePaletteController::class)->name('palettes.store');
     Route::post('/projects', [ProjectController::class, 'store'])->name('projects.store');
+    Route::get('/projects/{project}/export/{framework}', ProjectExportController::class)->where('project', 'PRJ-[0-9]{6,}')->where('framework', 'html|react|next|laravel')->name('projects.export');
     Route::put('/projects/{project}', [ProjectController::class, 'update'])->where('project', 'PRJ-[0-9]{6,}')->name('projects.update');
     Route::delete('/projects/{project}', [ProjectController::class, 'destroy'])->where('project', 'PRJ-[0-9]{6,}')->name('projects.destroy');
     Route::delete('/projects', [ProjectController::class, 'destroyAll'])->name('projects.destroy-all');

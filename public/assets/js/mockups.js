@@ -881,6 +881,7 @@ function renderAiPrototypePage(st, pageName, page) {
     const background = colors.background || '#F6F7F5';
     const text = colors.text || '#29373A';
     const variables = `:root{--primary:${primary};--secondary:${secondary};--accent:${accent};--background:${background};--text:${text};--bg:var(--background);--tx:var(--text);--surface:color-mix(in srgb,var(--text) 4%,var(--background));--card:color-mix(in srgb,#ffffff 88%,var(--background));--border:color-mix(in srgb,var(--text) 14%,transparent);--muted:color-mix(in srgb,var(--text) 64%,var(--background));--p-soft:color-mix(in srgb,var(--primary) 13%,var(--background));--s-soft:color-mix(in srgb,var(--secondary) 16%,var(--background));--a-soft:color-mix(in srgb,var(--accent) 16%,var(--background))}`;
+    const fontName = String(st.font || 'Inter').replace(/[^a-z0-9 _-]/gi, '') || 'Inter';
     const baseSystemCss = [
       ':where(*,*::before,*::after){box-sizing:border-box;min-width:0}',
       `:where(html,body){margin:0;min-height:100%;max-width:100%;overflow-x:hidden;background:var(--background);color:var(--text);font-family:"${fontName}",sans-serif;line-height:1.6}`,
@@ -936,7 +937,16 @@ function renderAiPrototypePage(st, pageName, page) {
       ':where(.ug-breadcrumb){display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-bottom:14px}',
     ].join('');
     const responsiveFallback = '@media(max-width:780px){body{padding:16px}:where(.ug-hero,.ug-catalog,.ug-grid-3,.ug-grid-2,.ug-detail,.ug-cart,.ug-dash,.ug-kpi,.ug-form-grid){grid-template-columns:1fr}:where(.ug-cart-row){grid-template-columns:72px 1fr}}';
-    const fontName = String(st.font || 'Inter').replace(/[^a-z0-9 _-]/gi, '') || 'Inter';
+    if (st.application?.site_structure === 'single_page') {
+      const allPages = st.application.aiMockup?.pages || [page];
+      const sectionId = name => 'ug-section-' + String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const sectionLinks = allPages.map(item => '<a href="#'+sectionId(item.name)+'">'+safe(item.name)+'</a>').join('');
+      const allSections = allPages.map(item => '<section class="ug-single-section" id="'+sectionId(item.name)+'" data-generated-page="'+safe(item.name)+'">'+(item.html || '')+'</section>').join('');
+      const allCss = allPages.map(item => item.css || '').join('');
+      const singleCss = '.ug-single-nav{position:sticky;top:0;z-index:10;padding:14px 18px;margin:0 auto 24px;background:var(--background);border-bottom:1px solid var(--border);backdrop-filter:blur(12px)}.ug-single-nav a{padding:8px 12px;border-radius:999px}.ug-single-section{scroll-margin-top:84px;padding-block:18px 44px}.ug-single-section+ .ug-single-section{border-top:1px solid var(--border)}html{scroll-behavior:smooth}';
+      const singleSource = '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safe(st.brand)+' · '+safe(pageName)+'</title><link rel="stylesheet" href="'+safe(fontHref(fontName))+'"><style>'+variables+baseSystemCss+allCss+singleCss+responsiveFallback+'</style></head><body><nav class="ug-single-nav">'+sectionLinks+'</nav><main>'+allSections+'</main></body></html>';
+      return '<div class="ai-prototype-wrap"><iframe class="ai-generated-frame" data-ai-code-page="__single__" title="Prototype satu halaman" sandbox="allow-same-origin" srcdoc="'+safe(singleSource)+'"></iframe></div>';
+    }
     const source = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safe(st.brand)} · ${safe(pageName)}</title><link rel="stylesheet" href="${safe(fontHref(fontName))}"><style>${variables}${baseSystemCss}${page.css}${responsiveFallback}</style></head><body>${page.html}</body></html>`;
     const pages = st.application?.pages || [];
     const navigation = pages.map(name => `<a href="#" data-prototype-page="${safe(name)}"${name === pageName ? ' aria-current="page"' : ''}>${safe(name)}</a>`).join('');

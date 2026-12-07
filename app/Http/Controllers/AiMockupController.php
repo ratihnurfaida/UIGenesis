@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\PageLayoutBlueprint;
+use App\Support\DraftProjectManager;
 use App\Support\ReadableCode;
 use App\Support\WorkersAiResponse;
 use Illuminate\Http\Client\ConnectionException;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use JsonException;
 use RuntimeException;
 use Throwable;
@@ -28,10 +30,14 @@ class AiMockupController
             'category' => ['required', 'in:commerce,productivity,education,food,portfolio,content'],
             'style' => ['required', 'in:modern,playful,elegant,natural,minimal'],
             'template_name' => ['nullable', 'in:Landing Page,E-Commerce,Blog,Portofolio,Dashboard App,Kafe & Kuliner,Kursus Online,Akademi Burgundy,Kelas Interaktif,Perpustakaan Digital,Travel & Wisata,Beauty & Skincare,Studio Arsitektur,Restoran & Bistro,Wellness & Yoga,Acara & Festival,Hotel & Penginapan'],
+            'site_structure' => ['nullable', 'in:single_page,multi_page'],
+            'framework' => ['nullable', 'in:html,react,next,laravel'],
+            'css_framework' => ['nullable', 'in:css,tailwind'],
             'pages' => ['required', 'array', 'min:1', 'max:12'],
             'pages.*' => ['required', 'string', 'max:80'],
             'features' => ['nullable', 'array', 'max:16'],
             'features.*' => ['string', 'max:80'],
+            'project_id' => ['nullable', 'string', 'regex:/^PRJ-[0-9]{6,}$/'],
             'palette' => ['required', 'array'],
             'palette.name' => ['required', 'string', 'max:80'],
             'palette.colors' => ['required', 'array'],
@@ -81,6 +87,19 @@ class AiMockupController
             ], 429);
         }
 
+        try {
+            $input['project_id'] = DraftProjectManager::ensure(
+                $userId,
+                $input['app_name'],
+                $input['category'],
+                $input['style'],
+                $input['project_id'] ?? null,
+            );
+        } catch (Throwable $exception) {
+            $this->refundUsage($userId);
+            throw $exception;
+        }
+
         $generationStartedAt = now();
         try {
             $mockup = $this->generate($input, $userId);
@@ -88,6 +107,7 @@ class AiMockupController
 
             return response()->json([
                 'mockup' => $mockup,
+                'project_id' => $input['project_id'],
                 'used' => $usage['used'],
                 'limit' => $usage['limit'],
             ]);
@@ -298,6 +318,9 @@ class AiMockupController
         return [
             'Rancang TEPAT SATU halaman website: "'.$blueprint['page_name'].'" untuk aplikasi "'.$input['app_name'].'" (kategori: '.$input['category'].', gaya: '.$input['style'].').',
             ...($templateDirection ? [$templateDirection] : []),
+            ($input['site_structure'] ?? 'multi_page') === 'single_page'
+                ? 'STRUKTUR SITUS: SATU HALAMAN PANJANG. Halaman ini adalah satu bagian/section di dalam satu dokumen yang bisa di-scroll. Jangan buat navigasi global atau pembungkus website penuh yang berulang. Beri section id="ug-section-'.Str::slug($blueprint['page_name']).'". Link ke bagian lain harus memakai href="#ug-section-NAMA-BAGIAN".'
+                : 'STRUKTUR SITUS: MULTI-PAGE. Halaman ini adalah dokumen/layar terpisah. Navigasi antarhalaman gunakan data-prototype-page dengan nama halaman persis.',
             'PENTING - VARIASI ANTARHALAMAN: Setiap halaman di aplikasi ini WAJIB memiliki struktur HTML, komposisi CSS grid, dan komponen UI yang BERBEDA. DILARANG menggunakan template single-page yang sama (misal header + hero besar + 3 kartu yang sama) untuk halaman ini.',
             'Blueprint layout WAJIB untuk halaman ini -> ID: '.$blueprint['id'].' ('.$blueprint['title'].').',
             'Pola navigasi: '.$blueprint['navigation_style'].'.',
@@ -309,7 +332,7 @@ class AiMockupController
                 : 'Ini halaman pertama; jadikan tampilannya khas sesuai perannya tanpa mendominasi gaya halaman transaksi/dashboard.',
             'Keluarkan JSON {"pages":[{"name":"'.$blueprint['page_name'].'","html":"fragmen HTML halaman","css":"CSS lengkap halaman ini","image_prompt":"prompt bahasa Inggris spesifik sesuai peran halaman: '.$blueprint['image_prompt_style'].'"}]}. HTML harus fragmen, jangan bungkus dengan doctype/html/head/body.',
             'Gunakan kelas tata letak bawaan berikut agar grid selalu rapi dan responsif: .ug-shell (pembungkus utama), .ug-nav (header), .ug-hero (hero 2 kolom), .ug-toolbar (bar pencarian & filter), .ug-catalog (sidebar + grid katalog), .ug-sidebar (panel filter/menu kiri), .ug-grid-3 / .ug-grid-2 (grid kartu), .ug-detail (galeri + spesifikasi), .ug-cart + .ug-cart-list + .ug-cart-row + .ug-summary (keranjang), .ug-dash + .ug-kpi (dashboard), .ug-stepper + .ug-form-grid (checkout/form), .ug-badge, .ug-chip, .ug-price, .ug-breadcrumb. Kamu tetap bebas menambahkan gaya CSS tambahan pada elemen-elemen ini.',
-            'Setiap HTML wajib memuat <img class="ai-generated-visual" src="{{AI_IMAGE}}" alt="..."> TEPAT SATU KALI. DILARANG membuat tag <img> kedua (untuk thumbnail kartu lain gunakan <div class="ug-thumb-placeholder"></div>). Navigasi antarhalaman gunakan <a href="#" data-prototype-page="NAMA HALAMAN"> dengan nama persis dari all_pages.',
+            'Setiap HTML wajib memuat <img class="ai-generated-visual" src="{{AI_IMAGE}}" alt="..."> TEPAT SATU KALI. DILARANG membuat tag <img> kedua (untuk thumbnail kartu lain gunakan <div class="ug-thumb-placeholder"></div>). Untuk MULTI-PAGE, tautan navigasi utama wajib memakai <a href="#" data-prototype-page="NAMA HALAMAN"> dengan nama persis dari all_pages; jangan gunakan URL dashboard, route, atau pathname. Untuk SATU HALAMAN, tautan navigasi wajib menuju id section dengan href="#ug-section-slug".',
             'DILARANG keras memakai Bootstrap (class="row", "col-md-*"), FontAwesome (class="fa*"), teks generik seperti "Kategori 1", "Produk 2", "Nama Produk", JavaScript, event handler, inline style="...", iframe, script, form action eksternal, font eksternal, URL eksternal, atau lorem ipsum. Tulis nama produk/konten nyata berbahasa Indonesia sesuai '.$input['app_name'].'.',
             'Jangan pernah menulis position:fixed, position:absolute, width:100vw, height:100vh, atau margin negatif; dan JANGAN menimpa rule grid desktop (misal grid-template-columns: 1.6fr 1fr) dengan 1fr di luar @media(max-width:768px).',
             'Gunakan CSS mandiri tanpa @import dan tanpa url(). Semua warna wajib memakai var(--primary), var(--secondary), var(--accent), var(--background), atau var(--text). Gunakan var(--text) untuk teks biasa (bukan var(--primary)). Batas ringkas: HTML maksimal 3600 karakter, CSS maksimal 3800 karakter.',
@@ -319,6 +342,7 @@ class AiMockupController
                 'category' => $input['category'],
                 'style' => $input['style'],
                 'selected_template' => $input['template_name'] ?? null,
+                'site_structure' => $input['site_structure'] ?? 'multi_page',
                 'highlight_features' => $blueprint['relevant_features'],
                 'all_features' => array_values($input['features'] ?? []),
                 'palette' => $input['palette'],
@@ -384,7 +408,22 @@ class AiMockupController
         $html = preg_replace('#<(script|iframe|object|embed|base|meta|link)\b[^>]*/?>#is', '', $html) ?? $html;
         $html = preg_replace('/\s+on[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html) ?? $html;
         $html = preg_replace('/\s+style\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html) ?? $html;
-        $html = preg_replace('/\s+(href|src|action|formaction)\s*=\s*(["\'])\s*(?:javascript:|data:text\/html|https?:\/\/|\/\/)[^"\']*\2/i', ' $1="#"', $html) ?? $html;
+        $html = preg_replace_callback('/\s+href\s*=\s*(["\'])(.*?)\1/is', static function (array $match): string {
+            $href = trim($match[2]);
+            // Preview links may only stay in the current page. Cross-page prototype links
+            // are handled by the dashboard using their data-prototype-page attribute.
+            if ($href !== '' && str_starts_with($href, '#') && !preg_match('/[\r\n]/', $href)) {
+                return ' href="' . htmlspecialchars($href, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
+            }
+            return ' href="#"';
+        }, $html) ?? $html;
+        $html = preg_replace_callback('/\s+href\s*=\s*([^\s>"\']+)/i', static function (array $match): string {
+            return str_starts_with($match[1], '#')
+                ? ' href="' . htmlspecialchars($match[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"'
+                : ' href="#"';
+        }, $html) ?? $html;
+        $html = preg_replace('/\s+target\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html) ?? $html;
+        $html = preg_replace('/\s+(action|formaction)\s*=\s*(["\'])(.*?)\2/is', ' $1="#"', $html) ?? $html;
         // Hapus ikon FontAwesome mati (tidak dimuat di preview iframe).
         $html = preg_replace('/<i\b[^>]*class\s*=\s*["\'][^"\']*\bfa-(?:angle|chevron)-right\b[^"\']*["\'][^>]*>\s*<\/i>/i', '›', $html) ?? $html;
         $html = preg_replace('/<i\b[^>]*class\s*=\s*["\'][^"\']*\bfas?\b[^"\']*["\'][^>]*>\s*<\/i>/i', '', $html) ?? $html;
@@ -457,7 +496,7 @@ class AiMockupController
             DB::table('generation_runs')->insert([
                 'id' => $generationId,
                 'user_id' => $userId,
-                'project_id' => null,
+                'project_id' => $input['project_id'],
                 'generation_type' => 'mockup',
                 'provider' => 'cloudflare-workers-ai',
                 'model' => config('cloudflare.workers_ai_model'),
@@ -466,6 +505,7 @@ class AiMockupController
                 'request_payload' => json_encode([
                     'app_name' => $input['app_name'], 'category' => $input['category'], 'style' => $input['style'],
                     'pages' => $input['pages'], 'features' => $input['features'] ?? [], 'palette' => $input['palette'],
+                    'site_structure' => $input['site_structure'] ?? 'multi_page',
                 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                 'response_payload' => $response ? json_encode($response, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
                 'error_message' => $error ? mb_substr($error, 0, 60000) : null,

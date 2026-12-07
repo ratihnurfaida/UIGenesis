@@ -26,6 +26,7 @@ class DashboardController
             })
             ->leftJoin('app_categories', 'projects.app_category_id', '=', 'app_categories.id')
             ->where('projects.user_id', $userId)
+            ->where('projects.flow_status', 'completed')
             ->select('projects.id', 'projects.name', 'projects.created_at', 'projects.updated_at', 'projects.app_category_id', 'app_categories.code as category_code', 'project_versions.snapshot')
             ->orderByDesc('projects.updated_at')
             ->get()

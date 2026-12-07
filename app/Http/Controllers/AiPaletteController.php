@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\ReadableCode;
+use App\Support\DraftProjectManager;
 use App\Support\WorkersAiResponse;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class AiPaletteController
             'style' => ['required', 'string', 'max:40'],
             'category' => ['required', 'string', 'max:40'],
             'app_name' => ['nullable', 'string', 'max:120'],
+            'project_id' => ['nullable', 'string', 'regex:/^PRJ-[0-9]{6,}$/'],
         ]);
 
         $userId = (string) $request->session()->get('uig_user_id', '');
@@ -101,22 +103,29 @@ class AiPaletteController
                 }
             }
 
-            $styleNames = [
-                'modern' => 'Modern', 'playful' => 'Ceria & ekspresif', 'elegant' => 'Elegan',
-                'natural' => 'Natural', 'minimal' => 'Minimalis',
-            ];
-            $now = now();
-            $styleCode = in_array($input['style'], array_keys($styleNames), true) ? $input['style'] : 'modern';
-            $styleId = DB::table('design_styles')->where('code', $styleCode)->value('id');
-            if (!$styleId) {
-                $styleId = ReadableCode::nextId('design_styles');
-                DB::table('design_styles')->insert([
-                    'id' => $styleId, 'code' => $styleCode, 'name' => $styleNames[$styleCode],
-                    'description' => 'Gaya palet yang diminta pengguna.', 'is_active' => true,
-                    'created_at' => $now, 'updated_at' => $now,
-                ]);
-            }
-            $palettes = DB::transaction(function () use ($palettes, $roles, $styleId, $userId, $now): array {
+            $result = DB::transaction(function () use ($input, $palettes, $roles, $userId, $model, $startedAt): array {
+                $projectId = DraftProjectManager::ensure(
+                    $userId,
+                    $input['app_name'] ?? 'Aplikasi Baru',
+                    $input['category'],
+                    $input['style'],
+                    $input['project_id'] ?? null,
+                );
+                $styleNames = [
+                    'modern' => 'Modern', 'playful' => 'Ceria & ekspresif', 'elegant' => 'Elegan',
+                    'natural' => 'Natural', 'minimal' => 'Minimalis',
+                ];
+                $styleCode = $input['style'];
+                $styleId = DB::table('design_styles')->where('code', $styleCode)->value('id');
+                if (!$styleId) {
+                    $styleId = ReadableCode::nextId('design_styles');
+                    DB::table('design_styles')->insert([
+                        'id' => $styleId, 'code' => $styleCode, 'name' => $styleNames[$styleCode],
+                        'description' => 'Gaya palet yang diminta pengguna.', 'is_active' => true,
+                        'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                }
+                $now = now();
                 foreach ($palettes as &$palette) {
                     $palette['id'] = ReadableCode::nextId('palettes');
                     DB::table('palettes')->insert([
@@ -133,28 +142,28 @@ class AiPaletteController
                     DB::table('palette_colors')->insert($rows);
                 }
                 unset($palette);
-                return $palettes;
+                $generationId = ReadableCode::nextId('generation_runs');
+                DB::table('generation_runs')->insert([
+                    'id' => $generationId,
+                    'user_id' => $userId,
+                    'project_id' => $projectId,
+                    'generation_type' => 'palette',
+                    'provider' => 'cloudflare-workers-ai',
+                    'model' => $model,
+                    'status' => 'completed',
+                    'consumes_quota' => false,
+                    'request_payload' => json_encode(['app_name' => $input['app_name'] ?? 'Aplikasi Baru', 'category' => $input['category'], 'style' => $input['style']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'response_payload' => json_encode($palettes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'started_at' => $startedAt,
+                    'finished_at' => now(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                return ['palettes' => $palettes, 'project_id' => $projectId];
             });
 
-            $generationId = ReadableCode::nextId('generation_runs');
-            DB::table('generation_runs')->insert([
-                'id' => $generationId,
-                'user_id' => $userId,
-                'project_id' => null,
-                'generation_type' => 'palette',
-                'provider' => 'cloudflare-workers-ai',
-                'model' => $model,
-                'status' => 'completed',
-                'consumes_quota' => false,
-                'request_payload' => json_encode(['app_name' => $input['app_name'] ?? 'Aplikasi Baru', 'category' => $input['category'], 'style' => $input['style']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                'response_payload' => json_encode($palettes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                'started_at' => $startedAt,
-                'finished_at' => now(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-            return response()->json(['palettes' => $palettes]);
+            return response()->json($result);
         } catch (ConnectionException $exception) {
             report($exception);
 

@@ -20,7 +20,9 @@ class ProjectController
     public function store(Request $request): JsonResponse
     {
         $payload = $this->validatedPayload($request);
-        $project = $this->persist($request, $payload);
+        $projectId = $payload['project_id'] ?? null;
+        unset($payload['project_id']);
+        $project = $this->persist($request, $payload, $projectId);
         return response()->json(['project' => $project], 201);
     }
 
@@ -66,6 +68,7 @@ class ProjectController
     {
         $input = $request->validate([
             'name' => ['required', 'string', 'max:120'],
+            'project_id' => ['nullable', 'string', 'regex:/^PRJ-[0-9]{6,}$/'],
             'brand' => ['required', 'string', 'max:80'],
             'logo' => ['nullable', 'string', 'max:550000'],
             'type' => ['required', 'in:landing,ecommerce,saas,portfolio,blog,dashboard,cafe,course,academy,classroom,library,travel,beauty,architecture,restaurant,wellness,event,hotel'],
@@ -84,6 +87,9 @@ class ProjectController
             'application.name' => ['nullable', 'string', 'max:80'],
             'application.category' => ['nullable', 'in:commerce,productivity,education,food,portfolio,content'],
             'application.style' => ['nullable', 'in:modern,playful,elegant,natural,minimal'],
+            'application.site_structure' => ['nullable', 'in:single_page,multi_page'],
+            'application.framework' => ['nullable', 'in:html,react,next,laravel'],
+            'application.css_framework' => ['nullable', 'in:css,tailwind'],
             'application.pages' => ['nullable', 'array', 'max:12'],
             'application.pages.*' => ['string', 'max:80'],
             'application.features' => ['nullable', 'array', 'max:16'],
