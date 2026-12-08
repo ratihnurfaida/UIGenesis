@@ -22,6 +22,7 @@ class AiPaletteController
             'style' => ['required', 'string', 'max:40'],
             'category' => ['required', 'string', 'max:40'],
             'app_name' => ['nullable', 'string', 'max:120'],
+            'template_name' => ['nullable', 'string', 'max:80'],
             'project_id' => ['nullable', 'string', 'regex:/^PRJ-[0-9]{6,}$/'],
         ]);
 
@@ -50,11 +51,15 @@ class AiPaletteController
         }
 
         $schema = '{"palettes":[{"name":"Nama palet","colors":{"primary":"#112233","secondary":"#223344","accent":"#334455","background":"#F5F5F5","text":"#222222"}}]}';
+        $templateContext = !empty($input['template_name'])
+            ? ' Template acuan: "'.$input['template_name'].'". Buat warna yang sesuai dengan karakter template ini.'
+            : '';
         $prompt = sprintf(
-            'Buat tepat 3 rekomendasi palet warna untuk aplikasi bernama "%s". Kategori aplikasi: "%s". Gaya desain: "%s". Balas hanya JSON valid dengan format persis %s. Warna harus hex 6 digit. Pastikan teks kontras dan palet berbeda satu sama lain.',
+            'Buat tepat 3 rekomendasi palet warna untuk aplikasi bernama "%s". Kategori aplikasi: "%s". Gaya desain: "%s".%s Balas hanya JSON valid dengan format persis %s. Warna harus hex 6 digit. Pastikan teks kontras dan palet berbeda satu sama lain.',
             $input['app_name'] ?? 'Aplikasi Baru',
             $input['category'],
             $input['style'],
+            $templateContext,
             $schema,
         );
         $startedAt = now();
@@ -152,7 +157,7 @@ class AiPaletteController
                     'model' => $model,
                     'status' => 'completed',
                     'consumes_quota' => false,
-                    'request_payload' => json_encode(['app_name' => $input['app_name'] ?? 'Aplikasi Baru', 'category' => $input['category'], 'style' => $input['style']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'request_payload' => json_encode(['app_name' => $input['app_name'] ?? 'Aplikasi Baru', 'category' => $input['category'], 'style' => $input['style'], 'template_name' => $input['template_name'] ?? null], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                     'response_payload' => json_encode($palettes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                     'started_at' => $startedAt,
                     'finished_at' => now(),

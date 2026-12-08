@@ -56,6 +56,7 @@
     const hasUserContent = Boolean(briefName || briefCategory || briefStyle
       || $$('#featureOptions input:checked').length
       || $$('#pageOptions input:checked').some(item => item.value !== 'Home')
+      || generatorMode || state.templatePending || state.templateReady || state.selectedTemplateKey
       || state.paletteId || state.selectedPalette || state.application || state.customHtml
       || Object.keys(state.customPages || {}).length
       || ['palette', 'design', 'mockup', 'edit', 'finished'].includes(flowStep));
@@ -189,9 +190,35 @@
   window.addEventListener('hashchange', route);
 
   /* ---------- 04. NAVIGASI SIDEBAR MOBILE ---------- */
-  const sidebar = $('#sidebar'), overlay = $('#overlay');
-  function closeSidebar() { sidebar.classList.remove('open'); overlay.classList.remove('open'); }
-  $('#menuBtn').addEventListener('click', () => { sidebar.classList.add('open'); overlay.classList.add('open'); });
+  const sidebar = $('#sidebar'), overlay = $('#overlay'), appShell = $('.app'), menuButton = $('#menuBtn');
+  function closeSidebar() {
+    sidebar.classList.remove('open'); overlay.classList.remove('open');
+    const expanded = window.innerWidth <= 960 ? false : !appShell.classList.contains('sidebar-collapsed');
+    menuButton.setAttribute('aria-expanded', String(expanded));
+    menuButton.setAttribute('aria-label', window.innerWidth <= 960 ? 'Buka menu' : expanded ? 'Sembunyikan sidebar' : 'Tampilkan sidebar');
+  }
+  function setSidebarCollapsed(collapsed) {
+    if (window.innerWidth <= 960) { if (collapsed) closeSidebar(); return; }
+    appShell.classList.toggle('sidebar-collapsed', collapsed);
+    menuButton.setAttribute('aria-expanded', String(!collapsed));
+    menuButton.setAttribute('aria-label', collapsed ? 'Tampilkan sidebar' : 'Sembunyikan sidebar');
+  }
+  menuButton.addEventListener('click', () => {
+    if (window.innerWidth <= 960) {
+      const opening = !sidebar.classList.contains('open');
+      sidebar.classList.toggle('open', opening); overlay.classList.toggle('open', opening);
+      menuButton.setAttribute('aria-expanded', String(opening));
+      menuButton.setAttribute('aria-label', opening ? 'Tutup menu' : 'Buka menu');
+    } else setSidebarCollapsed(!appShell.classList.contains('sidebar-collapsed'));
+  });
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 960) closeSidebar();
+    else {
+      appShell.classList.remove('sidebar-collapsed');
+      menuButton.setAttribute('aria-label', 'Buka menu');
+      menuButton.setAttribute('aria-expanded', 'false');
+    }
+  });
   overlay.addEventListener('click', closeSidebar);
 
   /* ---------- 05. MODAL & SHORTCUT GLOBAL ---------- */
@@ -481,6 +508,14 @@
     event: 'Situs acara dengan agenda, pembicara, tiket, dan informasi kunjungan.',
     hotel: 'Situs penginapan dengan pilihan kamar, fasilitas, penawaran, dan reservasi.'
   };
+  const templateCategories = {
+    landing: 'Bisnis', ecommerce: 'Toko online', portfolio: 'Portofolio', blog: 'Konten', saas: 'Aplikasi',
+    cafe: 'Makanan & minuman', restaurant: 'Makanan & minuman', beauty: 'Toko online', hotel: 'Penginapan',
+    course: 'Pendidikan', academy: 'Pendidikan', classroom: 'Pendidikan', library: 'Pendidikan',
+    travel: 'Travel', architecture: 'Portofolio', wellness: 'Kesehatan', event: 'Acara'
+  };
+  const templateFilterOptions = ['Semua', ...new Set(Object.values(templateCategories))];
+  $('#templateFilterList').innerHTML = templateFilterOptions.map((category, index) => `<button class="template-filter${index === 0 ? ' is-active' : ''}" type="button" data-template-filter="${escapeHtml(category)}" aria-pressed="${index === 0}">${escapeHtml(category)}</button>`).join('');
   const templateBriefDefaults = {
     landing: ['productivity', 'modern'], ecommerce: ['commerce', 'modern'], blog: ['content', 'elegant'],
     portfolio: ['portfolio', 'minimal'], saas: ['productivity', 'modern'], cafe: ['food', 'natural'],
@@ -490,22 +525,23 @@
     event: ['content', 'playful'], hotel: ['commerce', 'elegant']
   };
   $('#templateChoiceGrid').innerHTML = Object.entries(TEMPLATES).map(([key, template], index) => `
-    <article class="template-choice-card">
-      <div class="template-choice-preview" aria-label="Pratinjau halaman ${escapeHtml(template.label)}"></div>
-      <div class="template-choice-copy"><strong>${escapeHtml(template.label)}</strong><p>${escapeHtml(templateDescriptions[key] || 'Template siap pakai yang bisa disesuaikan.')}</p></div>
-      <button class="btn btn-ghost btn-sm" type="button" data-use-template="${escapeHtml(key)}" data-template-preset="${index % PRESETS.length}">Pilih template</button>
+    <article class="template-choice-card" data-template-key="${escapeHtml(key)}" data-template-category="${escapeHtml(templateCategories[key] || 'Bisnis')}">
+      <div class="template-choice-preview" aria-label="Pratinjau situs ${escapeHtml(template.label)}"><div class="template-browser-bar"><i></i><i></i><i></i><span>${escapeHtml((template.url || 'contoh').split('/')[0])}.id</span></div><div class="template-preview-viewport"></div></div>
+      <div class="template-choice-copy"><div class="template-choice-title"><strong>${escapeHtml(template.label)}</strong><span>${escapeHtml(templateCategories[key] || 'Bisnis')}</span></div><p>${escapeHtml(templateDescriptions[key] || 'Tampilan situs yang siap disesuaikan dengan kebutuhanmu.')}</p></div>
+      <button class="btn btn-ghost btn-sm" type="button" data-use-template="${escapeHtml(key)}" data-template-preset="${index % PRESETS.length}">Gunakan tampilan</button>
     </article>`).join('');
   $$('#templateChoiceGrid .template-choice-card').forEach((card, index) => {
-    const [key, template] = Object.entries(TEMPLATES)[index];
+    const key = card.dataset.templateKey;
+    const template = TEMPLATES[key];
     const previewState = defaultState();
     previewState.brand = template.label;
     previewState.colors = { ...(template.colors || PRESETS[index % PRESETS.length].colors) };
-    const preview = card.querySelector('.template-choice-preview');
-    preview.innerHTML = `<div class="mk template-preview-page" style="${mockupVars(previewState)}">${template.render(template.label, previewState)}</div>`;
+    const preview = card.querySelector('.template-preview-viewport');
+    preview.innerHTML = `<div class="mk mk-template-flat template-preview-page" style="${mockupVars(previewState)}">${template.render(template.label, previewState)}</div>`;
     const updatePreviewScroll = () => {
       const page = preview.querySelector('.template-preview-page');
       if (!page || !preview.clientHeight) return;
-      const previewScale = Math.min(.6, Math.max(.2, (preview.clientWidth - 16) / 1200));
+      const previewScale = Math.min(.6, Math.max(.2, (preview.clientWidth - 20) / 1200));
       const visibleHeight = preview.clientHeight / previewScale;
       page.style.setProperty('--preview-scroll-end', `-${Math.max(0, page.scrollHeight - visibleHeight)}px`);
       page.style.setProperty('--preview-scale', previewScale);
@@ -513,12 +549,38 @@
     new ResizeObserver(updatePreviewScroll).observe(preview);
     requestAnimationFrame(updatePreviewScroll);
   });
+  let activeTemplateFilter = 'Semua';
+  const filterTemplates = () => {
+    const query = $('#templateSearchInput').value.trim().toLocaleLowerCase('id');
+    let visibleCount = 0;
+    $$('#templateChoiceGrid .template-choice-card').forEach(card => {
+      const searchable = `${card.textContent} ${card.dataset.templateKey}`.toLocaleLowerCase('id');
+      const visible = (activeTemplateFilter === 'Semua' || card.dataset.templateCategory === activeTemplateFilter) && searchable.includes(query);
+      card.hidden = !visible;
+      if (visible) visibleCount++;
+    });
+    $('#templateResultCount').textContent = `${visibleCount} pilihan`;
+  };
+  $('#templateFilterList').addEventListener('click', event => {
+    const button = event.target.closest('[data-template-filter]');
+    if (!button) return;
+    activeTemplateFilter = button.dataset.templateFilter;
+    $$('#templateFilterList .template-filter').forEach(item => {
+      const selected = item === button;
+      item.classList.toggle('is-active', selected);
+      item.setAttribute('aria-pressed', String(selected));
+    });
+    filterTemplates();
+  });
+  $('#templateSearchInput').addEventListener('input', filterTemplates);
+  filterTemplates();
   $('#appNameInput').addEventListener('input', saveDraft);
   $('#appStyle').addEventListener('change', saveDraft);
   $('#methodSection').addEventListener('click', event => {
     const choice = event.target.closest('[data-generation-mode]');
     if (!choice) return;
     generatorMode = choice.dataset.generationMode;
+    setSidebarCollapsed(true);
     state.templatePending = false;
     if (generatorMode === 'template') $('#templateBrandInput').value = $('#appNameInput').value.trim();
     setFlowStep('form');
@@ -632,12 +694,14 @@
     $('#generatorFlow').className = `gen stage-${step}`;
     const panel = $('.gen-panel');
     if (panel) panel.scrollTop = 0;
-    $('#viewSub').textContent = GENERATOR_STEP_COPY[step] || VIEWS.generator[1];
+    $('#viewSub').textContent = generatorMode === 'template'
+      ? (step === 'form' ? 'Sesuaikan nama dan kebutuhan dasar. Tata letak mengikuti template pilihanmu.' : ['mockup', 'edit', 'finished'].includes(step) ? 'Template siap disesuaikan langsung di pratinjau.' : 'Pilih warna dan tinjau template sebelum digunakan.')
+      : GENERATOR_STEP_COPY[step] || VIEWS.generator[1];
     const formStep = step === 'form';
     const choosingMethod = formStep && !generatorMode;
     $('.main').classList.toggle('generator-intro', choosingMethod);
     $('#flowSteps').hidden = choosingMethod;
-    quotaEl.hidden = choosingMethod;
+    quotaEl.hidden = choosingMethod || generatorMode === 'template';
     $('#methodSection').hidden = !choosingMethod;
     const templateConfigStep = formStep && generatorMode === 'template' && Boolean(state.templatePending);
     $('#templateSection').hidden = !formStep || generatorMode !== 'template' || templateConfigStep;
@@ -645,6 +709,7 @@
     $('#briefTitle').textContent = templateConfigStep ? 'Kebutuhan untuk template pilihan' : 'Formulir Kebutuhan Aplikasi';
     $('#backToMethodFromBriefBtn').textContent = templateConfigStep ? '← Pilih template lain' : '← Ganti cara membuat';
     $('#recommendBtn').innerHTML = templateConfigStep ? 'Lanjut Pilih Palet' : defaultRecommendMarkup;
+    $('#buildAppBtn').textContent = generatorMode === 'template' ? 'Terapkan Template' : 'Generate Desain';
     $('#recommendationSection').hidden = step !== 'palette';
     $('#designSection').hidden = step !== 'design';
     $('#editControls').hidden = true;
@@ -655,6 +720,8 @@
     $('#editMockupBtn').className = `btn btn-sm ${step === 'edit' ? 'btn-primary finish-edit-cta' : 'btn-ghost'}`;
     $('#canvasColorTool').hidden = step !== 'edit';
     $('#canvasEditHint').hidden = step !== 'edit';
+    $('#canvasEditHint').textContent = step === 'edit' ? 'Pilih teks, gambar, atau kartu di pratinjau. Kartu bisa diseret.' : '';
+    $('#canvasInspector').hidden = step !== 'edit';
     $('#codeBtn').hidden = step !== 'edit';
     $('#exportBtn').hidden = step !== 'finished';
     $('#openBtn').hidden = true;
@@ -735,13 +802,168 @@
   function renderPageSwitcher() {
     const bar = $('#prototypePages');
     const pages = state.application?.pages || (state.templateReady ? state.templatePages || TEMPLATES[state.type]?.pages : []) || [];
-    bar.hidden = !pages.length || !['mockup', 'edit'].some(step => $('#generatorFlow').classList.contains(`stage-${step}`));
+    bar.hidden = !pages.length || !['mockup', 'edit', 'finished'].some(step => $('#generatorFlow').classList.contains(`stage-${step}`));
     if (state.application?.site_structure === 'single_page') bar.hidden = true;
-    bar.innerHTML = pages.map(page => `<button type="button" data-prototype-page="${escapeHtml(page)}" class="${page === state.currentPage ? 'active' : ''}" aria-pressed="${page === state.currentPage}">${escapeHtml(page)}</button>`).join('');
+    bar.innerHTML = `<strong class="prototype-pages-heading">Prototype · halaman</strong>${pages.map(page => `<button type="button" data-prototype-page="${escapeHtml(page)}" class="${page === state.currentPage ? 'active' : ''}" aria-pressed="${page === state.currentPage}">${escapeHtml(page)}</button>`).join('')}`;
   }
   function currentPrototypePages() {
     return state.application?.pages || (state.templateReady ? state.templatePages || TEMPLATES[state.type]?.pages : []) || [];
   }
+  let selectedCanvasElement = null, selectedCanvasTextElement = null, selectedCanvasRoot = null;
+  let canvasPointerDrag = null, suppressCanvasClick = false;
+  const canvasCardSelector = '.mk-card,.mk-prod,.mk-post,.mk-work,article,[data-card],[class~="card"],[class*="-card"],[class*="Card"],.ug-grid-2>*,.ug-grid-3>*,.mk-g2>*,.mk-g3>*';
+  const canvasTextInput = $('#canvasTextInput'), canvasCssInput = $('#canvasCssInput'), canvasHtmlInput = $('#canvasHtmlInput');
+  function canvasColorHex(value, fallback) {
+    const match = String(value || '').match(/rgba?\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+    if (match) return `#${match.slice(1, 4).map(channel => Number(channel).toString(16).padStart(2, '0')).join('')}`;
+    return /^#[\da-f]{6}$/i.test(value) ? value : fallback;
+  }
+  function updateCanvasInspector(element) {
+    $('#canvasSelectedLabel').textContent = element ? `<${element.tagName.toLowerCase()}${element.classList?.length ? '.' + [...element.classList].slice(0, 2).join('.') : ''}>` : 'Pilih teks atau kartu';
+    selectedCanvasTextElement = element && !element.children.length ? element : element?.querySelector('h1,h2,h3,h4,strong');
+    canvasTextInput.disabled = !selectedCanvasTextElement;
+    canvasTextInput.value = selectedCanvasTextElement?.textContent.trim() || '';
+    canvasCssInput.disabled = !element;
+    canvasCssInput.value = element?.style?.cssText || '';
+    canvasHtmlInput.disabled = !element;
+    canvasHtmlInput.value = element?.outerHTML || '';
+    const imageField = $('#canvasImageSourceField');
+    const isImageElement = element?.tagName === 'IMG';
+    const isPhotoBlock = element?.classList?.contains('mk-img');
+    imageField.hidden = !isImageElement && !isPhotoBlock;
+    if (isImageElement) $('#canvasImageSourceInput').value = element.getAttribute('src') || '';
+    else if (isPhotoBlock) $('#canvasImageSourceInput').value = element.ownerDocument.defaultView.getComputedStyle(element).backgroundImage.match(/url\(["']?(.*?)["']?\)/)?.[1] || '';
+    else $('#canvasImageSourceInput').value = '';
+    if (element) {
+      const computed = element.ownerDocument.defaultView.getComputedStyle(element);
+      $('#canvasTextColorInput').value = canvasColorHex(computed.color, '#20202a');
+      $('#canvasFillColorInput').value = canvasColorHex(computed.backgroundColor, '#ffffff');
+    }
+  }
+  function cleanCanvasMarkup(container) {
+    const clone = container.cloneNode(true);
+    clone.querySelectorAll('[contenteditable], [draggable], [data-canvas-draggable], [data-canvas-dragging], [data-canvas-drop-before]').forEach(el => {
+      ['contenteditable', 'draggable', 'data-canvas-draggable', 'data-canvas-dragging', 'data-canvas-drop-before'].forEach(attr => el.removeAttribute(attr));
+    });
+    clone.querySelectorAll('.canvas-selected-element').forEach(el => el.classList.remove('canvas-selected-element'));
+    return clone.innerHTML;
+  }
+  function selectCanvasElement(element, root) {
+    if (selectedCanvasElement) selectedCanvasElement.classList.remove('canvas-selected-element');
+    selectedCanvasElement = element || null;
+    selectedCanvasRoot = root || element?.ownerDocument || mockEl;
+    if (element) element.classList.add('canvas-selected-element');
+    updateCanvasInspector(element);
+  }
+  function safeCanvasElement(markup, targetDocument) {
+    const parsed = new DOMParser().parseFromString(markup, 'text/html');
+    parsed.body.querySelectorAll('SCRIPT,STYLE,IFRAME,OBJECT,EMBED,LINK,META,BASE,FORM').forEach(node => node.remove());
+    parsed.body.querySelectorAll('*').forEach(node => [...node.attributes].forEach(attribute => {
+      const name = attribute.name.toLowerCase(), value = attribute.value.trim();
+      if (name.startsWith('on') || ['srcdoc', 'contenteditable', 'draggable'].includes(name)) node.removeAttribute(attribute.name);
+      if (['href', 'src', 'xlink:href'].includes(name) && /^(javascript:|vbscript:|data:text\/html)/i.test(value)) node.removeAttribute(attribute.name);
+      if (name === 'style' && /(expression\s*\(|javascript:|behavior\s*:)/i.test(value)) node.removeAttribute(attribute.name);
+    }));
+    return parsed.body.firstElementChild ? targetDocument.importNode(parsed.body.firstElementChild, true) : null;
+  }
+  function prepareCanvasEditing(root) {
+    root.querySelectorAll('h1,h2,h3,h4,p,a,button,span,strong,b,li').forEach(el => {
+      if (!el.children.length && el.textContent.trim()) { el.contentEditable = 'true'; el.spellcheck = true; }
+    });
+    root.querySelectorAll(canvasCardSelector).forEach(el => {
+      el.draggable = false;
+      el.dataset.canvasDraggable = 'true';
+    });
+    if (root.__uigenesisCanvasEditor) return;
+    const documentRef = root.ownerDocument;
+    if (documentRef?.head && !documentRef.getElementById('uigenesisCanvasEditStyles')) {
+      const style = documentRef.createElement('style');
+      style.id = 'uigenesisCanvasEditStyles';
+      style.textContent = '.canvas-selected-element{outline:2px solid #6d4aff!important;outline-offset:2px;cursor:grab!important}[data-canvas-draggable=true]{cursor:grab;touch-action:pan-y}[data-canvas-dragging=true]{z-index:2;opacity:.82;cursor:grabbing!important;box-shadow:0 12px 32px #17152230}';
+      documentRef.head.appendChild(style);
+    }
+    root.addEventListener('click', event => {
+      if (!$('#generatorFlow').classList.contains('stage-edit')) return;
+      if (suppressCanvasClick) { suppressCanvasClick = false; event.preventDefault(); event.stopImmediatePropagation(); return; }
+      const element = event.target.closest('img,h1,h2,h3,h4,p,a,button,span,strong,b,li,[data-canvas-draggable="true"],.mk-card,.mk-prod,.mk-post,.mk-work,section,header,nav');
+      if (!element) return;
+      selectCanvasElement(element, root);
+      if (event.target.closest('a,button')) event.preventDefault();
+    }, true);
+    root.addEventListener('pointerdown', event => {
+      if (!$('#generatorFlow').classList.contains('stage-edit') || event.button !== 0 || event.pointerType === 'touch') return;
+      const card = event.target.closest('[data-canvas-draggable="true"]');
+      if (!card || event.target.closest('a,button,input,textarea,select,[contenteditable="true"]')) return;
+      event.preventDefault();
+      try { card.setPointerCapture(event.pointerId); } catch (_) { /* pointer capture is optional */ }
+      canvasPointerDrag = {
+        card, root, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
+        baseLeft: Number.parseFloat(card.style.left) || 0, baseTop: Number.parseFloat(card.style.top) || 0,
+        moved: false,
+      };
+    }, true);
+    root.addEventListener('pointermove', event => {
+      const drag = canvasPointerDrag;
+      if (!drag || drag.root !== root || drag.pointerId !== event.pointerId) return;
+      const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY;
+      if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+      drag.moved = true;
+      drag.card.dataset.canvasDragging = 'true';
+      if (drag.card.ownerDocument.defaultView.getComputedStyle(drag.card).position === 'static') drag.card.style.position = 'relative';
+      drag.card.style.left = `${drag.baseLeft + dx}px`;
+      drag.card.style.top = `${drag.baseTop + dy}px`;
+      event.preventDefault();
+    }, true);
+    const endCanvasPointerDrag = event => {
+      const drag = canvasPointerDrag;
+      if (!drag || drag.root !== root || drag.pointerId !== event.pointerId) return;
+      canvasPointerDrag = null;
+      delete drag.card.dataset.canvasDragging;
+      if (!drag.moved) return;
+      suppressCanvasClick = true;
+      selectCanvasElement(drag.card, root);
+      persistCanvasPage();
+      setTimeout(() => { suppressCanvasClick = false; }, 0);
+    };
+    root.addEventListener('pointerup', endCanvasPointerDrag, true);
+    root.addEventListener('pointercancel', endCanvasPointerDrag, true);
+    root.addEventListener('input', () => {
+      if (selectedCanvasElement && root.contains(selectedCanvasElement)) { updateCanvasInspector(selectedCanvasElement); persistCanvasPage(); }
+    });
+    root.__uigenesisCanvasEditor = true;
+  }
+  canvasTextInput.addEventListener('input', () => {
+    if (!selectedCanvasTextElement) return;
+    selectedCanvasTextElement.textContent = canvasTextInput.value;
+    canvasHtmlInput.value = selectedCanvasElement.outerHTML; persistCanvasPage();
+  });
+  canvasCssInput.addEventListener('input', () => {
+    if (!selectedCanvasElement) return;
+    selectedCanvasElement.style.cssText = canvasCssInput.value; canvasHtmlInput.value = selectedCanvasElement.outerHTML; persistCanvasPage();
+  });
+  $('#canvasTextColorInput').addEventListener('input', event => {
+    if (!selectedCanvasElement) return;
+    selectedCanvasElement.style.color = event.target.value; updateCanvasInspector(selectedCanvasElement); persistCanvasPage();
+  });
+  $('#canvasFillColorInput').addEventListener('input', event => {
+    if (!selectedCanvasElement) return;
+    selectedCanvasElement.style.backgroundColor = event.target.value; updateCanvasInspector(selectedCanvasElement); persistCanvasPage();
+  });
+  $('#canvasImageSourceInput').addEventListener('input', event => {
+    if (!selectedCanvasElement) return;
+    if (selectedCanvasElement.tagName === 'IMG') selectedCanvasElement.src = event.target.value;
+    else if (selectedCanvasElement.classList.contains('mk-img')) selectedCanvasElement.style.backgroundImage = event.target.value ? `url("${event.target.value.replace(/["\\]/g, '')}")` : '';
+    canvasHtmlInput.value = selectedCanvasElement.outerHTML; persistCanvasPage();
+  });
+  $('#applyCanvasHtmlBtn').addEventListener('click', () => {
+    if (!selectedCanvasElement) return;
+    const replacement = safeCanvasElement(canvasHtmlInput.value, selectedCanvasElement.ownerDocument);
+    if (!replacement) { toast('HTML tidak valid. Masukkan satu elemen utama.', 'error'); return; }
+    selectedCanvasElement.replaceWith(replacement);
+    const root = selectedCanvasRoot || mockEl;
+    prepareCanvasEditing(root); selectCanvasElement(replacement, root); persistCanvasPage();
+  });
+  $('#clearCanvasSelectionBtn').addEventListener('click', () => selectCanvasElement(null, mockEl));
   let paletteChoices = [], aiPaletteChoices = [], selectedPalette = null, selectedPaletteSource = 'recommendation';
   const categoryPalettes = {
     commerce: [2, 1, 5, 0], productivity: [0, 7, 6, 2], education: [4, 0, 3, 2],
@@ -880,7 +1102,15 @@
       const response = await fetch(button.dataset.endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf || '' },
-        body: JSON.stringify({ style: brief.style, category: brief.category, app_name: brief.name, project_id: state.projectId || null })
+        body: JSON.stringify({
+          style: brief.style,
+          category: brief.category,
+          app_name: brief.name,
+          project_id: state.projectId || null,
+          ...(generatorMode === 'template' && TEMPLATES[state.selectedTemplateKey]
+            ? { template_name: TEMPLATES[state.selectedTemplateKey].label }
+            : {})
+        })
       });
       const result = await response.json();
       if (response.status === 429 && result.limit_reached) {
@@ -897,7 +1127,9 @@
       paletteChoices = [0, 1, 2];
       selectedPaletteSource = 'ai';
       Stats.bump('palettes', 1, { app_name: brief.name, category: brief.category, style: brief.style });
-      $('#recommendationNote').textContent = 'Palet dibuat AI berdasarkan nama aplikasi, kategori, dan gaya desain Anda.';
+      $('#recommendationNote').textContent = generatorMode === 'template'
+        ? `Palet dibuat AI berdasarkan kebutuhan dan diselaraskan dengan template ${TEMPLATES[state.selectedTemplateKey]?.label || 'pilihan Anda'}.`
+        : 'Palet dibuat AI berdasarkan nama aplikasi, kategori, dan gaya desain Anda.';
     } catch (error) {
       aiPaletteChoices = [];
       const base = categoryPalettes[brief.category] || [0, 2, 1, 3];
@@ -1068,7 +1300,39 @@
     const brief = briefValues();
     const palette = getSelectedPalette();
     const templateKey = generatorMode === 'template' ? state.selectedTemplateKey || appBrief.templateKey : null;
-    button.textContent = templateKey ? 'AI sedang menyesuaikan halaman dengan template…' : 'AI sedang membuat halaman dan gambar…';
+    if (templateKey) {
+      if (!brief.name.trim()) {
+        toast('Isi nama aplikasi terlebih dahulu.', 'error');
+        $('#appNameInput').focus();
+        button.disabled = false;
+        button.innerHTML = originalMarkup;
+        return;
+      }
+      try {
+        state.brand = brief.name;
+        state.templatePages = [...brief.pages];
+        state.currentPage = brief.pages[0] || state.templatePages[0] || 'Home';
+        state.templateReady = true;
+        state.templatePending = false;
+        state.application = { ...brief, generationMode: 'template', templateKey };
+        state.customPages = {};
+        state.customHtml = null;
+        state.colors = { ...palette.colors };
+        state.mode = Color.isDark(state.colors.background) ? 'dark' : 'light';
+        syncControls(); syncSwatches(); applyColors(); saveDraft();
+        renderMockup(true); saveDraft();
+        Stats.bump('mockups', 1, { project_id: editingId || null, category: brief.category, style: brief.style, source: 'template' });
+        setFlowStep('mockup');
+        toast(`${TEMPLATES[templateKey].label} siap. Template tidak memakai generate AI.`);
+      } catch (error) {
+        toast(error.message || 'Template belum dapat dibuka.', 'error');
+      } finally {
+        button.disabled = false;
+        button.innerHTML = originalMarkup;
+      }
+      return;
+    }
+    button.textContent = 'AI sedang membuat halaman dan gambar…';
     const progress = $('#mockupProgress');
     const elapsed = $('#mockupProgressElapsed');
     $('#mockupProgressLabel').textContent = 'AI sedang menyusun halaman dan gambar';
@@ -1094,7 +1358,6 @@
           pages: brief.pages,
           features: brief.features,
           palette,
-          ...(templateKey && TEMPLATES[templateKey] ? { template_name: TEMPLATES[templateKey].label } : {}),
           project_id: state.projectId || null,
         })
       });
@@ -1112,11 +1375,11 @@
       updateMockupQuota(result.used, result.limit);
       const typeByCategory = { commerce: 'ecommerce', productivity: 'saas', education: 'landing', food: 'ecommerce', portfolio: 'portfolio', content: 'blog' };
       state.brand = brief.name;
-      if (!templateKey) state.type = typeByCategory[brief.category] || 'landing';
+      state.type = typeByCategory[brief.category] || 'landing';
       state.templateReady = false;
       state.templatePending = false;
       state.projectId = result.project_id || state.projectId || null;
-      state.application = { ...brief, aiMockup: result.mockup, generationMode: templateKey ? 'template-ai' : 'ai', templateKey };
+      state.application = { ...brief, aiMockup: result.mockup, generationMode: 'ai' };
       state.currentPage = brief.pages[0] || 'Home';
       state.customPages = {};
       state.customHtml = null;
@@ -1126,7 +1389,7 @@
       syncControls(); syncSwatches(); applyColors(); saveDraft();
       renderMockup(true); saveDraft();
       Stats.bump('mockups', 1, { project_id: editingId || null, category: brief.category, style: brief.style });
-      toast(templateKey ? `Mockup ${TEMPLATES[templateKey].label} dibuat dari kebutuhan Anda` : 'Mockup AI dibuat dari kebutuhan aplikasi Anda');
+      toast('Mockup AI dibuat dari kebutuhan aplikasi Anda');
       setFlowStep('mockup');
     } catch (error) {
       toast(error.message || 'Mockup AI belum dapat dibuat. Coba lagi.', 'error');
@@ -1144,38 +1407,33 @@
       const enableFrameEdit = () => {
         const doc = frame.contentDocument;
         if (!doc?.body) return;
-        doc.querySelectorAll('h1,h2,h3,h4,p,a,button,span,strong,b,li').forEach(el => {
-          if (el.children.length || !el.textContent.trim()) return;
-          el.contentEditable = 'true';
-          el.spellcheck = true;
-        });
-        if (!doc.__uigenesisEditListener) {
-          doc.addEventListener('input', () => persistCanvasPage());
-          doc.__uigenesisEditListener = true;
-        }
+        prepareCanvasEditing(doc.body);
       };
       if (frame.contentDocument?.readyState === 'complete') enableFrameEdit();
       else frame.addEventListener('load', enableFrameEdit, { once: true });
       $('#canvasColorInput').value = state.colors.primary;
       return;
     }
-    const editables = mockEl.querySelectorAll('h1,h2,h3,h4,p,a,button,span,strong,b');
-    editables.forEach(el => {
-      if (el.children.length || !el.textContent.trim()) return;
-      el.contentEditable = 'true';
-      el.spellcheck = true;
-    });
+    prepareCanvasEditing(mockEl);
     $('#canvasColorInput').value = state.colors.primary;
   }
   function finishCanvasEdit() {
     if (!mockEl) return;
     const frame = mockEl.querySelector('iframe[data-ai-code-page]');
     if (frame?.contentDocument?.body) {
-      frame.contentDocument.querySelectorAll('[contenteditable="true"]').forEach(el => { el.contentEditable = 'false'; });
+      frame.contentDocument.querySelectorAll('[contenteditable="true"]').forEach(el => el.removeAttribute('contenteditable'));
+      frame.contentDocument.querySelectorAll('[draggable], [data-canvas-draggable], [data-canvas-dragging], [data-canvas-drop-before]').forEach(el => {
+        ['draggable', 'data-canvas-draggable', 'data-canvas-dragging', 'data-canvas-drop-before'].forEach(attr => el.removeAttribute(attr));
+      });
+      selectCanvasElement(null, mockEl);
       persistCanvasPage(true);
       return;
     }
-    mockEl.querySelectorAll('[contenteditable="true"]').forEach(el => { el.contentEditable = 'false'; });
+    mockEl.querySelectorAll('[contenteditable="true"]').forEach(el => el.removeAttribute('contenteditable'));
+    mockEl.querySelectorAll('[draggable], [data-canvas-draggable], [data-canvas-dragging], [data-canvas-drop-before]').forEach(el => {
+      ['draggable', 'data-canvas-draggable', 'data-canvas-dragging', 'data-canvas-drop-before'].forEach(attr => el.removeAttribute(attr));
+    });
+    selectCanvasElement(null, mockEl);
     if (state && mockEl.innerHTML) persistCanvasPage(true);
   }
   function persistCanvasPage(force = false) {
@@ -1185,24 +1443,24 @@
       if (state.application.site_structure === 'single_page') {
         frame.contentDocument.querySelectorAll('[data-generated-page]').forEach(section => {
           const generatedPage = state.application.aiMockup.pages.find(item => item.name === section.dataset.generatedPage);
-          if (generatedPage) generatedPage.html = section.innerHTML.replace(/\scontenteditable="(?:true|false)"/g, '');
+          if (generatedPage) generatedPage.html = cleanCanvasMarkup(section);
         });
         saveDraft();
         return;
       }
       const page = state.application.aiMockup.pages.find(item => item.name === state.currentPage);
-      if (page) page.html = frame.contentDocument.body.innerHTML.replace(/\scontenteditable="(?:true|false)"/g, '');
+      if (page) page.html = cleanCanvasMarkup(frame.contentDocument.body);
       saveDraft();
       return;
     }
-    const html = mockEl.innerHTML.replaceAll('contenteditable="true"', 'contenteditable="false"');
+    const html = cleanCanvasMarkup(mockEl);
     if (state.application || state.templateReady) {
       state.customPages = state.customPages || {};
       state.customPages[state.currentPage] = html;
     } else state.customHtml = html;
     if (state.application && state.customPages) {
       Object.keys(state.customPages).forEach(page => {
-        state.customPages[page] = state.customPages[page].replaceAll('contenteditable="true"', 'contenteditable="false"');
+        state.customPages[page] = state.customPages[page].replaceAll('contenteditable="true"', '').replaceAll('contenteditable="false"', '');
       });
     }
     saveDraft();
@@ -1214,6 +1472,7 @@
   });
   mockEl.addEventListener('input', () => {
     if (!$('#generatorFlow').classList.contains('stage-edit')) return;
+    if (selectedCanvasElement && mockEl.contains(selectedCanvasElement)) updateCanvasInspector(selectedCanvasElement);
     persistCanvasPage();
   });
   $('#prototypePages').addEventListener('click', e => {
@@ -1240,15 +1499,32 @@
     }
     if (action?.dataset.protoAction === 'complete-order') { toast('Contoh prototype: pesanan berhasil dibuat'); return; }
     const templateNav = e.target.closest('.mk-links a');
-    if (templateNav && state.templateReady && state.application?.generationMode === 'template') {
+    if (templateNav && state.templateReady && (state.application?.generationMode === 'template' || !state.application)) {
       const pages = currentPrototypePages();
       const label = templateNav.textContent.trim();
-      const aliases = { Produk: 'Katalog', Pria: 'Katalog', Wanita: 'Katalog', Aksesoris: 'Katalog', 'Paket Wisata': 'Paket Wisata', 'Jalur Belajar': 'Jalur Belajar' };
       const navIndex = [...mockEl.querySelectorAll('.mk-links a')].indexOf(templateNav);
-      const target = pages.includes(label) ? label : aliases[label] || pages[navIndex + 1];
+      const lower = label.toLocaleLowerCase('id');
+      const aliases = [
+        [/(home|beranda|utama)/, 0], [/(produk|product|katalog|koleksi|shop|belanja)/, /ecommerce|beauty/.test(state.type) ? /katalog|produk|product/i : /koleksi/i],
+        [/(menu|makanan|hidangan)/, /menu/i], [/(promo|diskon|sale|offer)/, /promo/i],
+        [/(kelas|course|program|belajar)/, /kelas|program|jalur belajar/i], [/(destinasi|wisata|travel)/, /destinasi|wisata/i],
+        [/(reservasi|pesan meja|booking)/, /reservasi|booking/i], [/(karya|proyek|project)/, /karya|proyek/i]
+      ];
+      const exact = pages.find(page => page.toLocaleLowerCase('id') === lower);
+      const pattern = aliases.find(([test]) => test.test(lower))?.[1];
+      const target = exact || (typeof pattern === 'number' ? pages[pattern] : pattern ? pages.find(page => pattern.test(page)) : null) || pages[navIndex + 1];
       if (target && pages.includes(target)) {
         e.preventDefault(); persistCanvasPage(); state.currentPage = target; saveDraft(); renderMockup(true); return;
       }
+    }
+    const templateAction = e.target.closest('a.mk-btn,button.mk-btn');
+    if (templateAction && state.templateReady && (state.application?.generationMode === 'template' || !state.application) && !templateAction.dataset.protoGoto) {
+      const pages = currentPrototypePages();
+      const label = templateAction.textContent.trim().toLocaleLowerCase('id');
+      const target = pages.find(page => label.includes(page.toLocaleLowerCase('id')))
+        || pages.find(page => (page === 'Menu' && /menu|hidangan/.test(label)) || (page === 'Katalog' && /produk|belanja|koleksi|katalog/.test(label)) || (page === 'Reservasi' && /pesan meja|reservasi|booking/.test(label)) || (page === 'Kelas' && /kelas|belajar/.test(label)) || (page === 'Destinasi' && /wisata|destinasi|trip/.test(label)) || (page === 'Harga' && /paket|harga|biaya/.test(label)))
+        || (/jelajahi|selengkapnya|mulai|lihat|pelajari/.test(label) ? pages[1] : null);
+      if (target) { e.preventDefault(); persistCanvasPage(); state.currentPage = target; saveDraft(); renderMockup(true); return; }
     }
     const link = e.target.closest('[data-proto-goto]');
     if (!link || !currentPrototypePages().includes(link.dataset.protoGoto)) return;
@@ -1336,6 +1612,8 @@
       const page = state.currentPage || state.application?.pages?.[0] || TEMPLATES[state.type]?.pages?.[0] || 'Home';
       const savedPage = state.customPages?.[page];
       const generated = state.application && state.application.generationMode !== 'template' ? renderPrototypePage(state, page) : state.templateReady ? renderTemplatePage(state, page) : TEMPLATES[state.type].render(state.brand, state);
+      if (selectedCanvasElement) selectCanvasElement(null, mockEl);
+      mockEl.classList.toggle('mk-template-flat', Boolean(state.templateReady));
       mockEl.innerHTML = savedPage || (!currentPrototypePages().length ? state.customHtml : null) || generated;
       const aiFrame = mockEl.querySelector('iframe[data-ai-code-page]');
       if (aiFrame) aiFrame.addEventListener('load', () => {
@@ -1587,12 +1865,14 @@
       const brief = draft.appBrief || {};
       const draftState = draft.state || {};
       const pages = Array.isArray(brief.pages) ? brief.pages : [];
-      const hasPrototype = Boolean(draftState.application?.aiMockup?.pages?.length || draftState.customHtml || Object.keys(draftState.customPages || {}).length);
+      const hasPrototype = Boolean(draftState.templateReady || draftState.application?.aiMockup?.pages?.length || draftState.customHtml || Object.keys(draftState.customPages || {}).length);
       const categoryLabel = projectCategoryLabel({ application: { category: brief.category } });
-      const pageCount = pages.length || draftState.application?.pages?.length || draftState.application?.aiMockup?.pages?.length || 0;
-      const metadata = [categoryLabel, stepLabels[draft.flowStep] || 'Belum selesai', pageCount ? `${pageCount} halaman` : null].filter(Boolean).join(' · ');
+      const templateName = TEMPLATES[draftState.selectedTemplateKey || draftState.application?.templateKey || draftState.type]?.label;
+      const pageCount = pages.length || draftState.templatePages?.length || draftState.application?.pages?.length || draftState.application?.aiMockup?.pages?.length || 0;
+      const metadata = [draftState.templatePending || draftState.templateReady ? (templateName || 'Template') : categoryLabel, stepLabels[draft.flowStep] || 'Belum selesai', pageCount ? `${pageCount} halaman` : null].filter(Boolean).join(' · ');
+      const title = brief.name || draftState.brand || templateName || 'Draft desain baru';
       return `<article class="recent-item" style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
-        <div><strong>${escapeHtml(brief.name || draftState.brand || 'Draft desain baru')}</strong><p class="muted" style="margin:5px 0 0">${escapeHtml(metadata)}</p></div>
+        <div><strong>${escapeHtml(title)}</strong><p class="muted" style="margin:5px 0 0">${escapeHtml(metadata)}</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-ghost btn-sm" type="button" data-draft-action="continue" data-draft-id="${draft.draft_id}">Lanjutkan</button>
           ${hasPrototype ? `<button class="btn btn-primary btn-sm" type="button" data-draft-action="save" data-draft-id="${draft.draft_id}">Simpan Proyek</button>` : ''}
@@ -1673,7 +1953,7 @@
         </div>
         <div class="proj-sw">${swatchStrip(c)}</div>
         <div class="proj-body">
-          <div class="row"><h4 title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h4><span class="tag">${projectCategoryLabel(p)}</span></div>
+          <h4 class="proj-title" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h4>
           <p>${escapeHtml(p.font)} · ${RADIUS[p.radius]?.label || ''} · ${p.mode === 'dark' ? 'Gelap' : 'Terang'} · ${timeAgo(p.updated)}</p>
           <div class="acts">
             <button class="btn btn-ghost btn-sm" data-act="open" data-id="${p.id}">${icon('wand')}Buka</button>

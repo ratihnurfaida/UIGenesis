@@ -110,7 +110,7 @@ const MOCKUP_CSS = `
 .mk-nav{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:18px 32px;border-bottom:1px solid var(--border)}
 .mk-logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;white-space:nowrap}
 .mk-logo i,.mk-logo img{width:30px;height:30px;flex:none;border-radius:calc(var(--r)*.5 + 4px);object-fit:contain}
-.mk-logo i{background:linear-gradient(135deg,var(--p),var(--a));display:block}
+ .mk-logo i{background:var(--p);display:block}
 .mk-logo img{padding:2px;background:#fff;border:1px solid var(--border)}
 .mk-links{display:flex;gap:28px;font-size:14px;font-weight:500;color:var(--muted)}
 .mk-links a:first-child{color:var(--tx);font-weight:600}
@@ -139,21 +139,24 @@ const MOCKUP_CSS = `
 .mk-ic.a{background:var(--a-soft);color:var(--a)}
 .mk-card h3{font-size:18px;margin-bottom:8px}
 .mk-card p{color:var(--muted);font-size:14px}
-.mk-img{border-radius:var(--r);background:linear-gradient(135deg,var(--p),var(--s));position:relative;overflow:hidden}
-.mk-img.v2{background:linear-gradient(135deg,var(--s),var(--a))}
-.mk-img.v3{background:linear-gradient(135deg,var(--a),var(--p))}
-.mk-img.v4{background:linear-gradient(160deg,var(--surface-2),var(--p-soft))}
-.mk-img.photo-office{background-image:linear-gradient(135deg,rgba(20,17,31,.08),rgba(20,17,31,.18)),url('https://images.unsplash.com/photo-1748346918817-0b1b6b2f9bab?auto=format&fit=crop&w=1000&q=80');background-size:cover;background-position:center}
-.mk-img.photo-fashion{background-image:linear-gradient(135deg,rgba(20,17,31,.06),rgba(20,17,31,.2)),url('https://images.unsplash.com/photo-1718985342149-7178154e0aee?auto=format&fit=crop&w=1000&q=80');background-size:cover;background-position:center}
-.mk-img.photo-cafe{background-image:linear-gradient(135deg,rgba(20,17,31,.06),rgba(20,17,31,.2)),url('https://images.unsplash.com/photo-1754842382582-b643e9af5a27?auto=format&fit=crop&w=1000&q=80');background-size:cover;background-position:center}
-.mk-img.photo-classroom{background-image:linear-gradient(135deg,rgba(20,17,31,.06),rgba(20,17,31,.2)),url('https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1000&q=80');background-size:cover;background-position:center}
-.mk-img.photo-travel{background-image:linear-gradient(135deg,rgba(20,17,31,.08),rgba(20,17,31,.2)),url('https://images.unsplash.com/photo-1760716448030-2db3a6f185c5?auto=format&fit=crop&w=1000&q=80');background-size:cover;background-position:center}
-.mk-img.photo-skincare{background-image:linear-gradient(135deg,rgba(76,35,48,.03),rgba(76,35,48,.14)),url('https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?auto=format&fit=crop&w=1400&q=85');background-size:cover;background-position:center}
-.mk-img.photo-architecture{background-image:linear-gradient(135deg,rgba(28,39,31,.04),rgba(28,39,31,.12)),url('https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1400&q=85');background-size:cover;background-position:center}
-.mk-img.photo-restaurant{background-image:linear-gradient(135deg,rgba(48,30,19,.04),rgba(48,30,19,.18)),url('https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1400&q=85');background-size:cover;background-position:center}
-.mk-img.photo-wellness{background-image:linear-gradient(135deg,rgba(29,58,43,.08),rgba(29,58,43,.28)),url('https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=1600&q=85');background-size:cover;background-position:center}
-.mk-img.photo-festival{background-image:linear-gradient(135deg,rgba(34,20,57,.22),rgba(34,20,57,.52)),url('https://images.unsplash.com/photo-1501386761578-eac5c94b800a?auto=format&fit=crop&w=1600&q=85');background-size:cover;background-position:center}
-.mk-img.photo-hotel{background-image:linear-gradient(135deg,rgba(31,47,53,.04),rgba(31,47,53,.2)),url('https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1400&q=85');background-size:cover;background-position:center}
+ .mk-img{border-radius:var(--r);background:var(--p);position:relative;overflow:hidden}
+ .mk-img.v2{background:var(--s)}
+ .mk-img.v3{background:var(--a)}
+ .mk-img.v4{background:var(--surface-2)}
+ .mk-img.photo-office{background-image:url('https://images.unsplash.com/photo-1748346918817-0b1b6b2f9bab?auto=format&fit=crop&w=1000&q=80');background-size:cover;background-position:center}
+ .mk-img.photo-fashion{background-image:url('https://images.unsplash.com/photo-1718985342149-7178154e0aee?auto=format&fit=crop&w=1000&q=80');background-size:cover;background-position:center}
+ .mk-img.photo-cafe{background-image:url('https://images.unsplash.com/photo-1754842382582-b643e9af5a27?auto=format&fit=crop&w=1000&q=80');background-size:cover;background-position:center}
+ .mk-img.photo-classroom{background-image:url('https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1000&q=80');background-size:cover;background-position:center}
+ .mk-img.photo-travel{background-image:url('https://images.unsplash.com/photo-1760716448030-2db3a6f185c5?auto=format&fit=crop&w=1000&q=80');background-size:cover;background-position:center}
+ .mk-img.photo-skincare{background-image:url('https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?auto=format&fit=crop&w=1400&q=85');background-size:cover;background-position:center}
+ .mk-img.photo-architecture{background-image:url('https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1400&q=85');background-size:cover;background-position:center}
+ .mk-img.photo-restaurant{background-image:url('https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1400&q=85');background-size:cover;background-position:center}
+ .mk-img.photo-wellness{background-image:url('https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=1600&q=85');background-size:cover;background-position:center}
+ .mk-img.photo-festival{background-image:url('https://images.unsplash.com/photo-1501386761578-eac5c94b800a?auto=format&fit=crop&w=1600&q=85');background-size:cover;background-position:center}
+ .mk-img.photo-hotel{background-image:url('https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1400&q=85');background-size:cover;background-position:center}
+ .mk-g2>.mk-card>.mk-img,.mk-g3>.mk-card>.mk-img{width:100%;aspect-ratio:1.55;margin-bottom:14px}
+ .mk-template-flat .mk-g2>.mk-card,.mk-template-flat .mk-g3>.mk-card{overflow:hidden}
+ .mk-template-flat .mk-g2>.mk-card>.mk-img,.mk-template-flat .mk-g3>.mk-card>.mk-img{width:calc(100% + 52px);margin:-26px -26px 18px;aspect-ratio:1.55;border-radius:0}
 .mk-img[class*="photo-"]::before,.mk-img[class*="photo-"]::after{display:none}
 .mk-img::before{content:"";position:absolute;width:55%;aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.18);right:-12%;top:-15%}
 .mk-img::after{content:"";position:absolute;width:35%;aspect-ratio:1;border-radius:calc(var(--r) + 6px);background:rgba(255,255,255,.14);left:10%;bottom:-10%;transform:rotate(18deg)}
@@ -314,7 +317,7 @@ const MOCKUP_CSS = `
 .mk-port .hey{display:flex;align-items:center;gap:14px;margin-bottom:26px}
 .mk-port .hey i{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,var(--p),var(--a));display:block;box-shadow:0 0 0 6px var(--p-soft)}
 .mk-port h1{font-size:68px;font-weight:800;max-width:900px;letter-spacing:-.035em}
-.mk-port h1 em{font-style:normal;background:linear-gradient(90deg,var(--p),var(--a));-webkit-background-clip:text;background-clip:text;color:transparent}
+ .mk-port h1 em{font-style:normal;color:var(--p)}
 .mk-port p.lead{font-size:19px;color:var(--muted);max-width:620px;margin-top:22px}
 .mk-work .mk-img{aspect-ratio:1.35;margin-bottom:16px}
 .mk-work .row{display:flex;justify-content:space-between;align-items:center}
@@ -485,6 +488,10 @@ const MOCKUP_CSS = `
   .proto-detail-grid{grid-template-columns:1fr}
   .mk-foot{padding:30px 18px}
 }
+.mk-template-flat .mk-logo i,.mk-template-flat .mk-author i,.mk-template-flat .mk-port .hey i{background-image:none;background-color:var(--p)}
+.mk-template-flat .mk-edu-library-cta{background:var(--p-soft)}
+.mk-template-flat .mk-edu-cover>.mk-img{background-image:url('https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1800&q=85');filter:brightness(.56)}
+.mk-template-flat .mk-port h1 em{background:none;-webkit-text-fill-color:currentColor;color:var(--p)}
 `;
 
 /* ---------- Shared fragments ---------- */
@@ -688,7 +695,7 @@ ${mkNav(b, ['Menu', 'Cerita Kami', 'Lokasi', 'Kontak'], '<a class="mk-btn sm">Pe
 <div class="w">
   <section class="mk-banner"><div><span class="mk-badge"><i></i>Diseduh segar setiap hari</span><h1>Tempat singgah untuk rasa yang istimewa.</h1><p class="mk-muted">Nikmati kopi pilihan dan hidangan rumahan di suasana yang nyaman.</p><div class="mk-row" style="margin-top:24px"><a class="mk-btn">Lihat Menu</a><a class="mk-btn ghost">Temukan Lokasi</a></div></div><div class="mk-img v3 photo-cafe"></div></section>
   <div class="mk-head" style="padding:42px 0 20px"><span class="eb">Menu favorit</span><h2>Diracik dengan sepenuh hati</h2></div>
-  <div class="mk-g3"><article class="mk-card"><div class="mk-img photo-cafe"></div><span class="mk-chip">Kopi</span><h3>Es Kopi Gula Aren</h3><p class="mk-muted">Espresso, susu segar, gula aren.</p><strong>Rp28.000</strong></article><article class="mk-card"><div class="mk-img v2 photo-classroom"></div><span class="mk-chip">Non-kopi</span><h3>Matcha Cream</h3><p class="mk-muted">Matcha pilihan dengan krim lembut.</p><strong>Rp32.000</strong></article><article class="mk-card"><div class="mk-img v4 photo-fashion"></div><span class="mk-chip">Pastry</span><h3>Croissant Butter</h3><p class="mk-muted">Dipanggang segar setiap pagi.</p><strong>Rp24.000</strong></article></div>
+  <div class="mk-g3"><article class="mk-card"><div class="mk-img photo-cafe"></div><span class="mk-chip">Kopi</span><h3>Es Kopi Gula Aren</h3><p class="mk-muted">Espresso, susu segar, gula aren.</p><strong>Rp28.000</strong></article><article class="mk-card"><div class="mk-img v2 photo-cafe"></div><span class="mk-chip">Non-kopi</span><h3>Matcha Cream</h3><p class="mk-muted">Matcha pilihan dengan krim lembut.</p><strong>Rp32.000</strong></article><article class="mk-card"><div class="mk-img v4 photo-cafe"></div><span class="mk-chip">Pastry</span><h3>Croissant Butter</h3><p class="mk-muted">Dipanggang segar setiap pagi.</p><strong>Rp24.000</strong></article></div>
   <section class="mk-sec"><div class="mk-cta"><h2>Temukan meja favorit Anda</h2><p>Kami tunggu kunjungan Anda hari ini.</p><a class="mk-btn">Pesan Meja</a></div></section>
 </div>${mkFoot(b, st.logo)}`
   },
@@ -703,7 +710,7 @@ ${mkFoot(b, st.logo)}`
   },
 
   academy: {
-    label: 'Akademi Burgundy', icon: 'book', url: 'akademi',
+    label: 'Akademi & Sekolah', icon: 'book', url: 'akademi',
     colors: { primary: '#d64d70', secondary: '#e6a65b', accent: '#f2d27e', background: '#2a111b', text: '#fff5ec' },
     render: (b, st = {}) => `
 <div class="mk-edu-page mk-edu-dark">
@@ -743,7 +750,7 @@ ${mkNav(b, ['Koleksi', 'Program', 'Ruang Baca', 'Tentang'], '<a class="mk-btn sm
     render: (b, st = {}) => `
 ${mkNav(b, ['Destinasi', 'Paket Wisata', 'Cerita', 'Bantuan'], '<a class="mk-btn sm">Rencanakan Trip</a>', st.logo)}
 <div class="w"><section class="mk-banner"><div><span class="mk-badge"><i></i>Temukan perjalananmu</span><h1>Jelajahi tempat baru, ciptakan cerita.</h1><p class="mk-muted">Inspirasi destinasi dan perjalanan pilihan untuk liburan yang lebih berkesan.</p><div class="mk-row" style="margin-top:24px"><a class="mk-btn">Cari Destinasi</a><a class="mk-btn ghost">Lihat Paket</a></div></div><div class="mk-img v4 photo-travel"></div></section>
-<div class="mk-head" style="padding:42px 0 20px"><span class="eb">Pilihan untukmu</span><h2>Destinasi yang sedang populer</h2></div><div class="mk-g3"><article class="mk-card"><div class="mk-img photo-travel"></div><span class="mk-chip">Bali</span><h3>Liburan tropis di Ubud</h3><p class="mk-muted">3 hari 2 malam · Mulai dari</p><strong>Rp1.250.000</strong></article><article class="mk-card"><div class="mk-img v2 photo-classroom"></div><span class="mk-chip">Yogyakarta</span><h3>Jelajah budaya dan alam</h3><p class="mk-muted">2 hari 1 malam · Mulai dari</p><strong>Rp850.000</strong></article><article class="mk-card"><div class="mk-img v3 photo-cafe"></div><span class="mk-chip">Lombok</span><h3>Pantai dan bukit yang indah</h3><p class="mk-muted">4 hari 3 malam · Mulai dari</p><strong>Rp1.800.000</strong></article></div>
+  <div class="mk-head" style="padding:42px 0 20px"><span class="eb">Pilihan untukmu</span><h2>Destinasi yang sedang populer</h2></div><div class="mk-g3"><article class="mk-card"><div class="mk-img photo-travel"></div><span class="mk-chip">Bali</span><h3>Liburan tropis di Ubud</h3><p class="mk-muted">3 hari 2 malam · Mulai dari</p><strong>Rp1.250.000</strong></article><article class="mk-card"><div class="mk-img v2 photo-travel"></div><span class="mk-chip">Yogyakarta</span><h3>Jelajah budaya dan alam</h3><p class="mk-muted">2 hari 1 malam · Mulai dari</p><strong>Rp850.000</strong></article><article class="mk-card"><div class="mk-img v3 photo-travel"></div><span class="mk-chip">Lombok</span><h3>Pantai dan bukit yang indah</h3><p class="mk-muted">4 hari 3 malam · Mulai dari</p><strong>Rp1.800.000</strong></article></div>
 <section class="mk-sec"><div class="mk-cta"><h2>Perjalanan berikutnya dimulai di sini</h2><p>Pilih destinasi dan sesuaikan rencana liburan Anda.</p><a class="mk-btn">Mulai Rencanakan</a></div></section></div>${mkFoot(b, st.logo)}`
   },
 
@@ -753,6 +760,8 @@ ${mkNav(b, ['Destinasi', 'Paket Wisata', 'Cerita', 'Bantuan'], '<a class="mk-btn
     topic: 'Perawatan kulit', photo: 'photo-skincare', layout: 'editorial',
     headline: 'Rawat kulitmu, dengan cara yang terasa baik.',
     pages: ['Home', 'Produk', 'Rutinitas', 'Cerita Brand', 'Bantuan'],
+    cardLabel: 'Perawatan',
+    itemDetails: ['Membersihkan wajah tanpa membuat kulit terasa kering.', 'Serum ringan untuk melengkapi rutinitas pagi dan malam.', 'Menjaga kelembapan dengan tekstur yang nyaman dipakai.', 'Perlindungan harian sebelum beraktivitas di luar.'],
     items: ['Pembersih lembut', 'Serum harian', 'Pelembap ringan', 'Perlindungan UV']
   }),
   architecture: makeVariedTemplate({
@@ -761,6 +770,8 @@ ${mkNav(b, ['Destinasi', 'Paket Wisata', 'Cerita', 'Bantuan'], '<a class="mk-btn
     topic: 'Ruang & arsitektur', photo: 'photo-architecture', layout: 'gallery',
     headline: 'Ruang yang dirancang untuk hidup lebih baik.',
     pages: ['Home', 'Proyek', 'Layanan', 'Studio', 'Kontak'],
+    cardLabel: 'Layanan studio',
+    itemDetails: ['Konsep rumah yang mengikuti kebutuhan dan kebiasaan penghuninya.', 'Tata ruang usaha yang jelas, nyaman, dan mudah digunakan.', 'Pendampingan pembaruan ruang dari konsep hingga detail material.', 'Diskusi awal untuk menentukan arah desain dan lingkup proyek.'],
     items: ['Rumah tinggal', 'Ruang komersial', 'Renovasi', 'Konsultasi desain']
   }),
   restaurant: makeVariedTemplate({
@@ -769,7 +780,10 @@ ${mkNav(b, ['Destinasi', 'Paket Wisata', 'Cerita', 'Bantuan'], '<a class="mk-btn
     topic: 'Dapur musiman', photo: 'photo-restaurant', layout: 'bistro',
     headline: 'Bahan lokal, masakan yang selalu punya cerita.',
     pages: ['Home', 'Menu', 'Cerita Dapur', 'Reservasi', 'Lokasi'],
-    items: ['Hidangan pembuka', 'Menu utama', 'Minuman racikan', 'Pencuci mulut']
+    cardLabel: 'Menu hari ini',
+    itemDetails: ['Jagung bakar, jamur tumis, dan roti panggang dengan mentega herba.', 'Ikan bakar dengan sambal matah, nasi hangat, dan lalapan segar.', 'Jeruk segar dan serai yang diseduh ringan, disajikan dingin.', 'Panna cotta lembut dengan saus gula aren buatan dapur.'],
+    itemPrices: ['38.000', '72.000', '24.000', '32.000'],
+    items: ['Sup jagung bakar', 'Ikan bakar sambal matah', 'Es jeruk serai', 'Panna cotta gula aren']
   }),
   wellness: makeVariedTemplate({
     label: 'Wellness & Yoga', icon: 'sparkles', url: 'wellness',
@@ -777,6 +791,8 @@ ${mkNav(b, ['Destinasi', 'Paket Wisata', 'Cerita', 'Bantuan'], '<a class="mk-btn
     topic: 'Kesehatan & gerak', photo: 'photo-wellness', layout: 'calm',
     headline: 'Temukan ritme yang lebih seimbang setiap hari.',
     pages: ['Home', 'Kelas', 'Jadwal', 'Instruktur', 'Keanggotaan'],
+    cardLabel: 'Kelas minggu ini',
+    itemDetails: ['Pengenalan gerakan dasar dengan tempo yang nyaman.', 'Sesi pagi untuk meregangkan tubuh sebelum memulai hari.', 'Latihan napas singkat untuk mengambil jeda sejenak.', 'Sesi personal yang disesuaikan dengan tujuan latihanmu.'],
     items: ['Yoga pemula', 'Flow pagi', 'Meditasi terpandu', 'Sesi privat']
   }),
   event: makeVariedTemplate({
@@ -785,6 +801,8 @@ ${mkNav(b, ['Destinasi', 'Paket Wisata', 'Cerita', 'Bantuan'], '<a class="mk-btn
     topic: 'Acara komunitas', photo: 'photo-festival', layout: 'poster',
     headline: 'Ruang untuk bertemu, berbagi, dan mencoba hal baru.',
     pages: ['Home', 'Agenda', 'Pembicara', 'Tiket', 'Info Acara'],
+    cardLabel: 'Agenda acara',
+    itemDetails: ['Pembukaan acara dan percakapan bersama pembicara utama.', 'Sesi praktik langsung dalam kelompok kecil.', 'Obrolan terbuka dengan pelaku dan komunitas terkait.', 'Penampilan penutup dari musisi dan kreator lokal.'],
     items: ['Sesi utama', 'Lokakarya', 'Diskusi panel', 'Pertunjukan komunitas']
   }),
   hotel: makeVariedTemplate({
@@ -793,6 +811,8 @@ ${mkNav(b, ['Destinasi', 'Paket Wisata', 'Cerita', 'Bantuan'], '<a class="mk-btn
     topic: 'Penginapan pilihan', photo: 'photo-hotel', layout: 'hospitality',
     headline: 'Singgah dengan nyaman, pulang membawa cerita.',
     pages: ['Home', 'Kamar', 'Fasilitas', 'Penawaran', 'Reservasi'],
+    cardLabel: 'Fasilitas & kamar',
+    itemDetails: ['Kamar dengan area duduk dan pilihan tempat tidur king atau twin.', 'Ruang lebih luas untuk menginap bersama keluarga.', 'Sarapan dengan menu lokal yang disajikan setiap pagi.', 'Area bersama untuk beristirahat setelah perjalanan.'],
     items: ['Kamar deluxe', 'Suite keluarga', 'Sarapan lokal', 'Ruang santai']
   })
 };
@@ -816,7 +836,7 @@ function makeVariedTemplate(config) {
   return {
     ...config,
     render: (brand, st = {}) => {
-      const cards = config.items.map((item, index) => `<article class="mk-card"><div class="mk-img ${index % 2 ? 'v3 ' : ''}${config.photo}"></div><span class="mk-chip">Pilihan 0${index + 1}</span><h3>${esc(item)}</h3><p class="mk-muted">Informasi lengkap, pilihan fleksibel, dan pengalaman yang dibuat nyaman.</p><a class="link">Lihat detail →</a></article>`).join('');
+      const cards = config.items.map((item, index) => `<article class="mk-card"><div class="mk-img ${index % 2 ? 'v3 ' : ''}${config.photo}"></div><span class="mk-chip">${esc(config.cardLabel || config.topic)}</span><h3>${esc(item)}</h3><p class="mk-muted">${esc(config.itemDetails?.[index] || 'Lihat informasi, jadwal, dan pilihan yang tersedia.')}</p>${config.itemPrices?.[index] ? `<strong>Rp${esc(config.itemPrices[index])}</strong>` : ''}<a class="link">${config.layout === 'bistro' ? 'Lihat menu' : config.layout === 'poster' ? 'Lihat sesi' : config.layout === 'hospitality' ? 'Lihat pilihan' : 'Lihat detail'} →</a></article>`).join('');
       const actions = `<div class="mk-row" style="margin-top:24px"><a class="mk-btn">Jelajahi ${esc(config.pages[1])}</a><a class="mk-btn ghost">Kenali ${esc(brand)}</a></div>`;
       let hero, showcase;
       if (config.layout === 'editorial') {
@@ -851,6 +871,20 @@ function renderTemplatePage(st, pageName) {
   const topic = template.topic || template.label;
   const image = template.photo || (st.type === 'travel' ? 'photo-travel' : st.type === 'cafe' ? 'photo-cafe' : st.type === 'ecommerce' ? 'photo-fashion' : 'photo-office');
   const cards = template.items || ['Pilihan utama', 'Cerita dan inspirasi', 'Panduan praktis', 'Informasi terbaru'];
+  const cardDescriptions = template.itemDetails || {
+    landing: ['Kenali manfaat utama dan cara layanan ini membantu pekerjaan harian.', 'Lihat alat yang tersedia untuk mengatur pekerjaan dalam satu tempat.', 'Pahami paket, fitur, dan biaya sebelum mulai.', 'Temukan panduan dan kabar terbaru dari tim.'],
+    ecommerce: ['Lihat detail produk, pilihan ukuran, dan ketersediaan stok.', 'Pilihan populer dari koleksi terbaru.', 'Temukan penawaran yang berlaku minggu ini.', 'Pilih produk dan lanjutkan ke keranjang.'],
+    blog: ['Tulisan terbaru dari redaksi dan kontributor.', 'Cerita pilihan seputar desain dan teknologi.', 'Panduan praktis yang bisa langsung dicoba.', 'Opini dan wawancara dari komunitas.'],
+    portfolio: ['Lihat tujuan proyek, proses desain, dan hasil akhirnya.', 'Pendekatan kerja untuk kebutuhan brand dan produk.', 'Studi kasus dari proyek yang telah selesai.', 'Kenali studio dan orang di balik karya.'],
+    saas: ['Pantau angka dan perubahan terbaru.', 'Buka laporan untuk melihat tren performa.', 'Kelola daftar pelanggan dan status akun.', 'Tinjau pekerjaan yang sedang berjalan.'],
+    cafe: ['Kopi pilihan yang diracik saat dipesan.', 'Pilihan non-kopi dan minuman musiman.', 'Pastry yang disiapkan segar setiap hari.', 'Lihat bahan dan ketersediaan menu.'],
+    course: ['Materi bertahap dengan latihan dan proyek akhir.', 'Kelas praktis yang dipandu mentor.', 'Lihat jadwal pertemuan dan durasi belajar.', 'Pelajari jalur belajar sesuai tujuanmu.'],
+    academy: ['Kurikulum, jadwal, dan syarat pendaftaran.', 'Kenali pengajar dan bidang yang mereka ajarkan.', 'Lihat kegiatan belajar dan fasilitas kampus.', 'Temukan informasi penerimaan peserta baru.'],
+    classroom: ['Pilih kelas sesuai usia dan minat.', 'Lihat jadwal pertemuan mendatang.', 'Kenali pengajar dan metode belajar.', 'Buka materi dan latihan kelas.'],
+    library: ['Cari buku berdasarkan judul, penulis, atau kategori.', 'Lihat koleksi baru dan rekomendasi pustakawan.', 'Periksa jam buka dan fasilitas ruang baca.', 'Temukan agenda membaca dan kegiatan komunitas.'],
+    travel: ['Lihat rute, durasi, dan musim terbaik untuk berkunjung.', 'Bandingkan fasilitas dan jadwal perjalanan.', 'Baca panduan lokal sebelum berangkat.', 'Periksa titik kumpul dan informasi keberangkatan.']
+  }[st.type] || cards.map(() => `Informasi ${pageName.toLowerCase()} dan pilihan yang tersedia di ${st.brand}.`);
+  const cardLabels = template.cardLabels || (st.type === 'restaurant' ? ['Pembuka', 'Hidangan utama', 'Minuman', 'Pencuci mulut'] : cards.map(() => pageName));
   const descriptions = {
     Fitur: 'Kenali alat dan layanan yang membantu pekerjaan sehari-hari.', Harga: 'Bandingkan pilihan paket dan temukan yang paling sesuai.', Tentang: `Kenali cerita, nilai, dan cara kerja ${st.brand}.`, Kontak: 'Hubungi tim kami untuk pertanyaan, kerja sama, atau bantuan.',
     Katalog: 'Jelajahi koleksi berdasarkan kategori dan kebutuhanmu.', Promo: 'Temukan penawaran pilihan dan informasi periode promosi.', Keranjang: 'Periksa pilihanmu dan lanjutkan proses pemesanan.', Artikel: 'Baca cerita dan panduan terbaru dari tim kami.', Kategori: 'Jelajahi konten berdasarkan topik yang kamu sukai.',
@@ -858,13 +892,14 @@ function renderTemplatePage(st, pageName) {
     Program: 'Bandingkan program dan temukan jalur belajar yang cocok.', Pengajar: 'Kenali mentor dan pengalaman yang mereka bagikan.', Alumni: 'Dengarkan pengalaman peserta setelah menyelesaikan program.',
     Koleksi: 'Jelajahi koleksi pilihan dan temukan bacaan berikutnya.', 'Ruang Baca': 'Lihat fasilitas, jam kunjung, dan kegiatan di ruang baca.', Destinasi: 'Temukan tempat menarik lengkap dengan panduan perjalanan.', 'Paket Wisata': 'Bandingkan rencana perjalanan, durasi, dan fasilitas.', Cerita: 'Baca pengalaman dan tips dari perjalanan pilihan.', Bantuan: 'Temukan jawaban dan bantuan untuk merencanakan perjalanan.'
   };
-  const description = descriptions[pageName] || `Informasi ${pageName.toLowerCase()} dan pilihan yang tersedia di ${st.brand}.`;
-  const cardsHtml = cards.map((item, cardIndex) => `<article class="mk-card"><div class="mk-img ${cardIndex % 2 ? `v${cardIndex + 1} ` : ''}${image}"></div><span class="mk-chip">${esc(topic)} · 0${cardIndex + 1}</span><h3>${esc(item)}</h3><p class="mk-muted">${esc(description)}</p><a class="link">Selengkapnya →</a></article>`).join('');
+  const description = descriptions[pageName] || `Informasi ${pageName.toLowerCase()} di ${st.brand}.`;
+  const relatedPage = pages[Math.min(pages.indexOf(pageName) + 1, pages.length - 1)] || pages[0];
+  const cardsHtml = cards.map((item, cardIndex) => `<article class="mk-card"><div class="mk-img ${cardIndex % 2 ? `v${cardIndex + 1} ` : ''}${image}"></div><span class="mk-chip">${esc(cardLabels[cardIndex % cardLabels.length] || pageName)}</span><h3>${esc(item)}</h3><p class="mk-muted">${esc(cardDescriptions[cardIndex % cardDescriptions.length] || description)}</p>${template.itemPrices?.[cardIndex] ? `<strong>Rp${esc(template.itemPrices[cardIndex])}</strong>` : ''}<a class="link" href="#" data-proto-goto="${esc(relatedPage)}">${st.type === 'restaurant' ? 'Lihat menu' : st.type === 'travel' ? 'Lihat perjalanan' : 'Selengkapnya'} →</a></article>`).join('');
   const nav = `<header class="mk-nav">${mkBrandLogo(st.brand, st.logo)}<nav class="mk-links">${pages.slice(0, 5).map(page => `<a href="#" data-proto-goto="${esc(page)}" class="${page === pageName ? 'active' : ''}">${esc(page)}</a>`).join('')}</nav></header>`;
   const content = index % 3 === 1
-    ? `<main class="w"><section class="mk-feat"><div class="mk-img ${image}"></div><div><span class="mk-chip">${esc(topic)}</span><h1>${esc(pageName)} ${index === 1 ? 'pilihan untukmu' : 'di ' + esc(st.brand)}</h1><p class="mk-muted">${esc(description)}</p><div class="mk-row"><a class="mk-btn">Jelajahi sekarang</a><a class="mk-btn ghost">Pelajari lebih lanjut</a></div></div></section><section class="mk-sec"><div class="mk-head"><span class="eb">Yang perlu diketahui</span><h2>${esc(pageName)} lebih dekat</h2></div><div class="mk-g3">${cardsHtml}</div></section></main>`
+    ? `<main class="w"><section class="mk-feat"><div class="mk-img ${image}"></div><div><span class="mk-chip">${esc(topic)}</span><h1>${esc(pageName)} ${index === 1 ? 'pilihan untukmu' : 'di ' + esc(st.brand)}</h1><p class="mk-muted">${esc(description)}</p><div class="mk-row"><a class="mk-btn" href="#" data-proto-goto="${esc(relatedPage)}">Jelajahi sekarang</a><a class="mk-btn ghost" href="#" data-proto-goto="${esc(pages[0])}">Kembali ke beranda</a></div></div></section><section class="mk-sec"><div class="mk-head"><span class="eb">Yang perlu diketahui</span><h2>${esc(pageName)} lebih dekat</h2></div><div class="mk-g3">${cardsHtml}</div></section></main>`
     : index % 3 === 2
-      ? `<main class="w"><section class="mk-banner"><div><span class="mk-badge"><i></i>${esc(topic)}</span><h1>${esc(pageName)} untuk kebutuhanmu</h1><p class="mk-muted">${esc(description)}</p><a class="mk-btn">Lihat pilihan</a></div><div class="mk-img v3 ${image}"></div></section><section class="mk-sec alt"><div class="mk-head"><span class="eb">Jelajahi</span><h2>Pilihan ${esc(pageName.toLowerCase())}</h2></div><div class="mk-g2">${cardsHtml}</div></section></main>`
+      ? `<main class="w"><section class="mk-banner"><div><span class="mk-badge"><i></i>${esc(topic)}</span><h1>${esc(pageName)} untuk kebutuhanmu</h1><p class="mk-muted">${esc(description)}</p><a class="mk-btn" href="#" data-proto-goto="${esc(relatedPage)}">Lihat pilihan</a></div><div class="mk-img v3 ${image}"></div></section><section class="mk-sec alt"><div class="mk-head"><span class="eb">Jelajahi</span><h2>Pilihan ${esc(pageName.toLowerCase())}</h2></div><div class="mk-g2">${cardsHtml}</div></section></main>`
       : `<main class="w"><section class="mk-port"><span class="mk-chip">${esc(topic)}</span><h1>${esc(pageName)}<br><em>${esc(st.brand)}</em></h1><p class="lead">${esc(description)}</p></section><section class="mk-sec"><div class="mk-head"><span class="eb">Untukmu</span><h2>Jelajahi ${esc(pageName.toLowerCase())}</h2><p>Informasi pilihan untuk membantu menentukan langkah berikutnya.</p></div><div class="mk-g3">${cardsHtml}</div><div class="mk-cta" style="margin-top:36px"><h2>Butuh informasi lainnya?</h2><p>Tim ${esc(st.brand)} siap membantu kamu.</p><a class="mk-btn">Hubungi kami</a></div></section></main>`;
   return `${nav}${content}${mkFoot(st.brand, st.logo)}`;
 }
@@ -1046,13 +1081,14 @@ function buildMockupHtml(st) {
 <style>
 html,body{margin:0;background:${st.colors.background}}
 ${MOCKUP_CSS}
+${st.templateReady ? '.mk-template-flat .mk-logo i,.mk-template-flat .mk-author i,.mk-template-flat .mk-port .hey i{background-image:none;background-color:var(--p)}.mk-template-flat .mk-edu-library-cta{background:var(--p-soft)}.mk-template-flat .mk-edu-cover>.mk-img{background-image:url(https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1800&q=85);filter:brightness(.56)}.mk-template-flat .mk-port h1 em{background:none;-webkit-text-fill-color:currentColor;color:var(--p)}' : ''}
 .mk-export-switcher{position:sticky;top:0;z-index:100;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding:14px 18px;background:color-mix(in srgb,var(--bg) 92%,white);border-bottom:1px solid var(--border);backdrop-filter:blur(12px)}
 .mk-export-switcher button{border:1px solid var(--border);border-radius:999px;padding:9px 16px;background:var(--surface);color:var(--text);font:inherit;cursor:pointer}
 .mk-export-switcher button[aria-pressed="true"]{background:var(--p);border-color:var(--p);color:var(--on-p)}
 </style>
 </head>
 <body>
-<div class="mk" style="${mockupVars(st)}">
+<div class="mk${st.templateReady ? ' mk-template-flat' : ''}" style="${mockupVars(st)}">
 ${pageHtml}
 </div>
 </body>

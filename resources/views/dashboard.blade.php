@@ -47,7 +47,7 @@
   <div class="main">
     <header class="topbar">
       <div style="display:flex;align-items:center;gap:12px;min-width:0">
-        <button class="icon-btn menu-btn" id="menuBtn" aria-label="Buka menu"><i data-icon="menu"></i></button>
+        <button class="icon-btn menu-btn" id="menuBtn" aria-label="Sembunyikan sidebar" aria-controls="sidebar" aria-expanded="true"><i data-icon="menu"></i></button>
         <div style="min-width:0">
           <h1 id="viewTitle">Ringkasan</h1>
           <p id="viewSub">Pantau aktivitas desain Anda.</p>
@@ -106,21 +106,32 @@
                 <button class="creation-method-card method-template-card" type="button" data-generation-mode="template">
                   <span class="creation-method-top"><span class="creation-method-icon"><i data-icon="layout"></i></span></span>
                   <span class="creation-method-copy"><strong>Pilih Template</strong></span>
-                  <span class="creation-method-art template-method-art" aria-hidden="true"><svg viewBox="0 0 360 104" focusable="false"><defs><linearGradient id="templateHero" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6d4aff"/><stop offset="1" stop-color="#00c2a8"/></linearGradient></defs><rect x="12" y="8" width="336" height="88" rx="13" fill="#fff" stroke="#e7e2f5"/><path d="M12 21a13 13 0 0 1 13-13h310a13 13 0 0 1 13 13v7H12z" fill="#f3f0ff"/><circle cx="25" cy="18" r="3" fill="#6d4aff"/><circle cx="36" cy="18" r="3" fill="#b8a9ff"/><circle cx="47" cy="18" r="3" fill="#00c2a8"/><rect x="27" y="42" width="105" height="6" rx="3" fill="#33236f"/><rect x="27" y="54" width="82" height="4" rx="2" fill="#b9b2ce"/><rect x="27" y="66" width="45" height="12" rx="6" fill="#6d4aff"/><rect x="206" y="38" width="118" height="44" rx="9" fill="url(#templateHero)"/><circle cx="266" cy="57" r="13" fill="#fff" fill-opacity=".34"/><path d="M258 62l9-12 10 12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                  <span class="creation-method-art template-method-art" aria-hidden="true">
+                    <span class="preview-window">
+                      <span class="preview-browser-bar"><i></i><i></i><i></i><small>kamerakita.id</small></span>
+                      <span class="preview-page-body"><img src="{{ asset('assets/images/preview-template-camera.jpg') }}" alt="" loading="lazy"><span class="preview-copy"><small>KOLEKSI TERBARU</small><strong>Abadikan momen terbaik</strong><em>Jelajahi kamera</em></span></span>
+                    </span>
+                  </span>
                   <span class="creation-method-action">Jelajahi template <span aria-hidden="true">→</span></span>
                 </button>
                 <button class="creation-method-card method-ai-card" type="button" data-generation-mode="ai">
                   <span class="creation-method-top"><span class="creation-method-icon"><i data-icon="sparkles"></i></span></span>
                   <span class="creation-method-copy"><strong>Generate dengan AI</strong></span>
-                  <span class="creation-method-art ai-method-art" aria-hidden="true"><svg viewBox="0 0 360 104" focusable="false"><defs><linearGradient id="aiPanel" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#eee9ff"/><stop offset="1" stop-color="#d8fff5"/></linearGradient></defs><rect x="26" y="17" width="248" height="74" rx="12" fill="#fff" stroke="#e7e2f5"/><path d="M26 29a12 12 0 0 1 12-12h224a12 12 0 0 1 12 12v6H26z" fill="#f4f1ff"/><circle cx="39" cy="26" r="3" fill="#6d4aff"/><circle cx="50" cy="26" r="3" fill="#b8a9ff"/><circle cx="61" cy="26" r="3" fill="#00c2a8"/><rect x="43" y="48" width="85" height="6" rx="3" fill="#33236f"/><rect x="43" y="60" width="62" height="4" rx="2" fill="#b9b2ce"/><rect x="43" y="70" width="34" height="10" rx="5" fill="#6d4aff"/><rect x="168" y="44" width="86" height="35" rx="8" fill="url(#aiPanel)"/><path d="M211 46l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#6d4aff"/><path d="M291 34l5 12 12 5-12 5-5 12-5-12-12-5 12-5z" fill="#00a891"/><path d="M321 67l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#8d73ff"/></svg></span>
+                  <span class="creation-method-art ai-method-art" aria-hidden="true">
+                    <span class="preview-window">
+                      <span class="preview-browser-bar"><i></i><i></i><i></i><small>ruangrasa.id</small></span>
+                      <span class="preview-page-body"><img src="{{ asset('assets/images/preview-ai-food.jpg') }}" alt="" loading="lazy"><span class="preview-copy"><small>MENU PILIHAN</small><strong>Rasa yang bikin rindu</strong><em>Lihat menu</em></span></span>
+                    </span>
+                  </span>
                   <span class="creation-method-action">Mulai dengan AI <span aria-hidden="true">→</span></span>
                 </button>
               </div>
             </div>
 
             <div class="panel-sec" id="templateSection" hidden>
-              <div class="template-choice-heading"><div><h4>Pilih template</h4><p class="muted">Pilih desain yang paling cocok. Setelah itu, isi kebutuhan aplikasi dan halaman yang ingin dibuat.</p></div><button class="btn btn-ghost btn-sm" id="backToMethodBtn" type="button">Kembali</button></div>
+              <div class="template-choice-heading"><div><h4>Jelajahi contoh situs</h4><p class="muted">Pilih tampilan yang paling dekat dengan kebutuhanmu. Isi dan warnanya bisa disesuaikan setelah dipilih.</p></div><button class="btn btn-ghost btn-sm" id="backToMethodBtn" type="button">Kembali</button></div>
               <label class="field"><span>Nama brand</span><input class="input" id="templateBrandInput" maxlength="32" placeholder="Contoh: TokoKita"></label>
+              <div class="template-gallery-tools"><label class="template-search"><span class="sr-only">Cari template</span><input class="input" id="templateSearchInput" type="search" placeholder="Cari toko, kafe, portofolio…"></label><div class="template-filter-list" id="templateFilterList" aria-label="Filter template"></div><span class="template-result-count" id="templateResultCount"></span></div>
               <div class="template-choice-grid" id="templateChoiceGrid"></div>
             </div>
 
@@ -159,7 +170,7 @@
                 <div class="community-palette-editor" id="communityPaletteEditor" hidden></div>
               </div>
               <button class="btn btn-ghost btn-block" id="backToBriefBtn" type="button">Ubah kebutuhan aplikasi</button>
-              <button class="btn btn-dark btn-block" id="prepareDesignBtn" type="button" data-save-endpoint="{{ route('palettes.store') }}" disabled>Generate Desain</button>
+              <button class="btn btn-dark btn-block" id="prepareDesignBtn" type="button" data-save-endpoint="{{ route('palettes.store') }}" disabled>Lanjut ke Ringkasan</button>
             </div>
 
             <div class="panel-sec" id="designSection" hidden>
@@ -242,6 +253,16 @@
               <div class="device-bar"><i></i><i></i><i></i><span class="url" id="deviceUrl">nusantara.id</span></div>
               <div class="device-screen"><div class="mk" id="mockup"></div></div>
             </div>
+            <aside class="canvas-inspector" id="canvasInspector" hidden aria-label="Properti elemen terpilih">
+              <div class="canvas-inspector-head"><div><small>INSPEKTOR</small><strong id="canvasSelectedLabel">Pilih elemen</strong></div><button class="icon-btn" id="clearCanvasSelectionBtn" type="button" aria-label="Lepas pilihan">×</button></div>
+              <label class="field"><span>Teks</span><textarea class="input" id="canvasTextInput" rows="3" placeholder="Pilih elemen teks"></textarea></label>
+              <div class="canvas-inspector-colors"><label class="field"><span>Warna teks</span><input id="canvasTextColorInput" type="color" value="#222222"></label><label class="field"><span>Warna latar</span><input id="canvasFillColorInput" type="color" value="#ffffff"></label></div>
+              <label class="field"><span>CSS elemen</span><textarea class="input code-input" id="canvasCssInput" rows="5" spellcheck="false" placeholder="padding: 16px; border-radius: 12px;"></textarea></label>
+              <label class="field" id="canvasImageSourceField" hidden><span>URL gambar</span><input class="input" id="canvasImageSourceInput" type="url" placeholder="https://…"></label>
+              <label class="field"><span>HTML elemen</span><textarea class="input code-input" id="canvasHtmlInput" rows="7" spellcheck="false" placeholder="Pilih kartu atau elemen di mockup"></textarea></label>
+              <button class="btn btn-primary btn-sm" id="applyCanvasHtmlBtn" type="button">Terapkan HTML</button>
+              <p class="muted">Pilih kartu untuk mengubah isinya atau seret kartu ke posisi lain.</p>
+            </aside>
           </div>
         </div>
         </div>
