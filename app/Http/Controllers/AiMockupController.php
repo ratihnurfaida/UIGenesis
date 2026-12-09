@@ -29,7 +29,7 @@ class AiMockupController
             'app_name' => ['required', 'string', 'max:80'],
             'category' => ['required', 'in:commerce,productivity,education,food,portfolio,content'],
             'style' => ['required', 'in:modern,playful,elegant,natural,minimal'],
-            'template_name' => ['nullable', 'in:Landing Page,E-Commerce,Blog,Portofolio,Dashboard App,Kafe & Kuliner,Kursus Online,Akademi Burgundy,Kelas Interaktif,Perpustakaan Digital,Travel & Wisata,Beauty & Skincare,Studio Arsitektur,Restoran & Bistro,Wellness & Yoga,Acara & Festival,Hotel & Penginapan'],
+            'template_name' => ['nullable', 'in:Landing Page,E-Commerce,Blog,Portofolio,Dashboard App,Kafe & Kuliner,Kursus Online,Akademi Burgundy,Kelas Interaktif,Perpustakaan Digital,Travel & Wisata,Beauty & Skincare,Studio Arsitektur,Restoran & Bistro,Wellness & Yoga,Acara & Festival,Hotel & Penginapan,TK & Prasekolah'],
             'site_structure' => ['nullable', 'in:single_page,multi_page'],
             'framework' => ['nullable', 'in:html,react,next,laravel'],
             'css_framework' => ['nullable', 'in:css,tailwind'],

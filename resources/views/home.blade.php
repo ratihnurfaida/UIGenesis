@@ -39,9 +39,9 @@
         <a href="#palet" class="btn btn-ghost btn-lg">Lihat Galeri</a>
       </div>
       <div class="hero-meta">
-        <div><strong>5</strong>Template website</div>
-        <div><strong>8+</strong>Preset palet</div>
-        <div><strong>WCAG</strong>Cek kontras otomatis</div>
+        <div><strong>17</strong>Template website</div>
+        <div><strong>8</strong>Preset palet</div>
+        <div><strong>AA/AAA</strong>Hasil cek kontras</div>
       </div>
     </div>
 
@@ -78,15 +78,15 @@
     <div class="section-head">
       <span class="eyebrow">Fitur</span>
       <h2>Semua yang Anda butuhkan untuk eksplorasi visual</h2>
-      <p>Dari memilih warna sampai mengekspor kode tanpa perlu membuka software desain.</p>
+      <p>Buat palet, susun mockup, simpan proyek, lalu ekspor hasilnya.</p>
     </div>
     <div class="feature-grid">
       <div class="feature"><div class="ic" style="background:#efeaff;color:#6d4aff"><i data-icon="palette"></i></div><h3>Generator Palet Cerdas</h3><p>Buat palet otomatis berdasarkan harmoni warna: analog, komplementer, triadik, split, atau monokrom. Kunci warna favorit Anda.</p></div>
-      <div class="feature"><div class="ic" style="background:#e5f8f5;color:#00a891"><i data-icon="layout"></i></div><h3>Mockup UI Instan</h3><p>Lihat palet diterapkan langsung pada 5 jenis website lengkap dengan navigasi, hero, kartu, harga, dan footer.</p></div>
-      <div class="feature"><div class="ic" style="background:#fff0eb;color:#ff7a59"><i data-icon="contrast"></i></div><h3>Cek Kontras WCAG</h3><p>Setiap kombinasi warna dihitung rasio kontrasnya, sehingga desain tetap mudah dibaca dan aksesibel.</p></div>
-      <div class="feature"><div class="ic" style="background:#fff6df;color:#c98a00"><i data-icon="desktop"></i></div><h3>Pratinjau Responsif</h3><p>Ganti tampilan desktop, tablet, dan mobile untuk memastikan layout tetap rapi di semua ukuran layar.</p></div>
-      <div class="feature"><div class="ic" style="background:#e8f1ff;color:#2563eb"><i data-icon="code"></i></div><h3>Ekspor Kode</h3><p>Unduh mockup sebagai file HTML siap pakai, atau salin palet dalam format CSS variables, Tailwind, dan JSON.</p></div>
-      <div class="feature"><div class="ic" style="background:#ffe9f3;color:#db2777"><i data-icon="folder"></i></div><h3>Kelola Proyek</h3><p>Simpan setiap eksplorasi sebagai proyek, cari, filter, dan buka kembali kapan saja dari dashboard.</p></div>
+      <div class="feature"><div class="ic" style="background:#e5f8f5;color:#00a891"><i data-icon="layout"></i></div><h3>Template &amp; Mockup AI</h3><p>Pilih dari 17 template atau isi kebutuhan aplikasi agar AI menyusun halaman berdasarkan kategori, fitur, dan halaman pilihan Anda.</p></div>
+      <div class="feature"><div class="ic" style="background:#fff0eb;color:#ff7a59"><i data-icon="contrast"></i></div><h3>Periksa Kontras Warna</h3><p>Di editor mockup, lihat rasio beberapa pasangan warna teks dan latar beserta hasil seperti AA, AAA, atau belum memenuhi.</p></div>
+      <div class="feature"><div class="ic" style="background:#fff6df;color:#c98a00"><i data-icon="desktop"></i></div><h3>Pratinjau Ukuran Layar</h3><p>Lihat mockup dalam tampilan desktop, tablet, atau mobile langsung dari generator.</p></div>
+      <div class="feature"><div class="ic" style="background:#e8f1ff;color:#2563eb"><i data-icon="code"></i></div><h3>Ekspor Proyek &amp; Kode Warna</h3><p>Unduh proyek sebagai ZIP HTML + CSS, React + Vite, Next.js, atau Laravel + Blade. Salin palet sebagai CSS variables, Tailwind, atau JSON.</p></div>
+      <div class="feature"><div class="ic" style="background:#ffe9f3;color:#db2777"><i data-icon="folder"></i></div><h3>Kelola Proyek</h3><p>Simpan proyek, cari berdasarkan nama, filter menurut template, lalu buka kembali dari dashboard.</p></div>
     </div>
   </div>
 </section>
@@ -113,16 +113,6 @@
       <p>Klik salah satu palet untuk langsung membukanya di generator.</p>
     </div>
     <div class="palette-grid" id="paletteGrid"></div>
-  </div>
-</section>
-
-<section class="section" id="mulai" style="padding-top:20px">
-  <div class="container">
-    <div class="cta-band">
-      <h2>Siap mewujudkan ide visual Anda?</h2>
-      <p>Buat akun gratis dan mulai ubah inspirasi warna menjadi rancangan website.</p>
-      <a href="{{ route('register') }}" class="btn btn-ghost btn-lg"><i data-icon="rocket"></i>Mulai Gratis</a>
-    </div>
   </div>
 </section>
 

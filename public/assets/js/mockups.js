@@ -194,6 +194,62 @@ const MOCKUP_CSS = `
 .mk-cta h2{font-size:38px;margin-bottom:12px}
 .mk-cta p{opacity:.85;margin-bottom:26px}
 .mk-cta .mk-btn{background:var(--on-p);color:var(--p);border-color:var(--on-p)}
+.mk-cta.cta-landing,.mk-cta.cta-poster{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:32px;text-align:left}
+.mk-cta.cta-landing h2,.mk-cta.cta-poster h2{grid-column:1;grid-row:1;margin:0}
+.mk-cta.cta-landing p,.mk-cta.cta-poster p{grid-column:1;grid-row:2;margin:12px 0 0}
+.mk-cta.cta-landing>.mk-btn,.mk-cta.cta-poster>.mk-btn{grid-column:2;grid-row:1 / span 2;justify-self:end;white-space:nowrap}
+.mk-cta.cta-landing{background:linear-gradient(110deg,var(--p),color-mix(in srgb,var(--p) 76%,var(--s)))}
+.mk-cta.cta-course{display:flex;flex-wrap:wrap;align-items:center;gap:14px 30px;text-align:left}
+.mk-cta.cta-course h2{flex:1 1 100%;margin:0}
+.mk-cta.cta-course p{flex:1 1 380px;margin:0}
+.mk-cta.cta-course>.mk-btn{flex:none;white-space:nowrap}
+.mk-cta.cta-portfolio{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 32px;text-align:left;border-radius:0;background:transparent;color:var(--tx);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:36px 12px}
+.mk-cta.cta-portfolio::before,.mk-cta.cta-portfolio::after{display:none}
+.mk-cta.cta-portfolio h2{grid-column:1;grid-row:1;margin:0}
+.mk-cta.cta-portfolio p{grid-column:1;grid-row:2;margin:8px 0 0}
+.mk-cta.cta-portfolio>.mk-btn{grid-column:2;grid-row:1 / span 2;justify-self:end;background:var(--p);color:var(--on-p);border-color:var(--p)}
+.mk-cta.cta-cafe,.mk-cta.cta-bistro{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 30px;text-align:left;background:var(--s);color:var(--tx);border-radius:calc(var(--r) + 28px) var(--r) var(--r) var(--r);border-left:6px solid var(--a)}
+.mk-cta.cta-cafe::before,.mk-cta.cta-cafe::after,.mk-cta.cta-bistro::before,.mk-cta.cta-bistro::after{display:none}
+.mk-cta.cta-cafe h2,.mk-cta.cta-bistro h2{grid-column:1;grid-row:1;margin:0}
+.mk-cta.cta-cafe p,.mk-cta.cta-bistro p{grid-column:1;grid-row:2;margin:8px 0 0}
+.mk-cta.cta-cafe>.mk-btn,.mk-cta.cta-bistro>.mk-btn{grid-column:2;grid-row:1 / span 2;justify-self:end;background:var(--p);color:var(--on-p);border-color:var(--p)}
+.mk-cta.cta-travel{display:flex;align-items:center;justify-content:space-between;gap:28px;text-align:left;background:linear-gradient(100deg,var(--p-soft),var(--s-soft));color:var(--tx);border:1px solid var(--border);border-radius:var(--r) 72px var(--r) var(--r);padding:38px 48px}
+.mk-cta.cta-travel::before,.mk-cta.cta-travel::after{display:none}
+.mk-cta.cta-travel h2{max-width:620px;margin:0}
+.mk-cta.cta-travel p{margin:8px 0 0}
+.mk-cta.cta-travel>.mk-btn{flex:none;background:var(--p);color:var(--on-p);border-color:var(--p)}
+.mk-cta.cta-editorial{display:flex;align-items:center;gap:28px;text-align:left;border-radius:0;background:transparent;color:var(--tx);border-left:3px solid var(--p);padding:20px 28px}
+.mk-cta.cta-editorial::before,.mk-cta.cta-editorial::after{display:none}
+.mk-cta.cta-editorial .mk-cta-copy{flex:1}
+.mk-cta.cta-editorial h2{margin:0 0 8px}
+.mk-cta.cta-editorial p{margin:0}
+.mk-cta.cta-editorial>.mk-btn{flex:none;background:var(--p);color:var(--on-p);border-color:var(--p)}
+.mk-cta.cta-gallery{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px 40px;text-align:left;background:var(--tx);color:var(--bg);border-radius:var(--r) 92px var(--r) var(--r);padding:50px 58px}
+.mk-cta.cta-gallery .mk-cta-copy{grid-column:1;grid-row:1 / span 2}
+.mk-cta.cta-gallery h2{margin:0;max-width:620px}
+.mk-cta.cta-gallery p{margin:8px 0 0}
+.mk-cta.cta-gallery>.mk-btn{grid-column:2;grid-row:1 / span 2;justify-self:end;background:var(--a);color:var(--tx);border-color:var(--a)}
+.mk-cta.cta-bistro{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 30px;text-align:left;background:var(--s);color:var(--tx);border-radius:var(--r);border-bottom:7px solid var(--a)}
+.mk-cta.cta-bistro::before,.mk-cta.cta-bistro::after{display:none}
+.mk-cta.cta-bistro .mk-cta-copy{grid-column:1;grid-row:1 / span 2}
+.mk-cta.cta-bistro h2{margin:0}
+.mk-cta.cta-bistro p{margin:8px 0 0}
+.mk-cta.cta-bistro>.mk-btn{grid-column:2;grid-row:1 / span 2;justify-self:end;background:var(--p);color:var(--on-p);border-color:var(--p)}
+.mk-cta.cta-calm{max-width:800px;margin-inline:auto;display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;background:var(--bg);color:var(--tx);border:1px solid var(--border);border-radius:calc(var(--r) + 28px);box-shadow:0 18px 42px -32px var(--p)}
+.mk-cta.cta-calm::before,.mk-cta.cta-calm::after{display:none}
+.mk-cta.cta-calm h2{margin:0}
+.mk-cta.cta-calm p{margin:0}
+.mk-cta.cta-calm>.mk-btn{background:var(--p);color:var(--on-p);border-color:var(--p)}
+.mk-cta.cta-poster{display:flex;flex-direction:column;align-items:flex-start;gap:16px;text-align:left;background:linear-gradient(112deg,var(--p) 0 70%,color-mix(in srgb,var(--a) 82%,var(--p)) 100%);border-radius:var(--r) 90px var(--r) var(--r);padding:54px}
+.mk-cta.cta-poster h2{margin:0;max-width:720px}
+.mk-cta.cta-poster p{margin:0;max-width:540px}
+.mk-cta.cta-poster h2{font-size:clamp(32px,5vw,54px);max-width:700px}
+.mk-cta.cta-hospitality{max-width:900px;margin-inline:auto;display:grid;grid-template-columns:1fr;justify-items:center;gap:14px;text-align:center;background:var(--bg);color:var(--tx);border:1px solid var(--border);border-radius:calc(var(--r) + 30px);padding:40px 56px}
+.mk-cta.cta-hospitality::before,.mk-cta.cta-hospitality::after{display:none}
+.mk-cta.cta-hospitality .mk-cta-copy{max-width:640px}
+.mk-cta.cta-hospitality h2{margin:0 0 8px}
+.mk-cta.cta-hospitality p{margin:0}
+.mk-cta.cta-hospitality>.mk-btn{background:var(--p);color:var(--on-p);border-color:var(--p)}
 .mk-foot{padding:44px 32px;border-top:1px solid var(--border);display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--muted)}
 .mk-foot nav{display:flex;gap:22px}
 .mk-input{flex:1;min-width:180px;padding:13px 16px;border-radius:var(--rb);border:1px solid var(--border);background:var(--card);color:var(--tx);font:inherit;font-size:14px}
@@ -459,6 +515,19 @@ const MOCKUP_CSS = `
   .mk-edu-library-cta{align-items:flex-start;flex-direction:column;padding:28px}
   .mk-svc{flex-wrap:wrap}
   .mk-svc p{flex-basis:100%;padding-left:58px}
+  .mk-cta.cta-landing,.mk-cta.cta-gallery,.mk-cta.cta-bistro,.mk-cta.cta-poster{grid-template-columns:1fr;gap:14px}
+  .mk-cta.cta-landing h2,.mk-cta.cta-gallery h2,.mk-cta.cta-bistro h2,.mk-cta.cta-poster h2,.mk-cta.cta-landing p,.mk-cta.cta-gallery p,.mk-cta.cta-bistro p,.mk-cta.cta-poster p,.mk-cta.cta-gallery .mk-cta-copy,.mk-cta.cta-bistro .mk-cta-copy{grid-column:1;grid-row:auto}
+  .mk-cta.cta-landing>.mk-btn,.mk-cta.cta-gallery>.mk-btn,.mk-cta.cta-bistro>.mk-btn,.mk-cta.cta-poster>.mk-btn{grid-column:1;grid-row:auto;justify-self:start}
+  .mk-cta.cta-course{align-items:flex-start;flex-direction:column}
+  .mk-cta.cta-course p{flex-basis:auto}
+  .mk-cta.cta-portfolio,.mk-cta.cta-editorial,.mk-cta.cta-travel{grid-template-columns:1fr;display:flex;align-items:flex-start;flex-direction:column;gap:16px}
+  .mk-cta.cta-portfolio h2,.mk-cta.cta-portfolio p{grid-column:1;grid-row:auto}
+  .mk-cta.cta-portfolio>.mk-btn,.mk-cta.cta-editorial>.mk-btn,.mk-cta.cta-travel>.mk-btn{align-self:flex-start}
+  .mk-cta.cta-cafe{grid-template-columns:1fr;gap:14px}
+  .mk-cta.cta-cafe h2,.mk-cta.cta-cafe p{grid-column:1;grid-row:auto}
+  .mk-cta.cta-cafe>.mk-btn{grid-column:1;grid-row:auto;justify-self:start}
+  .mk-cta.cta-calm{align-items:flex-start;text-align:left}
+  .mk-cta.cta-hospitality{justify-items:start;text-align:left;padding:30px}
 }
 @container (max-width:560px){
   .mk .w{padding:0 18px}
@@ -492,6 +561,50 @@ const MOCKUP_CSS = `
 .mk-template-flat .mk-edu-library-cta{background:var(--p-soft)}
 .mk-template-flat .mk-edu-cover>.mk-img{background-image:url('https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1800&q=85');filter:brightness(.56)}
 .mk-template-flat .mk-port h1 em{background:none;-webkit-text-fill-color:currentColor;color:var(--p)}
+.mk-kindergarten{--kid-forest:var(--p);--kid-cream:var(--bg);--kid-lilac:var(--s);--kid-leaf:var(--a);background:var(--kid-cream);color:var(--tx);overflow:hidden}
+.mk-kindergarten .mk-kid-hero{min-height:770px;background:var(--kid-forest);color:var(--kid-cream);padding:26px max(30px,calc((100% - 1160px)/2)) 0;position:relative;display:flex;flex-direction:column}
+.mk-kindergarten .mk-kid-nav{display:flex;align-items:center;justify-content:space-between;min-height:58px;position:relative;z-index:2}
+.mk-kindergarten .mk-kid-brand{display:flex;align-items:center;gap:10px;color:var(--kid-cream);font-family:"Comic Sans MS","Segoe Print",cursive;font-size:25px;font-weight:700}
+.mk-kindergarten .mk-kid-mark{width:34px;height:34px;color:var(--kid-lilac)}
+.mk-kindergarten .mk-kid-menu{width:58px;height:58px;background:var(--kid-cream);border:0;border-radius:15px;display:grid;place-content:center;gap:6px}
+.mk-kindergarten .mk-kid-menu i{width:27px;height:1px;background:var(--kid-forest);display:block}
+.mk-kindergarten .mk-kid-title{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding-top:42px;position:relative;z-index:1}
+.mk-kindergarten .mk-kid-title h1{font-family:"Brush Script MT","Segoe Print","Comic Sans MS",cursive;font-size:clamp(86px,13vw,174px);font-weight:700;line-height:.72;letter-spacing:-.07em;color:var(--kid-cream);margin:0;max-width:760px}
+.mk-kindergarten .mk-kid-bird{width:clamp(120px,20vw,250px);height:auto;color:var(--kid-lilac);margin:12px 40px 0 0;transform:rotate(-8deg)}
+.mk-kindergarten .mk-kid-intro{position:relative;z-index:1;margin:auto 0 22px;max-width:660px;font-size:clamp(20px,2.5vw,32px);line-height:1.28;letter-spacing:-.035em}
+.mk-kindergarten .mk-kid-hero-link{align-self:flex-start;position:relative;z-index:1;margin-bottom:28px;padding:16px 24px;border-radius:999px;background:var(--kid-leaf);color:var(--kid-forest);font-weight:800}
+.mk-kindergarten .mk-kid-hero-photo{height:320px;margin:0 -30px;background:url('https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=1800&q=85') center 38%/cover;position:relative}
+.mk-kindergarten .mk-kid-hero-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(32,45,23,.42),transparent 65%)}
+.mk-kindergarten .mk-kid-section{padding:100px max(30px,calc((100% - 1120px)/2));position:relative}
+.mk-kindergarten .mk-kid-section h2{font-family:"Brush Script MT","Segoe Print","Comic Sans MS",cursive;font-size:clamp(44px,7vw,82px);line-height:.95;letter-spacing:-.035em;margin:10px 0 18px}
+.mk-kindergarten .mk-kid-section .mk-kid-lead{font-size:18px;line-height:1.7;max-width:570px;color:var(--muted)}
+.mk-kindergarten .mk-kid-section .mk-head{margin-bottom:42px}
+.mk-kindergarten .mk-kid-about{display:grid;grid-template-columns:1fr .8fr;gap:50px;align-items:center;background:var(--kid-cream);min-height:560px}
+.mk-kindergarten .mk-kid-doodle{width:min(100%,300px);justify-self:center;color:var(--kid-lilac)}
+.mk-kindergarten .mk-kid-learning{background:#f1e8d4;padding-top:92px;padding-bottom:94px}
+.mk-kindergarten .mk-kid-learning-top{display:grid;grid-template-columns:1fr .8fr;gap:50px;align-items:center;margin-bottom:64px}
+.mk-kindergarten .mk-kid-learning-top h2{font-family:var(--font);font-weight:800;letter-spacing:-.055em;max-width:570px}
+.mk-kindergarten .mk-kid-planet{width:min(100%,210px);justify-self:center;color:var(--kid-lilac)}
+.mk-kindergarten .mk-kid-values{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.mk-kindergarten .mk-kid-values article{padding:25px 18px 0;border-top:1px solid rgba(32,45,23,.2)}
+.mk-kindergarten .mk-kid-values h3{font-size:19px;margin:0 0 12px}.mk-kindergarten .mk-kid-values p{font-size:14px;line-height:1.65;color:var(--muted)}
+.mk-kindergarten .mk-kid-rhythm{display:grid;grid-template-columns:.8fr 1.2fr;gap:56px;align-items:center}
+.mk-kindergarten .mk-kid-rhythm-photo{height:420px;border-radius:4px 140px 4px 4px;background:url('https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1200&q=85') center/cover}
+.mk-kindergarten .mk-kid-quote{background:#eee8d7;padding:88px max(30px,calc((100% - 1120px)/2));position:relative}
+.mk-kindergarten .mk-kid-quote h2{font-family:var(--font);font-size:clamp(28px,4vw,48px);letter-spacing:-.045em;margin-bottom:42px}
+.mk-kindergarten .mk-kid-testimonials{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.mk-kindergarten .mk-kid-testimonials article{padding-top:18px;border-top:1px solid rgba(32,45,23,.25)}
+.mk-kindergarten .mk-kid-testimonials b{font-size:12px;color:var(--p)}.mk-kindergarten .mk-kid-testimonials p{font-size:15px;line-height:1.7;margin:14px 0 20px}.mk-kindergarten .mk-kid-testimonials span{font-size:12px;font-weight:700}
+.mk-kindergarten .mk-kid-gallery-title{text-align:center;margin-bottom:34px}
+.mk-kindergarten .mk-kid-gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.mk-kindergarten .mk-kid-gallery .mk-img{height:260px;border-radius:0}.mk-kindergarten .mk-kid-gallery .mk-img:nth-child(1){background:url('https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=700&q=80') center/cover}.mk-kindergarten .mk-kid-gallery .mk-img:nth-child(2){background:url('https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=700&q=80') center/cover}.mk-kindergarten .mk-kid-gallery .mk-img:nth-child(3){background:url('https://images.unsplash.com/photo-1476231682828-37e571bc172f?auto=format&fit=crop&w=700&q=80') center/cover}.mk-kindergarten .mk-kid-gallery .mk-img:nth-child(4){background:url('https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=700&q=80') center/cover}
+.mk-kindergarten .mk-kid-contact{background:var(--kid-forest);color:var(--kid-cream);padding:72px;border-radius:34px;display:flex;align-items:center;justify-content:space-between;gap:28px}
+.mk-kindergarten .mk-kid-contact h2{max-width:700px}.mk-kindergarten .mk-kid-contact p{color:rgba(251,248,236,.78)}
+.mk-kindergarten .mk-kid-contact .mk-btn{background:var(--kid-leaf);color:var(--kid-forest);border-color:var(--kid-leaf)}
+.mk-kindergarten .mk-foot{background:var(--kid-cream);color:var(--kid-forest)}
+.mk-kindergarten .mk-kid-footer{background:var(--kid-cream);color:var(--kid-forest);padding:42px max(30px,calc((100% - 1120px)/2));display:flex;align-items:center;justify-content:space-between;gap:24px;border-top:1px solid rgba(32,45,23,.15)}
+.mk-kindergarten .mk-kid-footer nav{display:flex;gap:22px;flex-wrap:wrap}.mk-kindergarten .mk-kid-footer nav a{color:inherit;font-size:13px}.mk-kindergarten .mk-kid-footer small{color:var(--muted)}
+@media(max-width:760px){.mk-kindergarten .mk-kid-hero{min-height:690px;padding-left:22px;padding-right:22px}.mk-kindergarten .mk-kid-title{padding-top:66px}.mk-kindergarten .mk-kid-title h1{font-size:clamp(76px,19vw,130px)}.mk-kindergarten .mk-kid-bird{width:92px;margin:0}.mk-kindergarten .mk-kid-hero-photo{height:250px;margin-left:-22px;margin-right:-22px}.mk-kindergarten .mk-kid-section{padding:72px 22px}.mk-kindergarten .mk-kid-about,.mk-kindergarten .mk-kid-learning-top,.mk-kindergarten .mk-kid-rhythm{grid-template-columns:1fr;gap:24px}.mk-kindergarten .mk-kid-values,.mk-kindergarten .mk-kid-testimonials{grid-template-columns:1fr}.mk-kindergarten .mk-kid-gallery{grid-template-columns:repeat(2,1fr)}.mk-kindergarten .mk-kid-gallery .mk-img{height:180px}.mk-kindergarten .mk-kid-contact{padding:32px;align-items:flex-start;flex-direction:column}.mk-kindergarten .mk-kid-footer{align-items:flex-start;flex-direction:column;padding:36px 22px}}
 `;
 
 /* ---------- Shared fragments ---------- */
@@ -567,7 +680,7 @@ ${mkNav(b, ['Produk', 'Fitur', 'Harga', 'Blog'], '<a class="mk-btn ghost sm">Mas
     <div class="mk-card mk-price"><div><h3>Bisnis</h3><p class="mk-muted">Untuk perusahaan</p></div><div class="amt">Rp499rb<small>/bulan</small></div><ul><li>SSO &amp; audit log</li><li>Penyimpanan 1 TB</li><li>Manajer akun</li></ul><a class="mk-btn ghost">Hubungi Sales</a></div>
   </div>
 </div></section>
-<section class="mk-sec"><div class="w"><div class="mk-cta"><h2>Siap memulai perjalanan Anda?</h2><p>Bergabung dengan ribuan tim yang sudah tumbuh bersama ${esc(b)}.</p><a class="mk-btn">Daftar Sekarang</a></div></div></section>
+<section class="mk-sec"><div class="w"><div class="mk-cta cta-landing"><h2>Siap memulai perjalanan Anda?</h2><p>Bergabung dengan ribuan tim yang sudah tumbuh bersama ${esc(b)}.</p><a class="mk-btn">Daftar Sekarang</a></div></div></section>
 ${mkFoot(b, st.logo)}`
   },
 
@@ -651,7 +764,7 @@ ${mkNav(b, ['Karya', 'Layanan', 'Tentang', 'Kontak'], '<a class="mk-btn sm">Hubu
   <div class="mk-svc"><span class="n">02</span><h3>Design System</h3><p>Membangun komponen dan pedoman agar tim bisa bergerak cepat dan konsisten.</p></div>
   <div class="mk-svc"><span class="n">03</span><h3>Branding &amp; Web</h3><p>Identitas visual dan website yang menyampaikan cerita brand dengan jelas.</p></div>
 </div></section>
-<section class="w" style="padding-bottom:80px"><div class="mk-cta"><h2>Punya ide proyek? Mari ngobrol.</h2><p>Saya biasanya membalas dalam 24 jam.</p><a class="mk-btn">halo@${esc(b.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'studio')}.id</a></div></section>
+<section class="w" style="padding-bottom:80px"><div class="mk-cta cta-portfolio"><h2>Punya ide proyek? Mari ngobrol.</h2><p>Saya biasanya membalas dalam 24 jam.</p><a class="mk-btn">halo@${esc(b.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'studio')}.id</a></div></section>
 ${mkFoot(b, st.logo)}`
   },
 
@@ -696,7 +809,7 @@ ${mkNav(b, ['Menu', 'Cerita Kami', 'Lokasi', 'Kontak'], '<a class="mk-btn sm">Pe
   <section class="mk-banner"><div><span class="mk-badge"><i></i>Diseduh segar setiap hari</span><h1>Tempat singgah untuk rasa yang istimewa.</h1><p class="mk-muted">Nikmati kopi pilihan dan hidangan rumahan di suasana yang nyaman.</p><div class="mk-row" style="margin-top:24px"><a class="mk-btn">Lihat Menu</a><a class="mk-btn ghost">Temukan Lokasi</a></div></div><div class="mk-img v3 photo-cafe"></div></section>
   <div class="mk-head" style="padding:42px 0 20px"><span class="eb">Menu favorit</span><h2>Diracik dengan sepenuh hati</h2></div>
   <div class="mk-g3"><article class="mk-card"><div class="mk-img photo-cafe"></div><span class="mk-chip">Kopi</span><h3>Es Kopi Gula Aren</h3><p class="mk-muted">Espresso, susu segar, gula aren.</p><strong>Rp28.000</strong></article><article class="mk-card"><div class="mk-img v2 photo-cafe"></div><span class="mk-chip">Non-kopi</span><h3>Matcha Cream</h3><p class="mk-muted">Matcha pilihan dengan krim lembut.</p><strong>Rp32.000</strong></article><article class="mk-card"><div class="mk-img v4 photo-cafe"></div><span class="mk-chip">Pastry</span><h3>Croissant Butter</h3><p class="mk-muted">Dipanggang segar setiap pagi.</p><strong>Rp24.000</strong></article></div>
-  <section class="mk-sec"><div class="mk-cta"><h2>Temukan meja favorit Anda</h2><p>Kami tunggu kunjungan Anda hari ini.</p><a class="mk-btn">Pesan Meja</a></div></section>
+  <section class="mk-sec"><div class="mk-cta cta-cafe"><h2>Temukan meja favorit Anda</h2><p>Kami tunggu kunjungan Anda hari ini.</p><a class="mk-btn">Pesan Meja</a></div></section>
 </div>${mkFoot(b, st.logo)}`
   },
 
@@ -717,7 +830,7 @@ ${mkFoot(b, st.logo)}`
 ${mkNav(b, ['Program', 'Pengajar', 'Cerita Alumni', 'Tentang'], '<a class="mk-btn sm">Daftar Sekarang</a>', st.logo)}
 <section class="mk-edu-cover"><div class="mk-img photo-classroom"></div><div class="mk-edu-copy"><span class="mk-chip">Penerimaan peserta baru</span><h1>Belajar hari ini. Buka peluang esok.</h1><p>Program belajar terarah, mentor berpengalaman, dan komunitas yang selalu mendukung.</p><div class="mk-row"><a class="mk-btn">Jelajahi Program</a><a class="mk-btn ghost">Lihat Jadwal</a></div><div class="mk-edu-proof"><span><b>12 rb+</b> alumni</span><span><b>40+</b> program</span><span><b>4,9/5</b> kepuasan</span></div></div></section>
 <section class="w mk-edu-section"><div class="mk-head"><span class="eb">Belajar bersama kami</span><h2>Program unggulan</h2><p>Pilih jalur belajar yang sesuai dengan tujuanmu.</p></div><div class="mk-g3"><article class="mk-card"><div class="mk-img photo-classroom"></div><span class="mk-chip">12 minggu</span><h3>Persiapan Akademik</h3><p>Kelas terstruktur dengan tutor dan latihan mingguan.</p><a class="mk-btn ghost">Lihat program</a></article><article class="mk-card"><div class="mk-img photo-office"></div><span class="mk-chip">8 minggu</span><h3>Keterampilan Digital</h3><p>Bangun kemampuan praktis untuk dunia kerja.</p><a class="mk-btn ghost">Lihat program</a></article><article class="mk-card"><div class="mk-img photo-cafe"></div><span class="mk-chip">6 minggu</span><h3>Bahasa &amp; Komunikasi</h3><p>Belajar lebih percaya diri melalui praktik langsung.</p><a class="mk-btn ghost">Lihat program</a></article></div></section>
-<section class="w"><div class="mk-cta"><h2>Temukan cara belajar yang cocok untukmu</h2><p>Tim kami siap membantu memilih program.</p><a class="mk-btn">Konsultasi Gratis</a></div></section>
+<section class="w"><div class="mk-cta cta-course"><h2>Temukan cara belajar yang cocok untukmu</h2><p>Tim kami siap membantu memilih program.</p><a class="mk-btn">Konsultasi Gratis</a></div></section>
 </div>`
   },
 
@@ -751,7 +864,7 @@ ${mkNav(b, ['Koleksi', 'Program', 'Ruang Baca', 'Tentang'], '<a class="mk-btn sm
 ${mkNav(b, ['Destinasi', 'Paket Wisata', 'Cerita', 'Bantuan'], '<a class="mk-btn sm">Rencanakan Trip</a>', st.logo)}
 <div class="w"><section class="mk-banner"><div><span class="mk-badge"><i></i>Temukan perjalananmu</span><h1>Jelajahi tempat baru, ciptakan cerita.</h1><p class="mk-muted">Inspirasi destinasi dan perjalanan pilihan untuk liburan yang lebih berkesan.</p><div class="mk-row" style="margin-top:24px"><a class="mk-btn">Cari Destinasi</a><a class="mk-btn ghost">Lihat Paket</a></div></div><div class="mk-img v4 photo-travel"></div></section>
   <div class="mk-head" style="padding:42px 0 20px"><span class="eb">Pilihan untukmu</span><h2>Destinasi yang sedang populer</h2></div><div class="mk-g3"><article class="mk-card"><div class="mk-img photo-travel"></div><span class="mk-chip">Bali</span><h3>Liburan tropis di Ubud</h3><p class="mk-muted">3 hari 2 malam · Mulai dari</p><strong>Rp1.250.000</strong></article><article class="mk-card"><div class="mk-img v2 photo-travel"></div><span class="mk-chip">Yogyakarta</span><h3>Jelajah budaya dan alam</h3><p class="mk-muted">2 hari 1 malam · Mulai dari</p><strong>Rp850.000</strong></article><article class="mk-card"><div class="mk-img v3 photo-travel"></div><span class="mk-chip">Lombok</span><h3>Pantai dan bukit yang indah</h3><p class="mk-muted">4 hari 3 malam · Mulai dari</p><strong>Rp1.800.000</strong></article></div>
-<section class="mk-sec"><div class="mk-cta"><h2>Perjalanan berikutnya dimulai di sini</h2><p>Pilih destinasi dan sesuaikan rencana liburan Anda.</p><a class="mk-btn">Mulai Rencanakan</a></div></section></div>${mkFoot(b, st.logo)}`
+<section class="mk-sec"><div class="mk-cta cta-travel"><div><h2>Perjalanan berikutnya dimulai di sini</h2><p>Pilih destinasi dan sesuaikan rencana liburan Anda.</p></div><a class="mk-btn">Mulai Rencanakan</a></div></section></div>${mkFoot(b, st.logo)}`
   },
 
   beauty: makeVariedTemplate({
@@ -814,7 +927,27 @@ ${mkNav(b, ['Destinasi', 'Paket Wisata', 'Cerita', 'Bantuan'], '<a class="mk-btn
     cardLabel: 'Fasilitas & kamar',
     itemDetails: ['Kamar dengan area duduk dan pilihan tempat tidur king atau twin.', 'Ruang lebih luas untuk menginap bersama keluarga.', 'Sarapan dengan menu lokal yang disajikan setiap pagi.', 'Area bersama untuk beristirahat setelah perjalanan.'],
     items: ['Kamar deluxe', 'Suite keluarga', 'Sarapan lokal', 'Ruang santai']
-  })
+  }),
+  kindergarten: {
+    label: 'TK & Prasekolah', icon: 'book', url: 'prasekolah',
+    colors: { primary: '#202d17', secondary: '#c9b2f5', accent: '#d4edaa', background: '#fbf8ec', text: '#202d17' },
+    topic: 'Belajar sambil bermain', photo: 'photo-classroom',
+    pages: ['Home', 'Program', 'Kegiatan', 'Guru', 'Pendaftaran'],
+    items: ['Kelompok bermain', 'Kelas prasekolah', 'Seni & eksplorasi'],
+    itemDetails: ['Aktivitas sensorik, cerita, dan permainan untuk mengenal lingkungan dengan aman.', 'Kegiatan awal membaca, berhitung, dan bekerja sama lewat pengalaman sehari-hari.', 'Ruang untuk menggambar, bergerak, berkebun, dan mencoba hal baru.'],
+    render: (b, st = {}) => `
+<div class="mk-kindergarten"><main>
+<section class="mk-kid-hero"><header class="mk-kid-nav"><div class="mk-kid-brand"><svg class="mk-kid-mark" viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M7 8c13 1 20 8 19 20C14 27 7 21 7 8Zm34-1C29 9 23 17 25 29 36 27 42 20 41 7ZM14 37c4-7 10-10 18-9-2 8-8 12-18 9Z"/></svg><span>${esc(b)}</span></div><button class="mk-kid-menu" aria-label="Menu"><i></i><i></i><i></i></button></header>
+<div class="mk-kid-title"><h1>Little<br>Blooms</h1><svg class="mk-kid-bird" viewBox="0 0 220 180" aria-hidden="true"><path fill="currentColor" d="M18 44c36-27 71-29 105-11 21 11 36 9 57-5-7 26-21 42-45 48 21 14 31 32 30 56-21-16-42-21-65-14-20 7-42 7-63 0 22-8 35-20 42-36-26 10-48 8-68-5 22-2 39-10 50-23-17 1-32-2-43-10Z"/><path d="M87 52c11 9 20 14 31 16m-34-2c9 8 15 13 23 15m-18 2c7 6 12 9 17 10m33-29c8 7 15 10 22 10m-21 2c7 5 11 8 15 13" fill="none" stroke="#493b5f" stroke-width="3" stroke-linecap="round"/><circle cx="148" cy="42" r="2.5" fill="#493b5f"/></svg></div>
+<p class="mk-kid-intro">Dunia penuh keajaiban, kreativitas, dan tumbuh kembang yang hangat menanti si kecil di ${esc(b)}.</p><a href="#" class="mk-kid-hero-link">Kenali dunia kami</a><div class="mk-kid-hero-photo" role="img" aria-label="Anak bermain di alam terbuka"></div></section>
+<section class="mk-kid-section mk-kid-about"><div><span class="eb">Tentang ${esc(b)}</span><h2>A place to grow, with care.</h2><p class="mk-kid-lead">Setiap anak punya rasa ingin tahu dan cara bertumbuh yang unik. Kami menyediakan ruang yang hangat untuk bermain, mengenal alam, dan membangun pertemanan.</p></div><svg class="mk-kid-doodle" viewBox="0 0 240 300" aria-hidden="true"><path d="M120 35 42 173h156L120 35Zm-39 70h78m-98 35h118m-139 34h160m-119 0-12 55m73-55 12 55M91 227h58" fill="none" stroke="#313a27" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 173c45 16 111 16 156 0" fill="none" stroke="#c9b2f5" stroke-width="34" stroke-linecap="round" opacity=".8"/><path d="M120 36c-7 8-7 16 0 22 7-6 7-14 0-22Z" fill="#d4edaa"/></svg></section>
+<section class="mk-kid-section mk-kid-learning"><div class="mk-kid-learning-top"><div><span class="eb">Program belajar</span><h2>Learning Through Joyful Discovery</h2><p class="mk-kid-lead">Kami memadukan kegiatan terarah dengan waktu bermain bebas yang imajinatif. Anak belajar mengenali emosi, bersosialisasi, dan mengembangkan rasa ingin tahunya.</p></div><svg class="mk-kid-planet" viewBox="0 0 220 190" aria-hidden="true"><circle cx="106" cy="90" r="57" fill="currentColor"/><ellipse cx="106" cy="91" rx="92" ry="25" fill="none" stroke="#b6a58a" stroke-width="12" transform="rotate(-18 106 91)"/><path d="M85 160v20m20-14v20m20-25v18" stroke="#b6a58a" stroke-width="3"/><circle cx="85" cy="181" r="5" fill="currentColor"/><circle cx="105" cy="187" r="5" fill="currentColor"/><circle cx="125" cy="179" r="5" fill="currentColor"/></svg></div><div class="mk-kid-values"><article><h3>Creative Expression</h3><p>Seni, musik, dan cerita untuk menyalakan imajinasi dan membangun keterampilan sosial.</p></article><article><h3>Play-Based Academics</h3><p>Mengenal huruf dan angka melalui permainan yang menyenangkan dan sesuai tahap tumbuh kembang.</p></article><article><h3>Nature Connection</h3><p>Menjelajah alam untuk menumbuhkan keberanian, kepedulian, dan rasa ingin tahu.</p></article></div></section>
+<section class="mk-kid-section mk-kid-rhythm"><div><span class="eb">Kegiatan sehari-hari</span><h2>The Rhythm of Our Day</h2><p class="mk-kid-lead">Dari lagu pembuka hingga petualangan di taman, hari-hari diisi dengan tawa dan kegiatan belajar. Ada waktu aktif dan waktu tenang agar anak merasa nyaman.</p></div><div class="mk-kid-rhythm-photo"></div></section>
+<section class="mk-kid-quote"><h2>What Our Families Say</h2><div class="mk-kid-testimonials"><article><b>01</b><p>“Tempat yang hangat. Anak kami tumbuh percaya diri dan menemukan hal-hal yang ia sukai.”</p><span>Keluarga ${esc(b)}</span></article><article><b>02</b><p>“Para guru merawat setiap proses dengan perhatian dan membuat anak merasa aman untuk mencoba.”</p><span>Orang tua murid</span></article><article><b>03</b><p>“Setiap hari selalu ada cerita baru tentang hal yang dipelajari dan teman yang ditemui.”</p><span>Keluarga ${esc(b)}</span></article></div></section>
+<section class="mk-kid-section"><div class="mk-kid-gallery-title"><span class="eb">Keseharian kami</span><h2>A Sneak Peek into Our World</h2></div><div class="mk-kid-gallery"><div class="mk-img"></div><div class="mk-img"></div><div class="mk-img"></div><div class="mk-img"></div></div></section>
+<section class="mk-kid-section"><div class="mk-kid-contact"><div><h2>Ready to Start the Journey?</h2><p>Kenali program dan suasana belajar kami lebih dekat.</p></div><a class="mk-btn">Jadwalkan kunjungan</a></div></section>
+</main><footer class="mk-kid-footer"><div class="mk-kid-brand"><svg class="mk-kid-mark" viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M7 8c13 1 20 8 19 20C14 27 7 21 7 8Zm34-1C29 9 23 17 25 29 36 27 42 20 41 7ZM14 37c4-7 10-10 18-9-2 8-8 12-18 9Z"/></svg><span>${esc(b)}</span></div><nav>${['Program', 'Kegiatan', 'Guru', 'Kontak'].map(x => `<a>${x}</a>`).join('')}</nav><small>© ${new Date().getFullYear()} ${esc(b)}</small></footer></div>`
+  }
 };
 
 const TEMPLATE_PAGE_MAP = {
@@ -828,7 +961,8 @@ const TEMPLATE_PAGE_MAP = {
   academy: ['Home', 'Program', 'Pengajar', 'Alumni', 'Kontak'],
   classroom: ['Home', 'Kelas', 'Jadwal', 'Pengajar', 'Tentang'],
   library: ['Home', 'Koleksi', 'Program', 'Ruang Baca', 'Tentang'],
-  travel: ['Home', 'Destinasi', 'Paket Wisata', 'Cerita', 'Bantuan']
+  travel: ['Home', 'Destinasi', 'Paket Wisata', 'Cerita', 'Bantuan'],
+  kindergarten: ['Home', 'Program', 'Kegiatan', 'Guru', 'Pendaftaran']
 };
 Object.entries(TEMPLATE_PAGE_MAP).forEach(([key, pages]) => { TEMPLATES[key].pages = pages; });
 
@@ -858,7 +992,7 @@ function makeVariedTemplate(config) {
         hero = `<section class="w mk-hotel-hero"><div class="mk-hotel-copy"><span class="mk-chip">${esc(config.topic)}</span><h1>${esc(config.headline)}</h1><p>Temukan kamar nyaman, fasilitas lengkap, dan suasana yang membuat waktu istirahat terasa istimewa.</p>${actions}</div><div class="mk-hotel-visual"><div class="mk-img ${config.photo}"></div><div class="mk-hotel-search"><span><b>Check-in</b>Pilih tanggal</span><span><b>Tamu</b>2 orang</span><a class="mk-btn sm">Cari kamar</a></div></div></section>`;
         showcase = `<section class="mk-sec alt"><div class="w"><div class="mk-head"><span class="eb">Kenali penginapan</span><h2>Ruang untuk beristirahat</h2><p>Pilihan kamar dan fasilitas untuk menemani perjalananmu.</p></div><div class="mk-g3">${cards}</div></div></section>`;
       }
-      return `${mkNav(brand, config.pages.slice(1, 4), `<a class="mk-btn sm">${esc(config.pages[4])}</a>`, st.logo)}${hero}${showcase}<section class="mk-sec"><div class="w"><div class="mk-cta"><h2>Mulai menjelajah bersama ${esc(brand)}</h2><p>Pilih halaman yang ingin kamu lihat untuk mengetahui layanan dan informasi selengkapnya.</p><a class="mk-btn">${esc(config.pages[4])}</a></div></div></section>${mkFoot(brand, st.logo)}`;
+      return `${mkNav(brand, config.pages.slice(1, 4), `<a class="mk-btn sm">${esc(config.pages[4])}</a>`, st.logo)}${hero}${showcase}<section class="mk-sec"><div class="w"><div class="mk-cta cta-${config.layout}"><div class="mk-cta-copy"><h2>Mulai menjelajah bersama ${esc(brand)}</h2><p>Pilih halaman yang ingin kamu lihat untuk mengetahui layanan dan informasi selengkapnya.</p></div><a class="mk-btn">${esc(config.pages[4])}</a></div></div></section>${mkFoot(brand, st.logo)}`;
     }
   };
 }

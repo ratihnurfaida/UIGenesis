@@ -506,13 +506,14 @@
     restaurant: 'Situs restoran dengan menu, cerita dapur, reservasi, dan informasi lokasi.',
     wellness: 'Studio wellness dengan katalog kelas, jadwal, instruktur, dan paket keanggotaan.',
     event: 'Situs acara dengan agenda, pembicara, tiket, dan informasi kunjungan.',
-    hotel: 'Situs penginapan dengan pilihan kamar, fasilitas, penawaran, dan reservasi.'
+    hotel: 'Situs penginapan dengan pilihan kamar, fasilitas, penawaran, dan reservasi.',
+    kindergarten: 'Situs TK ceria dengan program belajar, kegiatan, guru, dan info pendaftaran.'
   };
   const templateCategories = {
     landing: 'Bisnis', ecommerce: 'Toko online', portfolio: 'Portofolio', blog: 'Konten', saas: 'Aplikasi',
     cafe: 'Makanan & minuman', restaurant: 'Makanan & minuman', beauty: 'Toko online', hotel: 'Penginapan',
     course: 'Pendidikan', academy: 'Pendidikan', classroom: 'Pendidikan', library: 'Pendidikan',
-    travel: 'Travel', architecture: 'Portofolio', wellness: 'Kesehatan', event: 'Acara'
+    travel: 'Travel', architecture: 'Portofolio', wellness: 'Kesehatan', event: 'Acara', kindergarten: 'Pendidikan'
   };
   const templateFilterOptions = ['Semua', ...new Set(Object.values(templateCategories))];
   $('#templateFilterList').innerHTML = templateFilterOptions.map((category, index) => `<button class="template-filter${index === 0 ? ' is-active' : ''}" type="button" data-template-filter="${escapeHtml(category)}" aria-pressed="${index === 0}">${escapeHtml(category)}</button>`).join('');
@@ -522,7 +523,7 @@
     course: ['education', 'modern'], academy: ['education', 'elegant'], classroom: ['education', 'playful'],
     library: ['education', 'elegant'], travel: ['content', 'natural'], beauty: ['commerce', 'elegant'],
     architecture: ['portfolio', 'minimal'], restaurant: ['food', 'natural'], wellness: ['education', 'natural'],
-    event: ['content', 'playful'], hotel: ['commerce', 'elegant']
+    event: ['content', 'playful'], hotel: ['commerce', 'elegant'], kindergarten: ['education', 'playful']
   };
   $('#templateChoiceGrid').innerHTML = Object.entries(TEMPLATES).map(([key, template], index) => `
     <article class="template-choice-card" data-template-key="${escapeHtml(key)}" data-template-category="${escapeHtml(templateCategories[key] || 'Bisnis')}">
