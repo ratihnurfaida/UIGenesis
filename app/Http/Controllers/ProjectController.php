@@ -20,16 +20,18 @@ class ProjectController
     public function store(Request $request): JsonResponse
     {
         $payload = $this->validatedPayload($request);
+        $draftId = $request->validate(['draft_id' => ['nullable', 'integer', 'min:1']])['draft_id'] ?? null;
         $projectId = $payload['project_id'] ?? null;
         unset($payload['project_id']);
-        $project = $this->persist($request, $payload, $projectId);
+        $project = $this->persist($request, $payload, $projectId, $draftId);
         return response()->json(['project' => $project], 201);
     }
 
     public function update(Request $request, string $project): JsonResponse
     {
         $payload = $this->validatedPayload($request);
-        $saved = $this->persist($request, $payload, $project);
+        $draftId = $request->validate(['draft_id' => ['nullable', 'integer', 'min:1']])['draft_id'] ?? null;
+        $saved = $this->persist($request, $payload, $project, $draftId);
         return response()->json(['project' => $saved]);
     }
 
@@ -106,7 +108,7 @@ class ProjectController
         return $input;
     }
 
-    private function persist(Request $request, array $payload, ?string $projectId = null): array
+    private function persist(Request $request, array $payload, ?string $projectId = null, ?int $draftId = null): array
     {
         $userId = $this->userId($request);
         $now = now();
@@ -127,7 +129,7 @@ class ProjectController
             ]);
         }
 
-        return DB::transaction(function () use ($payload, $app, $categoryCode, $categoryId, $styleId, $typeId, $fontId, $userId, $projectId, $now): array {
+        return DB::transaction(function () use ($payload, $app, $categoryCode, $categoryId, $styleId, $typeId, $fontId, $userId, $projectId, $draftId, $now): array {
             $projectRow = [
                 'user_id' => $userId,
                 'app_category_id' => $categoryId,
@@ -188,6 +190,10 @@ class ProjectController
                 'metadata' => json_encode(['name' => $payload['name'], 'version' => $version], JSON_UNESCAPED_UNICODE),
                 'created_at' => $now,
             ]);
+
+            if ($draftId) {
+                DB::table('user_drafts')->where('id', $draftId)->where('user_id', $userId)->delete();
+            }
 
             return $snapshot;
         });
@@ -317,4 +323,5 @@ class ProjectController
     {
         return (string) $request->session()->get('uig_user_id', '');
     }
+
 }

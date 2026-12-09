@@ -1,4 +1,5 @@
 /vendor
+/node_modules/
 /.env
 /.phpunit.cache
 /bootstrap/cache/*.php
@@ -12,3 +13,4 @@
 /public/build
 /public/hot
 /public/generated-ai/
+/public/uploads/

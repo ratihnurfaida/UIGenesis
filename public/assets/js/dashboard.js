@@ -12,6 +12,19 @@
   $('#view-generator').insertBefore($('#methodSection'), $('#flowSteps'));
   const endpoints = window.UIGENESIS_ENDPOINTS || {};
   const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+  async function uploadUserImage(file, filename = file.name || 'image.webp') {
+    if (!endpoints.imageUpload) throw new Error('Endpoint penyimpanan gambar belum tersedia.');
+    const body = new FormData();
+    body.append('image', file, filename);
+    const response = await fetch(endpoints.imageUpload, {
+      method: 'POST',
+      headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+      body,
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.url) throw new Error(result.message || 'Gambar gagal disimpan. Coba lagi.');
+    return result.url;
+  }
 
   function updateMockupQuota(used, limit) {
     quotaEl.dataset.used = used;
@@ -38,16 +51,80 @@
   let activeDraftId = null;
   let draftEntries = Array.isArray(window.UIGENESIS_DRAFTS) ? window.UIGENESIS_DRAFTS : [];
   let draftContext = 0;
+  const draftIdsByContext = new Map([[draftContext, null]]);
+  const pendingDraftSaves = new Map();
+  const draftRecoveryKey = `uig_draft_${window.UIGENESIS_USER_ID}`;
+  const recoveredDraft = Store.get(draftRecoveryKey, null) || Store.get('uig_draft', null);
+  const recoveredDraftId = recoveredDraft && typeof recoveredDraft === 'object'
+    ? (Number(recoveredDraft.draft_id) || -Date.now()) : null;
+  const localDraftIdsByContext = new Map([[draftContext, recoveredDraftId && recoveredDraftId < 0 ? recoveredDraftId : null]]);
+  if (recoveredDraft && typeof recoveredDraft === 'object') {
+    const recoveredEntry = { ...recoveredDraft, draft_id: recoveredDraftId, local_recovery: true };
+    draftEntries = [recoveredEntry, ...draftEntries.filter(item => Number(item.draft_id) !== recoveredDraftId)];
+    Store.set(draftRecoveryKey, recoveredEntry);
+    Store.remove('uig_draft');
+  }
   let savedFlowStep = null;
   state.locks = state.locks || {};
   state.logo = state.logo || null;
   let editingId = null;
   if (editingId && !/^PRJ-[0-9]{6,}$/.test(String(editingId))) editingId = null;
   if (state.paletteId && !/^PAL-[0-9]{6,}$/.test(String(state.paletteId))) state.paletteId = null;
-  let device = 'desktop';
+  const savedDefaultDevice = Store.get('uig_default_device', 'desktop');
+  let device = ['desktop', 'tablet', 'mobile'].includes(savedDefaultDevice) ? savedDefaultDevice : 'desktop';
   let codeFmt = 'css';
 
   let draftSaveTimer = null;
+  let draftSaveQueue = Promise.resolve();
+  const setDraftSaveStatus = (message, stateName = 'saved') => {
+    const status = $('#draftSaveStatus');
+    if (!status) return;
+    status.hidden = !message;
+    status.textContent = message;
+    status.dataset.state = stateName;
+  };
+
+  const persistQueuedDrafts = () => {
+    draftSaveQueue = draftSaveQueue.then(async () => {
+      while (pendingDraftSaves.size) {
+        const [context, job] = pendingDraftSaves.entries().next().value;
+        pendingDraftSaves.delete(context);
+        const targetDraftId = draftIdsByContext.get(context) || null;
+        try {
+          const response = await fetch(endpoints.draft, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+            body: JSON.stringify({ draft_id: targetDraftId, payload: job.payload }),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.message || 'Draft belum berhasil disinkronkan.');
+          const savedId = Number(result.draft_id);
+          draftIdsByContext.set(context, savedId);
+          if (context === draftContext) activeDraftId = savedId;
+          const entry = { draft_id: savedId, ...job.payload, local_recovery: false };
+          draftEntries = [...draftEntries.filter(item => Number(item.draft_id) !== savedId && !(context === draftContext && item.local_recovery)), entry];
+          localDraftIdsByContext.set(context, null);
+          renderDraftCard();
+          if (context === draftContext) {
+            Store.remove(draftRecoveryKey);
+            Store.remove('uig_draft');
+            setDraftSaveStatus('Draft tersimpan di akun Anda', 'saved');
+          }
+        } catch (error) {
+          const recoveredId = targetDraftId || localDraftIdsByContext.get(context) || -Date.now();
+          localDraftIdsByContext.set(context, recoveredId < 0 ? recoveredId : null);
+          const recoveryEntry = { draft_id: recoveredId, ...job.payload, local_recovery: true };
+          draftEntries = [...draftEntries.filter(item => Number(item.draft_id) !== recoveredId), recoveryEntry];
+          renderDraftCard();
+          Store.set(draftRecoveryKey, recoveryEntry);
+          if (context === draftContext) setDraftSaveStatus('Belum tersinkron. Perubahan disimpan sementara di browser.', 'error');
+          console.error('Draft autosave failed:', error);
+        }
+      }
+    }).catch(error => console.error('Draft save queue failed:', error));
+    return draftSaveQueue;
+  };
+
   const saveDraft = () => {
     const briefName = $('#appNameInput')?.value.trim() || '';
     const briefCategory = $('#appCategory')?.value || '';
@@ -77,29 +154,27 @@
       },
     };
     const draftPayload = JSON.parse(JSON.stringify(activeDraft));
-    const targetDraftId = activeDraftId;
     const contextAtSave = draftContext;
-    Store.set('uig_draft', activeDraft);
+    const currentLocalId = localDraftIdsByContext.get(contextAtSave);
+    const recoveryId = draftIdsByContext.get(contextAtSave) || activeDraftId || currentLocalId || -Date.now();
+    if (recoveryId < 0) localDraftIdsByContext.set(contextAtSave, recoveryId);
+    Store.set(draftRecoveryKey, { ...draftPayload, draft_id: recoveryId, local_recovery: true });
+    setDraftSaveStatus('Menyimpan draft…', 'saving');
     clearTimeout(draftSaveTimer);
-    draftSaveTimer = setTimeout(async () => {
-      if (!endpoints.draft) return;
-      try {
-        const response = await fetch(endpoints.draft, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
-          body: JSON.stringify({ draft_id: targetDraftId, payload: draftPayload }),
-        });
-        if (response.ok) {
-          const result = await response.json();
-          const savedId = result.draft_id;
-          if (contextAtSave === draftContext) activeDraftId = savedId;
-          const entry = { draft_id: savedId, ...draftPayload };
-          draftEntries = [...draftEntries.filter(item => Number(item.draft_id) !== Number(savedId)), entry];
-          renderDraftCard();
-          Store.remove('uig_draft');
-        }
-      } catch (_) { /* keep browser copy as offline recovery */ }
+    draftSaveTimer = setTimeout(() => {
+      pendingDraftSaves.set(contextAtSave, { payload: draftPayload });
+      void persistQueuedDrafts();
     }, 450);
+  };
+
+  const flushDraftSave = async () => {
+    if (draftSaveTimer) {
+      clearTimeout(draftSaveTimer);
+      draftSaveTimer = null;
+      if (activeDraft) pendingDraftSaves.set(draftContext, { payload: JSON.parse(JSON.stringify(activeDraft)) });
+    }
+    await persistQueuedDrafts();
+    return activeDraftId;
   };
 
   // Palette sent from landing page
@@ -119,7 +194,7 @@
     $('#userName').textContent = u.name;
     $('#userEmail').textContent = u.email;
     $('#userAvatar').textContent = (u.name || 'U').trim().charAt(0).toUpperCase();
-    $('#welcomeText').textContent = `Halo, ${u.name.split(' ')[0]}! 👋`;
+    $('#welcomeText').textContent = `Halo, ${u.name.split(' ')[0]}!`;
   }
   renderUser();
 
@@ -147,6 +222,7 @@
     if (requestedView === 'prototype') { location.hash = '#generator'; return; }
     const v = requestedView;
     const view = VIEWS[v] ? v : 'overview';
+    $('#menuBtn').hidden = view !== 'generator' || !['mockup', 'edit', 'finished'].some(step => $('#generatorFlow').classList.contains(`stage-${step}`));
     $$('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + view));
     $('.main').classList.toggle('generator-theme', view === 'generator');
     $$('#sideNav a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
@@ -249,6 +325,10 @@
     openModal('#logoutConfirmModal');
     $('#cancelLogoutBtn').focus();
   });
+  $('#settingsLogoutBtn')?.addEventListener('click', () => {
+    openModal('#logoutConfirmModal');
+    $('#cancelLogoutBtn').focus();
+  });
   logoutConfirmModal.addEventListener('click', e => {
     if (e.target === logoutConfirmModal || e.target.closest('[data-close]')) logoutIcon.focus();
   });
@@ -263,7 +343,7 @@
 
   // Type buttons
   $('#typeGrid').innerHTML = Object.entries(TEMPLATES).map(([k, t]) =>
-    `<button class="type-btn" data-type="${k}">${icon(t.icon)}${t.label}</button>`).join('');
+    `<button class="type-btn tw:flex tw:flex-col tw:items-center tw:gap-2 tw:cursor-pointer tw:rounded-xl tw:border tw:border-solid tw:border-[var(--line)] tw:bg-white tw:px-1.5 tw:py-2.5 tw:text-xs tw:font-bold tw:text-[var(--ink-2)] tw:[&_svg]:size-[22px] tw:[&_svg]:text-[var(--muted)]" data-type="${k}">${icon(t.icon)}${t.label}</button>`).join('');
   $('#typeGrid').addEventListener('click', async e => {
     const b = e.target.closest('[data-type]');
     if (!b) return;
@@ -275,10 +355,10 @@
 
   // Swatches
   $('#swatches').innerHTML = COLOR_ROLES.map(({ key, label }) => `
-    <div class="swatch-row" data-role="${key}">
-      <label class="swatch-color"><input type="color" aria-label="Pilih warna ${label}"></label>
-      <div class="swatch-meta"><span>${label}</span><input type="text" maxlength="7" spellcheck="false" aria-label="Kode hex ${label}"></div>
-      <button class="lock-btn" title="Kunci warna saat generate" aria-label="Kunci ${label}"></button>
+    <div class="swatch-row tw:grid tw:grid-cols-[42px_minmax(0,1fr)_auto] tw:items-center tw:gap-2.5" data-role="${key}">
+      <label class="swatch-color tw:relative tw:size-[42px] tw:cursor-pointer tw:overflow-hidden tw:rounded-xl tw:border tw:border-solid tw:border-black/10"><input class="tw:absolute tw:-inset-2 tw:size-[60px] tw:cursor-pointer tw:border-0 tw:p-0 tw:opacity-0" type="color" aria-label="Pilih warna ${label}"></label>
+      <div class="swatch-meta tw:min-w-0"><span class="tw:block tw:text-xs tw:font-semibold tw:text-[var(--muted)]">${label}</span><input class="tw:w-full tw:border-0 tw:bg-transparent tw:p-0 tw:font-mono tw:text-sm tw:font-semibold tw:uppercase tw:outline-none" type="text" maxlength="7" spellcheck="false" aria-label="Kode hex ${label}"></div>
+      <button class="lock-btn tw:grid tw:size-8 tw:cursor-pointer tw:place-items-center tw:rounded-[9px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-white tw:text-[var(--muted)] tw:[&_svg]:size-[15px]" title="Kunci warna saat generate" aria-label="Kunci ${label}"></button>
     </div>`).join('');
 
   $$('.swatch-row').forEach(row => {
@@ -357,8 +437,8 @@
 
   // Presets
   const presetHtml = PRESETS.map((p, i) => `
-    <button class="preset" data-preset="${i}" title="${p.name}">
-      <div>${COLOR_ROLES.map(r => `<i style="background:${p.colors[r.key]}"></i>`).join('')}</div><span>${p.name}</span>
+    <button class="preset tw:cursor-pointer tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-white tw:p-1 tw:transition hover:tw:-translate-y-0.5 hover:tw:border-[#c9c9da]" data-preset="${i}" title="${p.name}">
+      <div class="tw:flex tw:h-[26px] tw:overflow-hidden tw:rounded-[7px] tw:[&_i]:flex-1">${COLOR_ROLES.map(r => `<i style="background:${p.colors[r.key]}"></i>`).join('')}</div><span class="tw:mt-[3px] tw:block tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:text-center tw:text-[10px] tw:font-bold tw:text-[var(--muted)]">${p.name}</span>
     </button>`).join('');
   $('#presetList').innerHTML = presetHtml;
   $('#quickPresets').innerHTML = presetHtml;
@@ -529,7 +609,7 @@
     <article class="template-choice-card" data-template-key="${escapeHtml(key)}" data-template-category="${escapeHtml(templateCategories[key] || 'Bisnis')}">
       <div class="template-choice-preview" aria-label="Pratinjau situs ${escapeHtml(template.label)}"><div class="template-browser-bar"><i></i><i></i><i></i><span>${escapeHtml((template.url || 'contoh').split('/')[0])}.id</span></div><div class="template-preview-viewport"></div></div>
       <div class="template-choice-copy"><div class="template-choice-title"><strong>${escapeHtml(template.label)}</strong><span>${escapeHtml(templateCategories[key] || 'Bisnis')}</span></div><p>${escapeHtml(templateDescriptions[key] || 'Tampilan situs yang siap disesuaikan dengan kebutuhanmu.')}</p></div>
-      <button class="btn btn-ghost btn-sm" type="button" data-use-template="${escapeHtml(key)}" data-template-preset="${index % PRESETS.length}">Gunakan tampilan</button>
+      <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe] tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px]" type="button" data-use-template="${escapeHtml(key)}" data-template-preset="${index % PRESETS.length}">Gunakan tampilan</button>
     </article>`).join('');
   $$('#templateChoiceGrid .template-choice-card').forEach((card, index) => {
     const key = card.dataset.templateKey;
@@ -699,10 +779,13 @@
       ? (step === 'form' ? 'Sesuaikan nama dan kebutuhan dasar. Tata letak mengikuti template pilihanmu.' : ['mockup', 'edit', 'finished'].includes(step) ? 'Template siap disesuaikan langsung di pratinjau.' : 'Pilih warna dan tinjau template sebelum digunakan.')
       : GENERATOR_STEP_COPY[step] || VIEWS.generator[1];
     const formStep = step === 'form';
+    const previewStep = ['mockup', 'edit', 'finished'].includes(step);
+    $('#menuBtn').hidden = !previewStep || !$('#view-generator').classList.contains('active');
+    if (previewStep) setSidebarCollapsed(true);
     const choosingMethod = formStep && !generatorMode;
     $('.main').classList.toggle('generator-intro', choosingMethod);
     $('#flowSteps').hidden = choosingMethod;
-    quotaEl.hidden = choosingMethod || generatorMode === 'template';
+    quotaEl.hidden = choosingMethod || generatorMode === 'template' || state.templateReady || state.templatePending;
     $('#methodSection').hidden = !choosingMethod;
     const templateConfigStep = formStep && generatorMode === 'template' && Boolean(state.templatePending);
     $('#templateSection').hidden = !formStep || generatorMode !== 'template' || templateConfigStep;
@@ -718,22 +801,27 @@
     $('#chooseAnotherTemplateBtn').hidden = !['mockup', 'edit'].includes(step) || !state.templateReady;
     $('#editMockupBtn').hidden = !['mockup', 'edit', 'finished'].includes(step);
     $('#editMockupBtn').textContent = step === 'edit' ? 'Selesai Edit' : step === 'finished' ? 'Edit Lagi' : 'Edit di Mockup';
-    $('#editMockupBtn').className = `btn btn-sm ${step === 'edit' ? 'btn-primary finish-edit-cta' : 'btn-ghost'}`;
+    $('#editMockupBtn').className = `tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px] ${step === 'edit' ? 'tw:bg-[var(--brand)] tw:text-white tw:shadow-[0_8px_20px_-8px_rgba(109,74,255,.7)] hover:tw:bg-[#5a37f0] finish-edit-cta' : 'tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe]'}`;
     $('#canvasColorTool').hidden = step !== 'edit';
     $('#canvasEditHint').hidden = step !== 'edit';
     $('#canvasEditHint').textContent = step === 'edit' ? 'Pilih teks, gambar, atau kartu di pratinjau. Kartu bisa diseret.' : '';
-    $('#canvasInspector').hidden = step !== 'edit';
+    $('#canvasInspector').hidden = !['edit', 'mockup'].includes(step);
+    $('#canvasInspector').classList.toggle('is-preview-only', step === 'mockup');
     $('#codeBtn').hidden = step !== 'edit';
     $('#exportBtn').hidden = step !== 'finished';
     $('#openBtn').hidden = true;
     $('#saveBtn').hidden = step !== 'finished';
-    $('#prototypePages').hidden = !['mockup', 'edit', 'finished'].includes(step) || !(state.application?.pages?.length || (state.templateReady && (state.templatePages?.length || TEMPLATES[state.type]?.pages?.length)));
     if (step === 'edit') beginCanvasEdit(); else finishCanvasEdit();
     const order = ['form', 'palette', 'design', 'mockup', 'edit', 'finished'];
     $$('[data-flow]').forEach(el => {
       const i = order.indexOf(el.dataset.flow), current = order.indexOf(step);
-      el.classList.toggle('active', i === current);
-      el.classList.toggle('done', i < current);
+      const active = i === current;
+      const done = i < current;
+      el.classList.toggle('tw:text-[var(--brand)]', active);
+      el.querySelector('b')?.classList.toggle('tw:bg-[var(--brand)]', active);
+      el.querySelector('b')?.classList.toggle('tw:text-white', active);
+      el.querySelector('b')?.classList.toggle('tw:bg-[rgba(202,181,244,.5)]', done);
+      el.querySelector('b')?.classList.toggle('tw:text-[#6041c8]', done);
     });
     saveDraft();
   }
@@ -768,23 +856,23 @@
     }
     const imageUrl = URL.createObjectURL(file);
     const image = new Image();
-    image.onload = () => {
+    image.onload = async () => {
       URL.revokeObjectURL(imageUrl);
       const scale = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
       canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
       canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-      const logo = canvas.toDataURL('image/webp', 0.82);
-      if (logo.length > 400000) {
-        toast('File logo terlalu besar setelah diproses. Coba gambar yang lebih sederhana.', 'error');
-        return;
-      }
-      state.logo = logo;
-      syncLogoPreview();
-      saveDraft();
-      if (!$('#mockupSection').hidden) renderMockup(true);
-      toast('Logo berhasil ditambahkan');
+      canvas.toBlob(async blob => {
+        if (!blob) { toast('Logo gagal diproses.', 'error'); return; }
+        try {
+          state.logo = await uploadUserImage(blob, 'logo.webp');
+          syncLogoPreview();
+          saveDraft();
+          if (!$('#mockupSection').hidden) renderMockup(true);
+          toast('Logo berhasil ditambahkan');
+        } catch (error) { toast(error.message, 'error'); }
+      }, 'image/webp', 0.82);
     };
     image.onerror = () => {
       URL.revokeObjectURL(imageUrl);
@@ -802,6 +890,7 @@
   syncLogoPreview();
   function renderPageSwitcher() {
     const bar = $('#prototypePages');
+    if (!bar) return;
     const pages = state.application?.pages || (state.templateReady ? state.templatePages || TEMPLATES[state.type]?.pages : []) || [];
     bar.hidden = !pages.length || !['mockup', 'edit', 'finished'].some(step => $('#generatorFlow').classList.contains(`stage-${step}`));
     if (state.application?.site_structure === 'single_page') bar.hidden = true;
@@ -813,6 +902,7 @@
   let selectedCanvasElement = null, selectedCanvasTextElement = null, selectedCanvasRoot = null;
   let canvasPointerDrag = null, suppressCanvasClick = false;
   const canvasCardSelector = '.mk-card,.mk-prod,.mk-post,.mk-work,article,[data-card],[class~="card"],[class*="-card"],[class*="Card"],.ug-grid-2>*,.ug-grid-3>*,.mk-g2>*,.mk-g3>*';
+  const canvasMovableSelector = 'h1,h2,h3,h4,h5,h6,p,a,button,img,.mk-img,[class*="image"],[class*="Image"],span,strong,b,li';
   const canvasTextInput = $('#canvasTextInput'), canvasCssInput = $('#canvasCssInput'), canvasHtmlInput = $('#canvasHtmlInput');
   function canvasColorHex(value, fallback) {
     const match = String(value || '').match(/rgba?\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
@@ -848,6 +938,47 @@
     });
     clone.querySelectorAll('.canvas-selected-element').forEach(el => el.classList.remove('canvas-selected-element'));
     return clone.innerHTML;
+  }
+  function alignmentGuideLayer(root) {
+    const doc = root.ownerDocument;
+    let layer = doc.getElementById('uigenesisAlignmentGuides');
+    if (layer) return layer;
+    layer = doc.createElement('div');
+    layer.id = 'uigenesisAlignmentGuides';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.style.cssText = 'position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden;';
+    for (const axis of ['x', 'y']) {
+      const line = doc.createElement('i');
+      line.dataset.guideAxis = axis;
+      line.style.cssText = `position:absolute;display:none;background:#6d4aff;box-shadow:0 0 0 1px #fff9;${axis === 'x' ? 'top:0;bottom:0;width:1px' : 'left:0;right:0;height:1px'}`;
+      layer.appendChild(line);
+    }
+    (doc.body || root).appendChild(layer);
+    return layer;
+  }
+  function updateAlignmentGuides(drag, dx, dy, zoom) {
+    const layer = alignmentGuideLayer(drag.root);
+    const draggedRect = drag.card.getBoundingClientRect();
+    const rect = { left: draggedRect.left, right: draggedRect.right, top: draggedRect.top, bottom: draggedRect.bottom, width: draggedRect.width, height: draggedRect.height };
+    const xPoints = [rect.left, rect.left + rect.width / 2, rect.right];
+    const yPoints = [rect.top, rect.top + rect.height / 2, rect.bottom];
+    let xGuide = null, yGuide = null, xDistance = 7, yDistance = 7;
+    drag.root.querySelectorAll(canvasMovableSelector + ',[data-canvas-draggable="true"]').forEach(other => {
+      if (other === drag.card || drag.card.contains(other) || other.contains(drag.card)) return;
+      const otherRect = other.getBoundingClientRect();
+      const otherX = [otherRect.left, otherRect.left + otherRect.width / 2, otherRect.right];
+      const otherY = [otherRect.top, otherRect.top + otherRect.height / 2, otherRect.bottom];
+      xPoints.forEach((point, index) => otherX.forEach(candidate => { const distance = Math.abs(point - candidate); if (distance < xDistance) { xDistance = distance; xGuide = candidate; } }));
+      yPoints.forEach((point, index) => otherY.forEach(candidate => { const distance = Math.abs(point - candidate); if (distance < yDistance) { yDistance = distance; yGuide = candidate; } }));
+    });
+    const xLine = layer.querySelector('[data-guide-axis="x"]'), yLine = layer.querySelector('[data-guide-axis="y"]');
+    if (xGuide !== null) { xLine.style.display = 'block'; xLine.style.left = `${xGuide}px`; }
+    else xLine.style.display = 'none';
+    if (yGuide !== null) { yLine.style.display = 'block'; yLine.style.top = `${yGuide}px`; }
+    else yLine.style.display = 'none';
+  }
+  function hideAlignmentGuides(root) {
+    root.ownerDocument.getElementById('uigenesisAlignmentGuides')?.remove();
   }
   function selectCanvasElement(element, root) {
     if (selectedCanvasElement) selectedCanvasElement.classList.remove('canvas-selected-element');
@@ -886,20 +1017,20 @@
     root.addEventListener('click', event => {
       if (!$('#generatorFlow').classList.contains('stage-edit')) return;
       if (suppressCanvasClick) { suppressCanvasClick = false; event.preventDefault(); event.stopImmediatePropagation(); return; }
-      const element = event.target.closest('img,h1,h2,h3,h4,p,a,button,span,strong,b,li,[data-canvas-draggable="true"],.mk-card,.mk-prod,.mk-post,.mk-work,section,header,nav');
+      const element = event.target.closest(`${canvasMovableSelector},section,header,nav`);
       if (!element) return;
       selectCanvasElement(element, root);
       if (event.target.closest('a,button')) event.preventDefault();
     }, true);
     root.addEventListener('pointerdown', event => {
       if (!$('#generatorFlow').classList.contains('stage-edit') || event.button !== 0 || event.pointerType === 'touch') return;
-      const card = event.target.closest('[data-canvas-draggable="true"]');
-      if (!card || event.target.closest('a,button,input,textarea,select,[contenteditable="true"]')) return;
-      event.preventDefault();
-      try { card.setPointerCapture(event.pointerId); } catch (_) { /* pointer capture is optional */ }
+      const target = event.target.nodeType === Node.TEXT_NODE ? event.target.parentElement : event.target;
+      const card = target.closest(canvasMovableSelector) || target.closest('[data-canvas-draggable="true"]');
+      if (!card || target.closest('input,textarea,select')) return;
+      try { event.target.setPointerCapture?.(event.pointerId); } catch (_) { /* pointer capture is optional */ }
       canvasPointerDrag = {
         card, root, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
-        baseLeft: Number.parseFloat(card.style.left) || 0, baseTop: Number.parseFloat(card.style.top) || 0,
+        startTransform: card.style.transform || '',
         moved: false,
       };
     }, true);
@@ -909,17 +1040,18 @@
       const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY;
       if (!drag.moved && Math.hypot(dx, dy) < 5) return;
       drag.moved = true;
-      drag.card.dataset.canvasDragging = 'true';
-      if (drag.card.ownerDocument.defaultView.getComputedStyle(drag.card).position === 'static') drag.card.style.position = 'relative';
-      drag.card.style.left = `${drag.baseLeft + dx}px`;
-      drag.card.style.top = `${drag.baseTop + dy}px`;
       event.preventDefault();
+      drag.card.dataset.canvasDragging = 'true';
+      const zoom = Number.parseFloat(drag.card.ownerDocument.defaultView.getComputedStyle(drag.card).zoom) || 1;
+      drag.card.style.transform = `translate(${dx / zoom}px, ${dy / zoom}px) ${drag.startTransform}`.trim();
+      updateAlignmentGuides(drag, dx, dy, zoom);
     }, true);
     const endCanvasPointerDrag = event => {
       const drag = canvasPointerDrag;
       if (!drag || drag.root !== root || drag.pointerId !== event.pointerId) return;
       canvasPointerDrag = null;
       delete drag.card.dataset.canvasDragging;
+      hideAlignmentGuides(root);
       if (!drag.moved) return;
       suppressCanvasClick = true;
       selectCanvasElement(drag.card, root);
@@ -955,6 +1087,31 @@
     if (selectedCanvasElement.tagName === 'IMG') selectedCanvasElement.src = event.target.value;
     else if (selectedCanvasElement.classList.contains('mk-img')) selectedCanvasElement.style.backgroundImage = event.target.value ? `url("${event.target.value.replace(/["\\]/g, '')}")` : '';
     canvasHtmlInput.value = selectedCanvasElement.outerHTML; persistCanvasPage();
+  });
+  $('#canvasImageFileInput').addEventListener('change', event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !selectedCanvasElement) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) { toast('Pilih gambar PNG, JPG, atau WebP.', 'error'); return; }
+    if (file.size > 4 * 1024 * 1024) { toast('Ukuran gambar maksimal 4 MB.', 'error'); return; }
+    const target = selectedCanvasElement;
+    const targetRoot = selectedCanvasRoot;
+    if (!target?.isConnected) { toast('Pilih elemen gambar pada mockup terlebih dahulu.', 'error'); return; }
+    void (async () => {
+      try {
+        const source = await uploadUserImage(file);
+        if (!target.isConnected) { toast('Elemen gambar sudah berubah. Pilih lagi lalu unggah gambarnya.', 'error'); return; }
+        if (target.tagName === 'IMG') target.src = source;
+        else if (target.matches('.mk-img,[class*="image"],[class*="Image"]')) target.style.backgroundImage = `url("${source}")`;
+        else { toast('Pilih elemen gambar pada mockup terlebih dahulu.', 'error'); return; }
+        selectedCanvasElement = target;
+        selectedCanvasRoot = targetRoot;
+        $('#canvasImageSourceInput').value = '';
+        canvasHtmlInput.value = target.outerHTML;
+        persistCanvasPage();
+        toast('Gambar mockup diperbarui');
+      } catch (error) { toast(error.message, 'error'); }
+    })();
   });
   $('#applyCanvasHtmlBtn').addEventListener('click', () => {
     if (!selectedCanvasElement) return;
@@ -1012,10 +1169,10 @@
   }
   const paletteOverrideKey = (style, index) => `${style}:${index}`;
   function paletteSwatches(palette) {
-    return `<span class="recommendation-swatches">${COLOR_ROLES.map(role => {
+    return `<span class="recommendation-swatches tw:grid tw:grid-cols-5 tw:overflow-hidden tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--line)]">${COLOR_ROLES.map(role => {
       const color = palette.colors[role.key];
       const ink = Color.luminance(color) > 0.2 ? '#302e2b' : '#ffffff';
-      return `<i style="--swatch:${color};--swatch-ink:${ink}"><small>${role.label}</small><b>${color}</b></i>`;
+      return `<i class="tw:grid tw:h-[72px] tw:min-w-0 tw:content-end tw:gap-[3px] tw:p-1.5 tw:text-[var(--swatch-ink)] tw:not-italic tw:[&_small]:overflow-hidden tw:[&_small]:text-ellipsis tw:[&_small]:whitespace-nowrap tw:[&_small]:text-[8px] tw:[&_b]:overflow-hidden tw:[&_b]:text-ellipsis tw:[&_b]:whitespace-nowrap tw:[&_b]:text-[8px]" style="--swatch:${color};--swatch-ink:${ink};background:var(--swatch)"><small>${role.label}</small><b>${color}</b></i>`;
     }).join('')}</span>`;
   }
   let communityPaletteOverrides = {}, communityPaletteDraft = null, communityPaletteEditIndex = null, communityActiveRole = 'primary';
@@ -1035,12 +1192,12 @@
       const key = paletteOverrideKey(style, index);
       const palette = communityPaletteOverrides[key] || paletteForStyle(style, index);
       const sourceName = communityPaletteOverrides[key] ? 'Palet kustom' : i === 0 ? 'Pilihan yang disarankan' : `Gaya ${styleName}`;
-      return `<article class="community-palette-item">
-        <button type="button" class="recommendation-card community-palette-card" data-community-palette="${index}" aria-pressed="false">
-          <span class="recommendation-heading"><span><b>${escapeHtml(palette.name)}</b><small>${sourceName}</small></span><span class="recommendation-choice">Pilih palet</span></span>
+      return `<article class="community-palette-item tw:grid tw:min-w-0 tw:content-start tw:gap-2">
+        <button type="button" class="recommendation-card community-palette-card tw:grid tw:w-full tw:min-w-0 tw:content-start tw:gap-4 tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:p-4 tw:text-left tw:text-[var(--ink)] tw:transition tw:cursor-pointer tw:bg-[color-mix(in_srgb,var(--card)_90%,var(--brand)_3%)]" data-community-palette="${index}" aria-pressed="false">
+          <span class="recommendation-heading tw:flex tw:items-center tw:justify-between tw:gap-2 tw:[&_b]:text-sm tw:[&_small]:mt-1 tw:[&_small]:block tw:[&_small]:text-[11px] tw:[&_small]:text-[var(--muted)]"><span><b>${escapeHtml(palette.name)}</b><small>${sourceName}</small></span><span class="recommendation-choice tw:flex-none tw:rounded-full tw:bg-[var(--surface)] tw:px-2 tw:py-1.5 tw:text-[10px] tw:font-bold tw:text-[var(--muted)]">Pilih palet</span></span>
           ${paletteSwatches(palette)}
         </button>
-        <button type="button" class="btn btn-ghost btn-sm community-palette-edit" data-edit-community-palette="${index}">Edit palet ini</button>
+        <button type="button" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe] tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px] community-palette-edit tw:justify-self-start" data-edit-community-palette="${index}">Edit palet ini</button>
       </article>`;
     }).join('');
   }
@@ -1053,10 +1210,10 @@
     const editor = $('#communityPaletteEditor');
     editor.hidden = false;
     editor.innerHTML = `
-      <div class="community-editor-head"><div><span class="summary-kicker">EDIT PALET UIGENESIS</span><h5>Sesuaikan ${escapeHtml(palette.name)}</h5><p class="muted">Pilih kelompok warna yang ingin diganti, lalu pilih warna penggantinya.</p></div><span class="palette-source-badge">Kustom</span></div>
-      <div class="palette-role-grid">${COLOR_ROLES.map(item => `<button type="button" class="palette-role-choice ${item.key === role.key ? 'active' : ''}" data-palette-role="${item.key}" aria-pressed="${item.key === role.key}"><i style="background:${palette.colors[item.key]}"></i><span><b>${item.label}</b><small>${palette.colors[item.key].toUpperCase()}</small></span>${item.key === role.key ? '<strong>Dipilih</strong>' : ''}</button>`).join('')}</div>
-      <div class="palette-color-pool"><div class="palette-color-pool-head"><b>Warna pengganti untuk ${role.label}</b><span class="muted">Pilih salah satu warna</span></div><div class="palette-color-options">${options.map(option => `<button type="button" class="palette-color-option ${option.color.toLowerCase() === palette.colors[role.key].toLowerCase() ? 'active' : ''}" data-palette-color="${option.color}" title="${escapeHtml(option.name)} — ${option.color}" aria-label="Gunakan ${option.color} dari palet ${escapeHtml(option.name)}"><i style="background:${option.color}"></i><span>${option.color.toUpperCase()}</span></button>`).join('')}</div></div>
-      <div class="community-editor-actions"><button type="button" class="btn btn-ghost" data-community-edit-cancel>Batal</button><button type="button" class="btn btn-primary" data-community-edit-save>Selesai, gunakan palet</button></div>`;
+      <div class="community-editor-head tw:mb-4 tw:flex tw:items-start tw:justify-between tw:gap-3"><div><span class="summary-kicker tw:text-[10px] tw:font-extrabold tw:tracking-[.12em] tw:text-[var(--brand)]">EDIT PALET UIGENESIS</span><h5 class="tw:my-1 tw:text-base">Sesuaikan ${escapeHtml(palette.name)}</h5><p class="muted tw:m-0">Pilih kelompok warna yang ingin diganti, lalu pilih warna penggantinya.</p></div><span class="palette-source-badge tw:flex-none tw:rounded-full tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:px-2.5 tw:py-[7px] tw:text-[10px] tw:font-bold tw:text-[var(--muted)]">Kustom</span></div>
+      <div class="palette-role-grid tw:grid tw:grid-cols-5 tw:gap-2 tw:max-[640px]:grid-cols-2">${COLOR_ROLES.map(item => `<button type="button" class="palette-role-choice tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:cursor-pointer tw:rounded-[11px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-white tw:p-2.5 tw:text-left tw:text-[var(--ink)] ${item.key === role.key ? 'active' : ''}" data-palette-role="${item.key}" aria-pressed="${item.key === role.key}"><i class="tw:size-[30px] tw:shrink-0 tw:rounded-lg tw:border tw:border-solid tw:border-black/10" style="background:${palette.colors[item.key]}"></i><span class="tw:grid tw:min-w-0 tw:gap-[3px]"><b class="tw:text-[11px]">${item.label}</b><small class="tw:text-[9px] tw:text-[var(--muted)]">${palette.colors[item.key].toUpperCase()}</small></span>${item.key === role.key ? '<strong class="tw:ml-auto tw:text-[9px] tw:text-[var(--brand)]">Dipilih</strong>' : ''}</button>`).join('')}</div>
+      <div class="palette-color-pool tw:mt-3.5 tw:rounded-xl tw:bg-[#f7f7fb] tw:p-3.5"><div class="palette-color-pool-head tw:mb-2.5 tw:flex tw:items-center tw:justify-between tw:gap-2.5"><b class="tw:text-xs">Warna pengganti untuk ${role.label}</b><span class="muted">Pilih salah satu warna</span></div><div class="palette-color-options tw:flex tw:flex-wrap tw:gap-2">${options.map(option => `<button type="button" class="palette-color-option tw:grid tw:grid-cols-[22px_auto] tw:items-center tw:gap-[7px] tw:cursor-pointer tw:rounded-[9px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-white tw:px-2 tw:py-1.5 tw:text-[var(--ink)] ${option.color.toLowerCase() === palette.colors[role.key].toLowerCase() ? 'active' : ''}" data-palette-color="${option.color}" title="${escapeHtml(option.name)} — ${option.color}" aria-label="Gunakan ${option.color} dari palet ${escapeHtml(option.name)}"><i class="tw:size-[22px] tw:rounded-md tw:border tw:border-solid tw:border-black/10" style="background:${option.color}"></i><span class="tw:text-[10px] tw:font-bold">${option.color.toUpperCase()}</span></button>`).join('')}</div></div>
+      <div class="community-editor-actions tw:mt-3.5 tw:flex tw:justify-end tw:gap-2"><button type="button" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe]" data-community-edit-cancel>Batal</button><button type="button" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:bg-[var(--brand)] tw:text-white tw:shadow-[0_8px_20px_-8px_rgba(109,74,255,.7)] hover:tw:bg-[#5a37f0]" data-community-edit-save>Selesai, gunakan palet</button></div>`;
   }
   function openCommunityPaletteEditor(index) {
     const style = $('#appStyle').value;
@@ -1148,8 +1305,8 @@
     renderBuiltInPalettes(brief.style);
     $('#recommendationList').innerHTML = paletteChoices.map((index, i) => {
       const p = selectedPaletteSource === 'ai' ? aiPaletteChoices[index] : paletteForStyle(brief.style, index);
-      return `<button type="button" class="recommendation-card ${i === 0 ? 'active' : ''}" data-recommendation="${index}" aria-pressed="${i === 0}">
-        <span class="recommendation-heading"><span><b>${p.name}</b><small>${i === 0 ? 'Rekomendasi utama' : 'Pilihan alternatif'}</small></span><span class="recommendation-choice">${i === 0 ? '✓ Dipilih' : 'Pilih palet'}</span></span>
+      return `<button type="button" class="recommendation-card tw:grid tw:w-full tw:min-w-0 tw:content-start tw:gap-4 tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:p-4 tw:text-left tw:text-[var(--ink)] tw:cursor-pointer tw:transition ${i === 0 ? 'active' : ''}" data-recommendation="${index}" aria-pressed="${i === 0}">
+        <span class="recommendation-heading tw:flex tw:items-center tw:justify-between tw:gap-2 tw:[&_b]:text-sm tw:[&_small]:mt-1 tw:[&_small]:block tw:[&_small]:text-[11px] tw:[&_small]:text-[var(--muted)]"><span><b>${p.name}</b><small>${i === 0 ? 'Rekomendasi utama' : 'Pilihan alternatif'}</small></span><span class="recommendation-choice tw:flex-none tw:rounded-full tw:bg-[var(--surface)] tw:px-2 tw:py-1.5 tw:text-[10px] tw:font-bold tw:text-[var(--muted)]">${i === 0 ? '✓ Dipilih' : 'Pilih palet'}</span></span>
         ${paletteSwatches(p)}
       </button>`;
     }).join('');
@@ -1275,19 +1432,19 @@
     const category = $('#appCategory').selectedOptions[0].textContent;
     const style = $('#appStyle').selectedOptions[0].textContent;
     const list = items => items.length
-      ? `<div class="summary-tags">${items.map(item => `<span>${escapeHtml(item)}</span>`).join('')}</div>`
-      : '<span class="summary-empty">Belum ada pilihan</span>';
+      ? `<div class="summary-tags tw:flex tw:flex-wrap tw:gap-2">${items.map(item => `<span class="tw:rounded-full tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-[#f8f8fc] tw:px-3 tw:py-2 tw:text-[13px] tw:leading-[1.35] tw:text-[#343447]">${escapeHtml(item)}</span>`).join('')}</div>`
+      : '<span class="summary-empty tw:text-sm tw:text-[var(--muted)]">Belum ada pilihan</span>';
     $('#designSummary').innerHTML = `
-      <div class="design-summary-head"><span class="summary-kicker">RINGKASAN DESAIN</span></div>
-      <div class="design-summary-grid">
-        <section class="design-summary-item"><small>Nama aplikasi</small><strong>${escapeHtml(brief.name)}</strong></section>
-        <section class="design-summary-item"><small>Kategori</small><strong>${escapeHtml(category)}</strong></section>
-        <section class="design-summary-item"><small>Gaya desain</small><strong>${escapeHtml(style)}</strong></section>
-        ${templateKey && TEMPLATES[templateKey] ? `<section class="design-summary-item"><small>Template acuan</small><strong>${escapeHtml(TEMPLATES[templateKey].label)}</strong></section>` : ''}
-        <section class="design-summary-item"><small>Struktur situs</small><strong>${brief.site_structure === 'single_page' ? 'Satu halaman (scroll)' : 'Halaman terpisah'}</strong></section>
-        <section class="design-summary-item summary-wide"><small>Halaman yang dibutuhkan · ${brief.pages.length}</small>${list(brief.pages)}</section>
-        <section class="design-summary-item summary-wide"><small>Fitur yang dibutuhkan · ${brief.features.length}</small>${list(brief.features)}</section>
-        <section class="design-summary-item summary-wide"><small>Palet warna terpilih</small><strong>${escapeHtml(palette.name)}</strong><div class="summary-palette">${COLOR_ROLES.map(role => `<span title="${role.label}: ${palette.colors[role.key]}"><i style="background:${palette.colors[role.key]}"></i><small>${role.label}</small></span>`).join('')}</div></section>
+      <div class="design-summary-head tw:flex tw:items-center tw:justify-between tw:gap-3 tw:border-b tw:border-solid tw:border-[var(--line)] tw:py-3.5"><span class="summary-kicker tw:text-xs tw:font-extrabold tw:tracking-[.1em] tw:text-[var(--brand)]">RINGKASAN DESAIN</span></div>
+      <div class="design-summary-grid tw:grid tw:grid-cols-2 tw:gap-3.5 tw:py-4 tw:pb-5 tw:max-[640px]:gap-2.5">
+        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-white tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#73768b]">Nama aplikasi</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#191927]">${escapeHtml(brief.name)}</strong></section>
+        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-white tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#73768b]">Kategori</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#191927]">${escapeHtml(category)}</strong></section>
+        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-white tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#73768b]">Gaya desain</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#191927]">${escapeHtml(style)}</strong></section>
+        ${templateKey && TEMPLATES[templateKey] ? `<section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-white tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#73768b]">Template acuan</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#191927]">${escapeHtml(TEMPLATES[templateKey].label)}</strong></section>` : ''}
+        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-white tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#73768b]">Struktur situs</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#191927]">${brief.site_structure === 'single_page' ? 'Satu halaman (scroll)' : 'Halaman terpisah'}</strong></section>
+        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-white tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#73768b]">Halaman yang dibutuhkan · ${brief.pages.length}</small>${list(brief.pages)}</section>
+        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-white tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#73768b]">Fitur yang dibutuhkan · ${brief.features.length}</small>${list(brief.features)}</section>
+        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-white tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#73768b]">Palet warna terpilih</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#191927]">${escapeHtml(palette.name)}</strong><div class="summary-palette tw:mt-3.5 tw:flex tw:gap-3.5 tw:max-[640px]:gap-2.5">${COLOR_ROLES.map(role => `<span class="tw:grid tw:justify-items-center tw:gap-1.5 tw:text-[11px] tw:text-[var(--muted)]" title="${role.label}: ${palette.colors[role.key]}"><i class="tw:size-[38px] tw:rounded-[11px] tw:border tw:border-solid tw:border-black/10" style="background:${palette.colors[role.key]}"></i><small>${role.label}</small></span>`).join('')}</div></section>
       </div>`;
     setFlowStep('design');
   });
@@ -1476,7 +1633,7 @@
     if (selectedCanvasElement && mockEl.contains(selectedCanvasElement)) updateCanvasInspector(selectedCanvasElement);
     persistCanvasPage();
   });
-  $('#prototypePages').addEventListener('click', e => {
+  $('#prototypePages')?.addEventListener('click', e => {
     const button = e.target.closest('[data-prototype-page]');
     if (!button) return;
     persistCanvasPage();
@@ -1562,6 +1719,7 @@
     const b = e.target.closest('[data-device]');
     if (!b) return;
     device = b.dataset.device;
+    Store.set('uig_default_device', device);
     $('#device').dataset.device = device;
     $$('#deviceSeg button').forEach(x => x.classList.toggle('active', x === b));
     fitPreview();
@@ -1605,6 +1763,9 @@
       mockEl.style.zoom = (avail / vw).toFixed(4);
     }
   }
+  $('#device').dataset.device = device;
+  $$('#deviceSeg button').forEach(button => button.classList.toggle('active', button.dataset.device === device));
+  fitPreview();
   if (window.ResizeObserver) new ResizeObserver(fitPreview).observe(screenEl);
   else window.addEventListener('resize', fitPreview);
 
@@ -1673,8 +1834,8 @@
     $('#contrastList').innerHTML = checks.map(([label, fg, bg]) => {
       const r = Color.contrast(fg, bg);
       const [cls, txt] = r >= 7 ? ['pass', 'AAA'] : r >= 4.5 ? ['pass', 'AA'] : r >= 3 ? ['warn', 'AA Besar'] : ['fail', 'Gagal'];
-      return `<div class="contrast-row"><span class="demo" style="background:${bg};color:${fg}">Aa</span>
-        <span class="lbl">${label}</span><span class="ratio">${r.toFixed(2)}:1</span><span class="badge ${cls}">${txt}</span></div>`;
+      return `<div class="contrast-row tw:flex tw:items-center tw:gap-2.5 tw:text-[13px]"><span class="demo tw:grid tw:size-[34px] tw:shrink-0 tw:place-items-center tw:rounded-[7px] tw:border tw:border-solid tw:border-black/5 tw:text-xs tw:font-extrabold" style="background:${bg};color:${fg}">Aa</span>
+        <span class="lbl tw:flex-1 tw:font-semibold tw:text-[var(--ink-2)]">${label}</span><span class="ratio tw:font-mono tw:text-xs tw:font-semibold">${r.toFixed(2)}:1</span><span class="badge ${cls} tw:rounded-full tw:px-2 tw:py-0.5 tw:text-[11px] tw:font-extrabold">${txt}</span></div>`;
     }).join('');
   }
 
@@ -1727,8 +1888,10 @@
   $('#saveForm').addEventListener('submit', e => {
     e.preventDefault();
     void (async () => {
+    await flushDraftSave();
     const existing = editingId && !$('#saveAsNew').checked ? Projects.get(editingId) : null;
     const payload = {
+      draft_id: activeDraftId || null,
       project_id: (!editingId || !$('#saveAsNew').checked) ? (state.projectId || null) : null,
       name: $('#saveName').value.trim() || state.brand,
       brand: state.brand, logo: state.logo || null, type: state.type, font: state.font, radius: state.radius,
@@ -1754,13 +1917,16 @@
       editingId = p.id;
       state.projectId = p.id;
       state.paletteId = p.paletteId || state.paletteId || null;
-      if (activeDraftId) {
+      if (activeDraft || activeDraftId) {
         const savedDraftId = activeDraftId;
-        fetch(`${endpoints.draftDelete}/${savedDraftId}`, {
-          method: 'DELETE', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
-        }).catch(() => {});
-        draftEntries = draftEntries.filter(item => Number(item.draft_id) !== Number(savedDraftId));
+        draftEntries = draftEntries.filter(item => item.local_recovery
+          ? false : !savedDraftId || Number(item.draft_id) !== Number(savedDraftId));
         activeDraft = null; activeDraftId = null;
+        draftIdsByContext.set(draftContext, null);
+        localDraftIdsByContext.set(draftContext, null);
+        Store.remove(draftRecoveryKey);
+        Store.remove('uig_draft');
+        setDraftSaveStatus('', 'saved');
       }
       closeModals(); updateCount(); renderProjects();
       toast(isUpdate ? 'Proyek diperbarui' : 'Proyek berhasil disimpan ke database');
@@ -1782,6 +1948,11 @@
   function loadProject(id) {
     const p = Projects.get(id);
     if (!p) return;
+    draftContext++;
+    draftIdsByContext.set(draftContext, null);
+    localDraftIdsByContext.set(draftContext, null);
+    activeDraft = null;
+    activeDraftId = null;
     state = { projectId: p.id, brand: p.brand || p.name, logo: p.logo || null, type: p.type, font: p.font, radius: p.radius, mode: p.mode, harmony: p.harmony || 'analogous', colors: { ...p.colors }, application: p.application || null, templateReady: Boolean(p.templateReady || p.application?.generationMode === 'template' || (!p.application && TEMPLATES[p.type]?.pages?.length)), templatePages: p.templatePages || p.application?.pages || [], paletteId: p.paletteId || null, currentPage: p.currentPage || p.application?.pages?.[0] || p.templatePages?.[0] || TEMPLATES[p.type]?.pages?.[0] || 'Home', customPages: p.customPages || {}, customHtml: p.customHtml || null, locks: {} };
     syncLogoPreview();
     editingId = p.id;
@@ -1794,6 +1965,8 @@
 
   function startNewDesign() {
     draftContext++;
+    draftIdsByContext.set(draftContext, null);
+    localDraftIdsByContext.set(draftContext, null);
     if ($('#generatorFlow').classList.contains('stage-edit')) finishCanvasEdit();
     state = defaultState(); editingId = null;
     syncLogoPreview();
@@ -1820,7 +1993,7 @@
      ========================================================= */
   const sorted = () => Projects.all().sort((a, b) => b.updated - a.updated);
 
-  function swatchStrip(c) { return COLOR_ROLES.map(r => `<i style="background:${c[r.key]}"></i>`).join(''); }
+  function swatchStrip(c) { return COLOR_ROLES.map(r => `<i class="tw:flex-1" style="background:${c[r.key]}"></i>`).join(''); }
 
   function renderOverview() {
     const list = sorted();
@@ -1875,9 +2048,9 @@
       return `<article class="recent-item" style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
         <div><strong>${escapeHtml(title)}</strong><p class="muted" style="margin:5px 0 0">${escapeHtml(metadata)}</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm" type="button" data-draft-action="continue" data-draft-id="${draft.draft_id}">Lanjutkan</button>
-          ${hasPrototype ? `<button class="btn btn-primary btn-sm" type="button" data-draft-action="save" data-draft-id="${draft.draft_id}">Simpan Proyek</button>` : ''}
-          <button class="btn btn-ghost btn-sm" type="button" data-draft-action="delete" data-draft-id="${draft.draft_id}">Hapus Draft</button>
+          <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe] tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px]" type="button" data-draft-action="continue" data-draft-id="${draft.draft_id}">Lanjutkan</button>
+          ${hasPrototype ? `<button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:bg-[var(--brand)] tw:text-white tw:shadow-[0_8px_20px_-8px_rgba(109,74,255,.7)] hover:tw:bg-[#5a37f0] tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px]" type="button" data-draft-action="save" data-draft-id="${draft.draft_id}">Simpan Proyek</button>` : ''}
+          <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe] tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px]" type="button" data-draft-action="delete" data-draft-id="${draft.draft_id}">Hapus Draft</button>
         </div>
       </article>`;
     }).join('');
@@ -1892,8 +2065,10 @@
     if (!selectedDraft) return;
     if (action === 'continue' || action === 'save') {
       draftContext++;
+      draftIdsByContext.set(draftContext, selectedDraft.local_recovery && Number(selectedDraft.draft_id) < 0 ? null : Number(selectedDraft.draft_id));
+      localDraftIdsByContext.set(draftContext, selectedDraft.local_recovery && Number(selectedDraft.draft_id) < 0 ? Number(selectedDraft.draft_id) : null);
       activeDraft = selectedDraft;
-      activeDraftId = selectedDraft.draft_id;
+      activeDraftId = selectedDraft.local_recovery && Number(selectedDraft.draft_id) < 0 ? null : Number(selectedDraft.draft_id);
       state = selectedDraft.state || defaultState();
       editingId = selectedDraft.editingId || null;
       appBrief = selectedDraft.appBrief || {};
@@ -1917,14 +2092,17 @@
     if (action === 'delete' && confirm('Hapus draft yang belum disimpan?')) {
       void (async () => {
         try {
-        const response = await fetch(`${endpoints.draftDelete}/${selectedDraft.draft_id}`, {
-            method: 'DELETE',
-            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
-          });
-          const result = await response.json();
-          if (!response.ok) throw new Error(result.message || 'Draft gagal dihapus.');
+          if (Number(selectedDraft.draft_id) > 0) {
+            const response = await fetch(`${endpoints.draftDelete}/${selectedDraft.draft_id}`, {
+              method: 'DELETE',
+              headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.message || 'Draft gagal dihapus.');
+          }
           draftEntries = draftEntries.filter(item => Number(item.draft_id) !== Number(selectedDraft.draft_id));
           if (Number(activeDraftId) === Number(selectedDraft.draft_id)) { activeDraft = null; activeDraftId = null; }
+          if (selectedDraft.local_recovery) Store.remove(draftRecoveryKey);
           renderDraftCard();
           toast('Draft dihapus');
         } catch (error) {
@@ -1948,18 +2126,18 @@
         previewDoc = buildMockupHtml({ ...p, brand: p.brand || p.name });
         projectPreviewCache.set(previewKey, previewDoc);
       }
-      return `<article class="proj-card">
-        <div class="proj-thumb">
+      return `<article class="proj-card tw:overflow-hidden tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--line)] tw:bg-white tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-lg">
+        <div class="proj-thumb tw:relative tw:h-[170px] tw:overflow-hidden tw:bg-[#f4f4f9]">
           <iframe class="proj-thumb-frame" title="Pratinjau ${escapeHtml(p.name)}" loading="lazy" sandbox="" srcdoc="${escapeHtml(previewDoc)}"></iframe>
         </div>
-        <div class="proj-sw">${swatchStrip(c)}</div>
-        <div class="proj-body">
-          <h4 class="proj-title" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h4>
-          <p>${escapeHtml(p.font)} · ${RADIUS[p.radius]?.label || ''} · ${p.mode === 'dark' ? 'Gelap' : 'Terang'} · ${timeAgo(p.updated)}</p>
-          <div class="acts">
-            <button class="btn btn-ghost btn-sm" data-act="open" data-id="${p.id}">${icon('wand')}Buka</button>
-            <button class="icon-btn" data-act="export" data-id="${p.id}" title="Ekspor HTML" aria-label="Ekspor HTML">${icon('download')}</button>
-            <button class="icon-btn" data-act="delete" data-id="${p.id}" title="Hapus" aria-label="Hapus">${icon('trash')}</button>
+        <div class="proj-sw tw:flex tw:h-2">${swatchStrip(c)}</div>
+        <div class="proj-body tw:grid tw:gap-2 tw:p-4">
+          <h4 class="proj-title tw:overflow-hidden tw:truncate tw:text-[15px] tw:font-bold" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h4>
+          <p class="tw:mb-2 tw:text-xs tw:text-[var(--muted)]">${escapeHtml(p.font)} · ${RADIUS[p.radius]?.label || ''} · ${p.mode === 'dark' ? 'Gelap' : 'Terang'} · ${timeAgo(p.updated)}</p>
+          <div class="acts tw:flex tw:gap-2">
+            <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe] tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px] tw:flex-1" data-act="open" data-id="${p.id}">${icon('wand')}Buka</button>
+            <button class="tw:inline-grid tw:size-[38px] tw:shrink-0 tw:cursor-pointer tw:place-items-center tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:[&_svg]:size-[18px]" data-act="export" data-id="${p.id}" title="Ekspor HTML" aria-label="Ekspor HTML">${icon('download')}</button>
+            <button class="tw:inline-grid tw:size-[38px] tw:shrink-0 tw:cursor-pointer tw:place-items-center tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:[&_svg]:size-[18px]" data-act="delete" data-id="${p.id}" title="Hapus" aria-label="Hapus">${icon('trash')}</button>
           </div>
         </div>
       </article>`;
@@ -2026,6 +2204,10 @@
   function updateCount() { $('#projCount').textContent = Projects.all().length; }
 
   function projectCategoryLabel(project) {
+    if (project.application?.generationMode === 'template') {
+      const templateName = TEMPLATES[project.application.templateKey || project.type]?.label;
+      if (templateName) return templateName;
+    }
     const labels = {
       commerce: 'E-Commerce', productivity: 'Produktivitas', education: 'Edukasi',
       food: 'Kuliner', portfolio: 'Portofolio', content: 'Konten & komunitas'
@@ -2076,8 +2258,25 @@
     const u = user;
     $('#setName').value = u.name;
     $('#setEmail').value = u.email;
-    $('#setPlan').value = u.plan;
+    const plan = u.plan || 'Free';
+    $('#setPlanBadge').textContent = plan;
+    $('#setPlanHint').textContent = quotaEl.textContent || (String(plan).toLowerCase() === 'free' ? 'Paket gratis' : 'Paket aktif');
+    const preferredDevice = Store.get('uig_default_device', 'desktop');
+    $('#settingsDefaultDevice').value = ['desktop', 'tablet', 'mobile'].includes(preferredDevice) ? preferredDevice : 'desktop';
+    $('#settingsProjectCount').textContent = Projects.all().length;
+    $('#settingsDraftCount').textContent = draftEntries.length;
   }
+  $('#settingsDefaultDevice').addEventListener('change', e => {
+    const selectedDevice = e.target.value;
+    if (!['desktop', 'tablet', 'mobile'].includes(selectedDevice)) return;
+    device = selectedDevice;
+    Store.set('uig_default_device', device);
+    $('#device').dataset.device = device;
+    $$('#deviceSeg button').forEach(button => button.classList.toggle('active', button.dataset.device === device));
+    fitPreview();
+    setTimeout(fitPreview, 420);
+    toast(`Pratinjau default diubah ke ${selectedDevice}`);
+  });
   $('#profileForm').addEventListener('submit', async e => {
     e.preventDefault();
     const button = $('#profileForm button[type="submit"]');

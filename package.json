@@ -1,0 +1,12 @@
+{
+  "name": "uigenesis-assets",
+  "private": true,
+  "scripts": {
+    "build:tailwind": "tailwindcss -i ./resources/css/app.css -o ./public/assets/css/tailwind.css --minify",
+    "watch:tailwind": "tailwindcss -i ./resources/css/app.css -o ./public/assets/css/tailwind.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}

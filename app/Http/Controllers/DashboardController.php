@@ -66,6 +66,7 @@ class DashboardController
 
         return view('dashboard', [
             'user' => session('uig_user'),
+            'userId' => $userId,
             'usage' => ['used' => (int) $account->mockups_used, 'limit' => $account->plan === 'free' ? 5 : null, 'plan' => $account->plan],
             'projects' => $projects,
             'drafts' => $drafts,

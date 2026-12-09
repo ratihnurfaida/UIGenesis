@@ -1,0 +1,47 @@
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(tw);
+
+@source "../views/**/*.blade.php";
+@source "../../public/assets/js/**/*.js";
+
+@layer base {
+  :root {
+    --brand: #6d4aff;
+    --brand-2: #00c2a8;
+    --brand-3: #ff7a59;
+    --brand-soft: #efeaff;
+    --ink: #12121a;
+    --ink-2: #3c3c4e;
+    --muted: #74748a;
+    --line: #e7e7ef;
+    --bg: #f7f7fb;
+    --card: #ffffff;
+    --side: #121220;
+    --side-2: #1c1c2e;
+    --ok: #12b76a;
+    --warn: #f79009;
+    --bad: #f04438;
+    --radius: 14px;
+    --shadow-sm: 0 1px 2px rgba(18, 18, 26, .06);
+    --shadow: 0 10px 30px -12px rgba(18, 18, 26, .18);
+    --shadow-lg: 0 30px 60px -20px rgba(45, 25, 130, .35);
+    --font: "Montserrat", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  }
+
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--bg);
+    font-family: var(--font);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; }
+  button, input, select, textarea { color: inherit; font: inherit; }
+  h1, h2, h3, h4 { margin: 0; line-height: 1.15; letter-spacing: -.02em; }
+  p { margin: 0; }
+  [hidden] { display: none !important; }
+}

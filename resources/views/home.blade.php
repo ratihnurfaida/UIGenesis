@@ -9,36 +9,37 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Montserrat:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}?v={{ filemtime(public_path('assets/css/style.css')) }}">
+  <link rel="stylesheet" href="{{ asset('assets/css/tailwind.css') }}?v={{ filemtime(public_path('assets/css/tailwind.css')) }}">
 </head>
 <body>
 
-<header class="site-nav" id="siteNav">
-  <div class="container">
-    <a href="{{ route('home') }}" class="logo"><span class="logo-mark" aria-hidden="true">G</span><span>UI<b>Genesis</b></span></a>
-    <nav class="nav-links">
+<header class="site-nav tw:sticky tw:top-0 tw:z-50 tw:border-b tw:border-transparent tw:bg-white/80 tw:backdrop-blur-xl" id="siteNav">
+  <div class="tw:mx-auto tw:w-[calc(100%-32px)] tw:max-w-[1180px] tw:flex tw:h-[70px] tw:items-center tw:justify-between tw:gap-4">
+    <a href="{{ route('home') }}" class="tw:flex tw:items-center tw:gap-2.5 tw:text-[19px] tw:font-extrabold tw:tracking-[-.02em] tw:[&_b]:text-[var(--brand)]"><span class="tw:grid tw:size-[34px] tw:place-items-center tw:rounded-[10px] tw:bg-[conic-gradient(from_200deg,var(--brand),var(--brand-2),var(--brand-3),var(--brand))] tw:font-[var(--font)] tw:text-[23px] tw:font-extrabold tw:leading-none tw:text-white" aria-hidden="true">G</span><span>UI<b>Genesis</b></span></a>
+    <nav class="nav-links tw:flex tw:gap-7 tw:text-sm tw:font-semibold tw:text-[var(--ink-2)] tw:max-[960px]:hidden">
       <a href="#fitur">Fitur</a>
       <a href="#cara-kerja">Cara Kerja</a>
       <a href="#palet">Palet</a>
       <a href="#mulai">Mulai</a>
     </nav>
-    <div class="nav-actions" id="navActions">
-      <a href="{{ route('login') }}" class="btn btn-ghost">Masuk</a>
-      <a href="{{ route('register') }}" class="btn btn-primary">Coba Gratis</a>
+    <div class="nav-actions tw:flex tw:gap-2.5" id="navActions">
+      <a href="{{ route('login') }}" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe]">Masuk</a>
+      <a href="{{ route('register') }}" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:bg-[var(--brand)] tw:text-white tw:shadow-[0_8px_20px_-8px_rgba(109,74,255,.7)] hover:tw:bg-[#5a37f0]">Coba Gratis</a>
     </div>
   </div>
 </header>
 
-<section class="hero">
-  <div class="container hero-grid">
+<section class="hero tw:relative tw:overflow-hidden tw:py-[72px] tw:pb-10">
+  <div class="tw:mx-auto tw:w-[calc(100%-32px)] tw:max-w-[1180px] hero-grid tw:grid tw:grid-cols-[1.02fr_1fr] tw:items-center tw:gap-14 tw:max-[960px]:grid-cols-1">
     <div>
       <span class="pill"><span>Gratis</span>5 template · koleksi lengkap di paket Pro</span>
-      <h1>Pilih warnanya,<br><span class="grad-text">UIGenesis</span> bangun tampilannya.</h1>
-      <p class="lead">Tentukan palet warna brand Anda, lalu lihat langsung bagaimana warna itu hidup di landing page, toko online, blog, portofolio, hingga dashboard aplikasi.</p>
-      <div class="hero-cta">
-        <a href="{{ route('register') }}" class="btn btn-primary btn-lg"><i data-icon="sparkles"></i>Mulai Mendesain</a>
-        <a href="#palet" class="btn btn-ghost btn-lg">Lihat Galeri</a>
+      <h1 class="tw:my-[22px] tw:mb-5 tw:text-[clamp(38px,5.2vw,66px)] tw:leading-[1.04] tw:font-normal tw:tracking-[-.035em]">Pilih warnanya,<br><span class="grad-text">UIGenesis</span> bangun tampilannya.</h1>
+      <p class="lead tw:max-w-[540px] tw:text-lg tw:text-[var(--muted)]">Tentukan palet warna brand Anda, lalu lihat langsung bagaimana warna itu hidup di landing page, toko online, blog, portofolio, hingga dashboard aplikasi.</p>
+      <div class="hero-cta tw:mt-[30px] tw:flex tw:flex-wrap tw:gap-3">
+        <a href="{{ route('register') }}" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:bg-[var(--brand)] tw:text-white tw:shadow-[0_8px_20px_-8px_rgba(109,74,255,.7)] hover:tw:bg-[#5a37f0] tw:rounded-[14px] tw:px-[26px] tw:py-[15px] tw:text-[15px]"><i data-icon="sparkles"></i>Mulai Mendesain</a>
+        <a href="#palet" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe] tw:rounded-[14px] tw:px-[26px] tw:py-[15px] tw:text-[15px]">Lihat Galeri</a>
       </div>
-      <div class="hero-meta">
+      <div class="hero-meta tw:mt-[38px] tw:flex tw:flex-wrap tw:gap-7">
         <div><strong>17</strong>Template website</div>
         <div><strong>8</strong>Preset palet</div>
         <div><strong>AA/AAA</strong>Hasil cek kontras</div>
@@ -67,20 +68,20 @@
     </div>
   </div>
 
-  <div class="container logos">
+  <div class="tw:mx-auto tw:w-[calc(100%-32px)] tw:max-w-[1180px] logos tw:pt-10 tw:pb-2.5 tw:text-center">
     <p>Dipercaya desainer &amp; developer dari</p>
     <div class="row"><span>Arunika</span><span>Bumiraya</span><span>Kalpa Studio</span><span>Nirmala</span><span>Sagara Labs</span></div>
   </div>
 </section>
 
-<section class="section" id="fitur">
-  <div class="container">
+<section class="section tw:py-[90px] tw:max-[640px]:py-16" id="fitur">
+  <div class="tw:mx-auto tw:w-[calc(100%-32px)] tw:max-w-[1180px]">
     <div class="section-head">
       <span class="eyebrow">Fitur</span>
       <h2>Semua yang Anda butuhkan untuk eksplorasi visual</h2>
       <p>Buat palet, susun mockup, simpan proyek, lalu ekspor hasilnya.</p>
     </div>
-    <div class="feature-grid">
+    <div class="feature-grid tw:grid tw:grid-cols-3 tw:gap-5 tw:max-[960px]:grid-cols-1">
       <div class="feature"><div class="ic" style="background:#efeaff;color:#6d4aff"><i data-icon="palette"></i></div><h3>Generator Palet Cerdas</h3><p>Buat palet otomatis berdasarkan harmoni warna: analog, komplementer, triadik, split, atau monokrom. Kunci warna favorit Anda.</p></div>
       <div class="feature"><div class="ic" style="background:#e5f8f5;color:#00a891"><i data-icon="layout"></i></div><h3>Template &amp; Mockup AI</h3><p>Pilih dari 17 template atau isi kebutuhan aplikasi agar AI menyusun halaman berdasarkan kategori, fitur, dan halaman pilihan Anda.</p></div>
       <div class="feature"><div class="ic" style="background:#fff0eb;color:#ff7a59"><i data-icon="contrast"></i></div><h3>Periksa Kontras Warna</h3><p>Di editor mockup, lihat rasio beberapa pasangan warna teks dan latar beserta hasil seperti AA, AAA, atau belum memenuhi.</p></div>
@@ -91,13 +92,13 @@
   </div>
 </section>
 
-<section class="section" id="cara-kerja" style="padding-top:20px">
-  <div class="container">
+<section class="section tw:py-[90px] tw:pt-5 tw:max-[640px]:py-16" id="cara-kerja">
+  <div class="tw:mx-auto tw:w-[calc(100%-32px)] tw:max-w-[1180px]">
     <div class="section-head">
       <span class="eyebrow">Cara Kerja</span>
       <h2>Buat mockup dalam tiga langkah</h2>
     </div>
-    <div class="steps">
+    <div class="steps tw:grid tw:grid-cols-3 tw:gap-5 tw:max-[960px]:grid-cols-1">
       <div class="step"><h3>Isi kebutuhan aplikasi</h3><p>Tulis nama aplikasi, pilih kategori dan gaya desain, lalu tentukan halaman serta fitur yang dibutuhkan.</p></div>
       <div class="step"><h3>Pilih palet dan buat mockup</h3><p>Pilih palet dari rekomendasi atau galeri. Setelah itu, AI membuat mockup berdasarkan kebutuhan dan pilihan Anda.</p></div>
       <div class="step"><h3>Edit, simpan, atau unduh</h3><p>Sesuaikan tampilan mockup, simpan sebagai proyek, lalu unduh hasilnya dalam format HTML atau salin kode palet.</p></div>
@@ -105,22 +106,32 @@
   </div>
 </section>
 
-<section class="section" id="palet" style="padding-top:20px">
-  <div class="container">
+<section class="section tw:py-[90px] tw:pt-5 tw:max-[640px]:py-16" id="palet">
+  <div class="tw:mx-auto tw:w-[calc(100%-32px)] tw:max-w-[1180px]">
     <div class="section-head">
       <span class="eyebrow">Inspirasi Palet</span>
       <h2>Mulai dari palet pilihan kami</h2>
       <p>Klik salah satu palet untuk langsung membukanya di generator.</p>
     </div>
-    <div class="palette-grid" id="paletteGrid"></div>
+    <div class="palette-grid tw:grid tw:grid-cols-4 tw:gap-[18px] tw:max-[640px]:grid-cols-1" id="paletteGrid"></div>
   </div>
 </section>
 
-<footer class="footer">
-  <div class="container">
-    <div class="footer-main">
+<section class="section tw:py-[90px] tw:pt-5 tw:max-[640px]:py-16" id="mulai">
+  <div class="tw:mx-auto tw:w-[calc(100%-32px)] tw:max-w-[1180px]">
+    <div class="cta-band">
+      <h2>Siap mewujudkan ide visual Anda?</h2>
+      <p>Buat akun gratis dan mulai ubah inspirasi warna menjadi rancangan website.</p>
+      <a href="{{ route('register') }}" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe] tw:rounded-[14px] tw:px-[26px] tw:py-[15px] tw:text-[15px]"><i data-icon="rocket"></i>Mulai Gratis</a>
+    </div>
+  </div>
+</section>
+
+<footer class="footer tw:mt-0 tw:py-16 tw:pb-6">
+  <div class="tw:mx-auto tw:w-[calc(100%-32px)] tw:max-w-[1180px]">
+    <div class="footer-main tw:grid tw:grid-cols-[minmax(260px,1.6fr)_repeat(2,minmax(140px,.7fr))] tw:gap-12 tw:pb-12 tw:max-[640px]:grid-cols-2 tw:max-[640px]:gap-x-5 tw:max-[640px]:gap-y-8">
       <div class="footer-brand">
-        <a href="{{ route('home') }}" class="logo"><span class="logo-mark" aria-hidden="true">G</span><span>UI<b>Genesis</b></span></a>
+        <a href="{{ route('home') }}" class="tw:flex tw:items-center tw:gap-2.5 tw:text-[19px] tw:font-extrabold tw:tracking-[-.02em] tw:[&_b]:text-[var(--brand)]"><span class="tw:grid tw:size-[34px] tw:place-items-center tw:rounded-[10px] tw:bg-[conic-gradient(from_200deg,var(--brand),var(--brand-2),var(--brand-3),var(--brand))] tw:font-[var(--font)] tw:text-[23px] tw:font-extrabold tw:leading-none tw:text-white" aria-hidden="true">G</span><span>UI<b>Genesis</b></span></a>
         <p>Temukan palet warna dan buat mockup website sesuai ide Anda.</p>
         <a class="footer-cta" href="{{ route('register') }}">Mulai gratis <span aria-hidden="true">→</span></a>
       </div>
@@ -133,7 +144,7 @@
         <nav aria-label="Akun UIGenesis"><a href="{{ route('login') }}">Masuk</a><a href="{{ route('register') }}">Buat akun gratis</a></nav>
       </div>
     </div>
-    <div class="footer-bottom"><span>© <span id="year"></span> UIGenesis</span><span>Eksplorasi warna dan mockup website.</span></div>
+    <div class="footer-bottom tw:flex tw:justify-between tw:gap-4 tw:border-t tw:border-[rgba(40,36,56,.12)] tw:pt-5 tw:text-xs tw:text-[var(--muted)] tw:max-[640px]:flex-col"><span>© <span id="year"></span> UIGenesis</span><span>Eksplorasi warna dan mockup website.</span></div>
   </div>
 </footer>
 

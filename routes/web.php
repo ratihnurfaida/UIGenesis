@@ -10,6 +10,7 @@ use App\Http\Controllers\StorePaletteController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectExportController;
 use App\Http\Controllers\UserDraftController;
+use App\Http\Controllers\UserAssetController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ActivityController;
 use Illuminate\Support\Facades\Route;
@@ -41,6 +42,7 @@ Route::middleware('auth.session')->group(function (): void {
     Route::post('/projects/import-legacy', [ProjectController::class, 'importLegacy'])->name('projects.import-legacy');
     Route::put('/user-draft', [UserDraftController::class, 'update'])->name('user-draft.update');
     Route::delete('/user-draft/{draft}', [UserDraftController::class, 'destroy'])->whereNumber('draft')->name('user-draft.destroy');
+    Route::post('/user-assets/images', UserAssetController::class)->name('user-assets.images.store');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('/activity', [ActivityController::class, 'store'])->name('activity.store');
     Route::post('/ai/mockup', AiMockupController::class)->name('ai.mockup');
