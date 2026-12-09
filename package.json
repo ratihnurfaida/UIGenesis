@@ -2,6 +2,7 @@
   "name": "uigenesis-assets",
   "private": true,
   "scripts": {
+    "dev": "npm run watch:tailwind",
     "build:tailwind": "tailwindcss -i ./resources/css/app.css -o ./public/assets/css/tailwind.css --minify",
     "watch:tailwind": "tailwindcss -i ./resources/css/app.css -o ./public/assets/css/tailwind.css --watch"
   },
