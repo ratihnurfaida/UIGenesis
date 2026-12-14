@@ -108,7 +108,7 @@
           if (context === draftContext) {
             Store.remove(draftRecoveryKey);
             Store.remove('uig_draft');
-            setDraftSaveStatus('Draft tersimpan di akun Anda', 'saved');
+            setDraftSaveStatus('');
           }
         } catch (error) {
           const recoveredId = targetDraftId || localDraftIdsByContext.get(context) || -Date.now();
@@ -201,7 +201,7 @@
   /* ---------- 03. ROUTER HALAMAN DASHBOARD ---------- */
   const VIEWS = {
     overview: ['Ringkasan', 'Pantau aktivitas desain Anda.'],
-    generator: ['Generator UI', 'Pilih template siap pakai atau generate desain dengan AI.'],
+    generator: ['Buat desain', 'Pilih template siap pakai atau mulai dengan AI.'],
     projects: ['Proyek Saya', 'Semua desain yang telah Anda simpan.'],
     settings: ['Pengaturan', 'Kelola profil dan data akun demo.']
   };
@@ -222,6 +222,7 @@
     if (requestedView === 'prototype') { location.hash = '#generator'; return; }
     const v = requestedView;
     const view = VIEWS[v] ? v : 'overview';
+    if (view !== 'generator') setSidebarCollapsed(false);
     $('#menuBtn').hidden = view !== 'generator' || !['mockup', 'edit', 'finished'].some(step => $('#generatorFlow').classList.contains(`stage-${step}`));
     $$('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + view));
     $('.main').classList.toggle('generator-theme', view === 'generator');
@@ -667,6 +668,11 @@
     setFlowStep('form');
     saveDraft();
   });
+  const pendingGenerationMode = Store.get('uig_pending_generation_mode', null);
+  if (location.hash === '#generator' && ['template', 'ai'].includes(pendingGenerationMode)) {
+    Store.remove('uig_pending_generation_mode');
+    $('#methodSection [data-generation-mode="' + pendingGenerationMode + '"]')?.click();
+  }
   $('#backToMethodBtn').addEventListener('click', () => { generatorMode = null; setFlowStep('form'); });
   $('#backToMethodFromBriefBtn').addEventListener('click', () => {
     if (state.templatePending) {
@@ -2044,13 +2050,14 @@
       const templateName = TEMPLATES[draftState.selectedTemplateKey || draftState.application?.templateKey || draftState.type]?.label;
       const pageCount = pages.length || draftState.templatePages?.length || draftState.application?.pages?.length || draftState.application?.aiMockup?.pages?.length || 0;
       const metadata = [draftState.templatePending || draftState.templateReady ? (templateName || 'Template') : categoryLabel, stepLabels[draft.flowStep] || 'Belum selesai', pageCount ? `${pageCount} halaman` : null].filter(Boolean).join(' · ');
-      const title = brief.name || draftState.brand || templateName || 'Draft desain baru';
+      const fallbackTitle = draftState.brand && draftState.brand !== 'Nusantara' ? draftState.brand : 'Draft baru';
+      const title = brief.name || (draftState.templateReady && templateName ? templateName : fallbackTitle);
       return `<article class="recent-item" style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
         <div><strong>${escapeHtml(title)}</strong><p class="muted" style="margin:5px 0 0">${escapeHtml(metadata)}</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe] tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px]" type="button" data-draft-action="continue" data-draft-id="${draft.draft_id}">Lanjutkan</button>
+          <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-white/20 tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:text-[#2b1721] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:bg-[#fff8fa] hover:tw:border-[#f0a5ba] hover:tw:bg-white tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px]" type="button" data-draft-action="continue" data-draft-id="${draft.draft_id}">Lanjutkan</button>
           ${hasPrototype ? `<button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:bg-[var(--brand)] tw:text-white tw:shadow-[0_8px_20px_-8px_rgba(109,74,255,.7)] hover:tw:bg-[#5a37f0] tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px]" type="button" data-draft-action="save" data-draft-id="${draft.draft_id}">Simpan Proyek</button>` : ''}
-          <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe] tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px]" type="button" data-draft-action="delete" data-draft-id="${draft.draft_id}">Hapus Draft</button>
+          <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-white/20 tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:text-[#2b1721] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:bg-[#fff8fa] hover:tw:border-[#f0a5ba] hover:tw:bg-white tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px]" type="button" data-draft-action="delete" data-draft-id="${draft.draft_id}">Hapus Draft</button>
         </div>
       </article>`;
     }).join('');
@@ -2135,7 +2142,7 @@
           <h4 class="proj-title tw:overflow-hidden tw:truncate tw:text-[15px] tw:font-bold" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h4>
           <p class="tw:mb-2 tw:text-xs tw:text-[var(--muted)]">${escapeHtml(p.font)} · ${RADIUS[p.radius]?.label || ''} · ${p.mode === 'dark' ? 'Gelap' : 'Terang'} · ${timeAgo(p.updated)}</p>
           <div class="acts tw:flex tw:gap-2">
-            <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe] tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px] tw:flex-1" data-act="open" data-id="${p.id}">${icon('wand')}Buka</button>
+            <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-white/20 tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:text-[#2b1721] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:bg-[#fff8fa] hover:tw:border-[#f0a5ba] hover:tw:bg-white tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px] tw:flex-1" data-act="open" data-id="${p.id}">${icon('wand')}Buka</button>
             <button class="tw:inline-grid tw:size-[38px] tw:shrink-0 tw:cursor-pointer tw:place-items-center tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:[&_svg]:size-[18px]" data-act="export" data-id="${p.id}" title="Ekspor HTML" aria-label="Ekspor HTML">${icon('download')}</button>
             <button class="tw:inline-grid tw:size-[38px] tw:shrink-0 tw:cursor-pointer tw:place-items-center tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:[&_svg]:size-[18px]" data-act="delete" data-id="${p.id}" title="Hapus" aria-label="Hapus">${icon('trash')}</button>
           </div>

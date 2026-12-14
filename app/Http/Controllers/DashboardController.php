@@ -56,6 +56,8 @@ class DashboardController
         $drafts = DB::table('user_drafts')
             ->where('user_id', $userId)
             ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->limit(1)
             ->get(['id', 'payload', 'updated_at'])
             ->map(function ($row): array {
                 $payload = json_decode($row->payload, true);

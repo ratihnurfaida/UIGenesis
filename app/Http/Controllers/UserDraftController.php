@@ -27,13 +27,16 @@ class UserDraftController
         $now = now();
         $userId = (string) $request->session()->get('uig_user_id', '');
         $payload = json_encode($data['payload'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        if (!empty($data['draft_id'])) {
-            $updated = DB::table('user_drafts')
-                ->where('id', $data['draft_id'])
-                ->where('user_id', $userId)
+        $draftQuery = DB::table('user_drafts')->where('user_id', $userId);
+        $draft = !empty($data['draft_id'])
+            ? (clone $draftQuery)->where('id', $data['draft_id'])->first(['id'])
+            : null;
+        $draft ??= (clone $draftQuery)->orderByDesc('updated_at')->orderByDesc('id')->first(['id']);
+
+        if ($draft) {
+            $draftId = (int) $draft->id;
+            DB::table('user_drafts')->where('id', $draftId)->where('user_id', $userId)
                 ->update(['payload' => $payload, 'updated_at' => $now]);
-            abort_unless($updated > 0, 404, 'Draft tidak ditemukan.');
-            $draftId = (int) $data['draft_id'];
         } else {
             $draftId = (int) DB::table('user_drafts')->insertGetId([
                 'user_id' => $userId,
@@ -42,6 +45,10 @@ class UserDraftController
                 'updated_at' => $now,
             ]);
         }
+
+        // Keep one working draft per account; stale duplicate autosaves are discarded.
+        DB::table('user_drafts')->where('user_id', $userId)->where('id', '<>', $draftId)->delete();
+
         return response()->json(['ok' => true, 'draft_id' => $draftId]);
     }
 }

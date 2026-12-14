@@ -9,6 +9,8 @@ class HomeController
     /** Tampilkan halaman publik UIGenesis. */
     public function index(): View
     {
-        return view('home');
+        return view('home', [
+            'account' => session('uig_user'),
+        ]);
     }
 }
