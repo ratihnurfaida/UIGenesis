@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Beranda | Your Logo</title>
+    <meta name="description" content="Solusi bisnis, kursus pembelajaran online, dan layanan pelanggan." />
+    <meta property="og:title" content="Beranda | Your Logo" />
+    <meta property="og:description" content="Solusi bisnis, kursus pembelajaran online, dan layanan pelanggan." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" crossorigin src="./assets/index-DFnEQjbE.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DX0uW_c4.css">
+  </head>
+  <body class="bg-white text-[#212529] antialiased selection:bg-[#0A58CA]/15 selection:text-[#0A58CA]">
+    <div id="root"></div>
+  <script>
+(() => {
+  const route = location.hash.slice(1);
+  const label = { courses: 'Kursus', contact: 'Hubungi kami', privacy: 'Kebijakan Privasi' }[route];
+  if (!label) return;
+  let attempts = 0;
+  const clickLabel = (text) => [...document.querySelectorAll('button')].find(button => button.textContent.trim() === text);
+  const navigate = () => {
+    if (attempts++ > 60) return;
+    if (route === 'privacy') {
+      const menu = clickLabel('Nama Anda');
+      if (!document.body.textContent.includes('Kebijakan Privasi') && menu) menu.click();
+      requestAnimationFrame(() => {
+        const privacy = clickLabel('Kebijakan Privasi');
+        if (privacy) privacy.click(); else requestAnimationFrame(navigate);
+      });
+      return;
+    }
+    const button = clickLabel(label);
+    if (button) button.click(); else requestAnimationFrame(navigate);
+  };
+  window.addEventListener('load', navigate, { once: true });
+})();
+</script>
+</body>
+</html>
+

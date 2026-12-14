@@ -1,0 +1,6 @@
+{
+  "name": "SMA Cendekia Nusantara",
+  "description": "Situs resmi SMA Cendekia Nusantara — sekolah menengah atas modern dengan program sains, humaniora, seni rupa, dan PPDB daring.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

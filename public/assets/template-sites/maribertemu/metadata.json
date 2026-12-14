@@ -1,0 +1,6 @@
+{
+  "name": "Kastel & Brandt Architecture",
+  "description": "Kastel & Brandt Architecture creates timeless residential, workspace, and civic environments rooted in natural materials and enduring craftsmanship.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

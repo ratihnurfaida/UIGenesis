@@ -1,0 +1,6 @@
+{
+  "name": "Your Logo",
+  "description": "Solusi bisnis, kursus pembelajaran online, dan layanan pelanggan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

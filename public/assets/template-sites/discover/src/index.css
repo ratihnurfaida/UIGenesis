@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+:root {
+  --brand-primary: #0A58CA;
+  --brand-primary-hover: #094db2;
+  --brand-primary-subtle: #cedef4;
+  --brand-secondary: #dec9ab;
+  --brand-secondary-hover: #d3ba96;
+  --brand-surface: #f0f2f5;
+  --brand-surface-blue: #eef3fb;
+  --brand-canvas: #ffffff;
+  --brand-ink: #212529;
+  --brand-ink-muted: rgba(33, 37, 41, 0.72);
+  --brand-dark: #141f2e;
+}
+
+@layer base {
+  html {
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+    color: var(--brand-ink);
+    background-color: var(--brand-canvas);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes brand-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-brand-marquee {
+  display: flex;
+  width: max-content;
+  animation: brand-marquee 26s linear infinite;
+}
+
+.animate-brand-marquee.paused,
+.marquee-hover-pause:hover .animate-brand-marquee {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-brand-marquee {
+    animation: none;
+  }
+}

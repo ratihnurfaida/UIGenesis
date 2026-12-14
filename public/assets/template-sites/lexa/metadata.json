@@ -1,0 +1,6 @@
+{
+  "name": "Lexa Translations",
+  "description": "Brussels-based certified translation, website & software localization, and professional interpreting services in over 40 languages.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

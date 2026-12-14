@@ -13,7 +13,7 @@ use Throwable;
 class ProjectController
 {
     private const CATEGORIES = [
-        'commerce' => 'E-commerce', 'productivity' => 'Produktivitas', 'education' => 'Edukasi',
+        'commerce' => 'E-commerce', 'productivity' => 'Produktivitas', 'education' => 'Edukasi', 'wellness' => 'Kesehatan & kebugaran',
         'food' => 'Kuliner', 'portfolio' => 'Portofolio', 'content' => 'Konten & komunitas',
     ];
 
@@ -73,7 +73,7 @@ class ProjectController
             'project_id' => ['nullable', 'string', 'regex:/^PRJ-[0-9]{6,}$/'],
             'brand' => ['required', 'string', 'max:80'],
             'logo' => ['nullable', 'string', 'max:550000'],
-            'type' => ['required', 'in:landing,ecommerce,saas,portfolio,blog,dashboard,cafe,course,academy,classroom,library,travel,beauty,architecture,restaurant,wellness,event,hotel'],
+            'type' => ['required', 'in:landing,ecommerce,saas,portfolio,blog,dashboard,cafe,course,academy,classroom,library,travel,beauty,architecture,restaurant,wellness,event,hotel,fitness,saltbox,aurelia_finch,discover,lexa,mend,showcase,hollr,velora,sehatprima,lantera,maribertemu,smacendikia'],
             'font' => ['required', 'string', 'max:80'],
             'radius' => ['required', 'in:sharp,soft,rounded'],
             'mode' => ['required', 'in:light,dark'],
@@ -87,7 +87,7 @@ class ProjectController
             'application' => ['nullable', 'array'],
             'application.generationMode' => ['nullable', 'in:template,ai'],
             'application.name' => ['nullable', 'string', 'max:80'],
-            'application.category' => ['nullable', 'in:commerce,productivity,education,food,portfolio,content'],
+            'application.category' => ['nullable', 'in:commerce,productivity,education,wellness,food,portfolio,content'],
             'application.style' => ['nullable', 'in:modern,playful,elegant,natural,minimal'],
             'application.site_structure' => ['nullable', 'in:single_page,multi_page'],
             'application.framework' => ['nullable', 'in:html,react,next,laravel'],

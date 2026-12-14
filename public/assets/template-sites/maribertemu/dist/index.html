@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <base href="/assets/template-sites/maribertemu/dist/" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Beranda | Nara Wijaya — Portofolio Arsitektur &amp; Desain Ruang</title>
+    <meta
+      name="description"
+      content="Portofolio karya arsitektur dan tata ruang oleh Nara Wijaya Studio di Jakarta, Bandung, dan Bali."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Hedvig+Letters+Serif:opsz@12..24&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&family=Sacramento&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <!-- Floating Cream Header (Sesuai Screenshot Referensi) -->
+    <div class="header-wrap">
+      <header class="floating-header" data-floating-header>
+        <div class="header-left">
+          <a href="./contact.html#diskusi" class="meet-link">MARI BERTEMU</a>
+          <span class="header-dot" aria-hidden="true"></span>
+        </div>
+
+        <a href="./index.html" class="brand-signature">Nara Wijaya</a>
+
+        <nav class="header-nav" aria-label="Navigasi Utama">
+          <a href="./work.html" class="nav-item">Karya</a>
+          <a href="./about.html" class="nav-item">Tentang</a>
+          <a href="./contact.html" class="nav-item">Kontak</a>
+        </nav>
+
+        <button
+          type="button"
+          class="mobile-menu-toggle"
+          data-mobile-toggle
+          aria-label="Buka menu navigasi"
+          aria-expanded="false"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <line x1="3" y1="7" x2="21" y2="7" stroke="currentColor" stroke-width="1.6" />
+            <line x1="3" y1="12" x2="21" y2="12" stroke="currentColor" stroke-width="1.6" />
+            <line x1="3" y1="17" x2="21" y2="17" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+        </button>
+      </header>
+
+      <div class="mobile-drawer" data-mobile-drawer>
+        <nav class="mobile-nav-list" aria-label="Navigasi Seluler">
+          <a href="./work.html" class="mobile-nav-link">Karya</a>
+          <a href="./about.html" class="mobile-nav-link">Tentang</a>
+          <a href="./contact.html" class="mobile-nav-link">Kontak</a>
+          <a href="./contact.html#diskusi" class="mobile-nav-link">Mari Bertemu</a>
+        </nav>
+      </div>
+    </div>
+
+    <main>
+      <!-- Hero Centered Cream Card (Sesuai persis dengan image_2f1a59c3.png) -->
+      <section class="hero-stage is-animating" data-hero-banner>
+        <img
+          class="hero-backdrop-img"
+          src="./src/assets/images/hero_architecture_atelier_1797165302576.jpg"
+          alt=""
+          aria-hidden="true"
+          referrerpolicy="no-referrer"
+        />
+        <div class="hero-backdrop-veil" aria-hidden="true"></div>
+
+        <div class="hero-card">
+          <div class="hero-card-split">
+            <div class="hero-card-left">
+              <h1 class="hero-card-title">MERANCANG<br />RUANG BERMAKNA</h1>
+
+              <div class="hero-card-caption">
+                <h2 class="hero-card-subhead">Arsitektur yang Bermakna</h2>
+                <p class="hero-card-desc">
+                  Nara Wijaya menghadirkan ruang hidup yang abadi dan memperkaya keseharian melalui desain yang cermat, material alami, serta ketukangan yang tahan lama.
+                </p>
+              </div>
+            </div>
+
+            <div class="hero-card-right">
+              <img
+                src="./src/assets/images/project_monolith_house_1797165303742.jpg"
+                alt="Arsitektur hunian dan ruang tropis karya Nara Wijaya Studio."
+                referrerpolicy="no-referrer"
+              />
+              <a href="./work.html" class="btn-cream-solid hero-view-projects-btn">Lihat Proyek</a>
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="hero-circle-pause"
+          data-hero-pause
+          aria-pressed="true"
+          aria-label="Jeda gerakan latar"
+        >
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="5" y="4" width="5" height="16" />
+            <rect x="14" y="4" width="5" height="16" />
+          </svg>
+        </button>
+      </section>
+
+      <!-- I. KARYA PILIHAN (Tata Letak 3 Kolom Asimetris Sesuai Screenshot) -->
+      <section class="selected-section" data-selected-projects>
+        <div class="container-wide selected-grid">
+          <!-- Kolom Kiri: Judul I. KARYA PILIHAN + Daftar 01-04 + Tombol Lihat Portofolio -->
+          <div class="selected-left">
+            <div>
+              <h2 class="roman-heading">I. KARYA<br />PILIHAN</h2>
+
+              <ul class="project-selector-list" aria-label="Daftar proyek pilihan">
+                <li>
+                  <button type="button" class="project-selector-btn is-active" data-select-project="0" aria-current="true">
+                    <span class="selector-num tabular-nums">01</span>
+                    <span class="selector-title">Paviliun Taman Menteng</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="project-selector-btn" data-select-project="1">
+                    <span class="selector-num tabular-nums">02</span>
+                    <span class="selector-title">Studio Kayu Bandung</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="project-selector-btn" data-select-project="2">
+                    <span class="selector-num tabular-nums">03</span>
+                    <span class="selector-title">Halaman Batu Ubud</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="project-selector-btn" data-select-project="3">
+                    <span class="selector-num tabular-nums">04</span>
+                    <span class="selector-title">Rumah Senja Kemang</span>
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <a href="./work.html" class="btn-cream-outline">Lihat Portofolio</a>
+            </div>
+          </div>
+
+          <!-- Kolom Tengah: Narasi Karya Terbaik + Ringkasan Proyek Aktif -->
+          <div class="selected-center">
+            <div>
+              <h3 class="editorial-subhead">Karya terbaik yang kami rancang</h3>
+              <p class="editorial-paragraph">
+                Mulai dari hunian pribadi, ruang kerja kontemporer, hingga ruang publik yang ramah, portofolio ini mencerminkan dedikasi pada desain yang abadi, kejujuran material, dan arsitektur yang berpusat pada manusia. Setiap proyek dibentuk oleh karakter tapak di sekitarnya untuk menyeimbangkan fungsi, kehangatan, dan kualitas yang bertahan lintas generasi.
+              </p>
+            </div>
+
+            <div class="active-project-summary">
+              <div class="active-project-meta" data-selected-meta>01 · Ruang Publik · Jakarta Pusat</div>
+              <h4 class="active-project-title" data-selected-title>Paviliun Taman Menteng</h4>
+              <p class="editorial-paragraph" data-selected-summary>
+                Paviliun Taman Menteng dirancang sebagai ruang pertemuan publik tempat komunitas, pembelajaran, dan keseharian warga berinteraksi secara alami.
+              </p>
+              <div class="active-project-actions">
+                <a href="./projects/paviliun-taman-menteng/" class="text-underline-link" data-selected-link>
+                  Baca Studi Kasus
+                </a>
+                <button type="button" class="text-underline-link" style="background: none; border: none; padding: 0;" data-selected-expand>
+                  Perbesar Galeri
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kolom Kanan: Foto Vertikal Proyek Pilihan -->
+          <div class="selected-right">
+            <img
+              data-selected-img
+              src="./src/assets/images/project_atrium_pavilion_1797165304103.jpg"
+              alt="Paviliun Taman Menteng"
+              referrerpolicy="no-referrer"
+            />
+            <button type="button" class="photo-preview-trigger" data-open-lightbox="0">
+              Pratinjau Karya
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- II. BIDANG KEAHLIAN (3 Kolom Foto Tanpa Border Sesuai Screenshot) -->
+      <section class="expertise-section">
+        <div class="container-wide expertise-layout">
+          <div class="expertise-content-col">
+            <h2 class="roman-heading">II. BIDANG KEAHLIAN</h2>
+
+            <div class="expertise-cards-3">
+              <article class="expertise-item">
+                <a href="./work.html?kategori=Arsitektur%20Hunian" class="expertise-photo">
+                  <img
+                    src="./src/assets/images/project_monolith_house_1797165303742.jpg"
+                    alt="Arsitektur hunian tropis dengan pelataran batu alam dan dinding tanah padat."
+                    referrerpolicy="no-referrer"
+                  />
+                </a>
+                <h3 class="expertise-item-title">Arsitektur Hunian</h3>
+                <p class="expertise-item-desc">
+                  Rumah tinggal yang dirancang selaras dengan iklim tropis, pencahayaan alami, dan ritme hidup penghuninya. Setiap karya menghadirkan keteduhan, tata ruang terbuka, dan ketenangan yang personal.
+                </p>
+              </article>
+
+              <article class="expertise-item">
+                <a href="./work.html?kategori=Ruang%20Kerja" class="expertise-photo">
+                  <img
+                    src="./src/assets/images/project_alder_workspace_1797165303834.jpg"
+                    alt="Ruang kerja kreatif dengan meja kayu solid dan kisi pencahayaan alami."
+                    referrerpolicy="no-referrer"
+                  />
+                </a>
+                <h3 class="expertise-item-title">Ruang Kerja &amp; Studio</h3>
+                <p class="expertise-item-desc">
+                  Lingkungan kerja kontemporer yang mendorong konsentrasi, kolaborasi, dan kreativitas. Melalui perencanaan fleksibel dan material kayu serta batu alam, suasana kerja terasa lebih tenang dan produktif.
+                </p>
+              </article>
+
+              <article class="expertise-item">
+                <a href="./work.html?kategori=Ruang%20Publik" class="expertise-photo">
+                  <img
+                    src="./src/assets/images/project_atrium_pavilion_1797165304103.jpg"
+                    alt="Paviliun ruang publik komunitas dengan struktur rangka kayu terbuka."
+                    referrerpolicy="no-referrer"
+                  />
+                </a>
+                <h3 class="expertise-item-title">Ruang Publik &amp; Komunitas</h3>
+                <p class="expertise-item-desc">
+                  Fasilitas budaya, galeri, dan ruang komunitas yang memperkuat hubungan antarwarga. Desain kami mengutamakan keterbukaan akses, sirkulasi udara alami, serta bahasa arsitektur yang ramah.
+                </p>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- III. MARI BERDISKUSI (3 Kolom Penutup + Foto + Tombol Hubungi Studio di Kanan Atas) -->
+      <section class="conversation-section">
+        <div class="container-wide conversation-grid">
+          <div>
+            <h2 class="roman-heading">III. MARI<br />BERDISKUSI</h2>
+          </div>
+
+          <div class="conversation-info">
+            <div>
+              <p class="editorial-paragraph" style="margin-bottom: 10px; color: var(--ink-primary);">
+                Mari wujudkan ruang impian Anda.
+              </p>
+              <p class="editorial-paragraph">
+                Dari sketsa gagasan awal hingga detail bangunan selesai, kami merancang arsitektur yang bermakna dan tahan lama.
+              </p>
+            </div>
+
+            <div class="conversation-address">
+              <span>Jl. Kemang Raya No. 48</span>
+              <span>Jakarta Selatan 12730</span>
+              <a href="tel:+622155501842" style="margin-top: 10px;">+62 21 5550 1842</a>
+              <a href="mailto:halo@narawijaya.id">halo@narawijaya.id</a>
+            </div>
+          </div>
+
+          <div class="conversation-photo-wrap">
+            <img
+              src="./src/assets/images/studio_craft_atelier_1797165302652.jpg"
+              alt="Meja kerja studio arsitektur Nara Wijaya dengan maket kayu dan gambar kerja."
+              referrerpolicy="no-referrer"
+            />
+            <a href="./contact.html" class="btn-cream-outline contact-studio-btn">Hubungi Studio</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer Cream Editorial (Logo Script Kiri + 3 Kolom Informasi di Kanan) -->
+    <footer class="editorial-footer">
+      <div class="container-wide footer-split">
+        <div>
+          <a href="./index.html" class="footer-signature">Nara Wijaya</a>
+        </div>
+
+        <div>
+          <div class="footer-columns-3">
+            <div class="conversation-address">
+              <span>Jl. Kemang Raya No. 48</span>
+              <span>Jakarta Selatan, DKI Jakarta 12730</span>
+              <a href="tel:+622155501842" style="margin-top: 12px;">+62 21 5550 1842</a>
+              <a href="mailto:halo@narawijaya.id">halo@narawijaya.id</a>
+            </div>
+
+            <ul class="footer-col-list">
+              <li><a href="./accessibility.html">Pernyataan Aksesibilitas</a></li>
+              <li><a href="./privacy.html">Kebijakan Privasi</a></li>
+            </ul>
+
+            <ul class="footer-col-list">
+              <li><a href="./work.html">Karya</a></li>
+              <li><a href="./about.html">Tentang</a></li>
+              <li><a href="./contact.html">Kontak</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-copyright">
+            &copy; 2026 Nara Wijaya Studio. Seluruh hak cipta dilindungi.
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Lightbox Galeri -->
+    <div class="lightbox-backdrop" data-lightbox aria-hidden="true" role="dialog" aria-modal="true" aria-label="Pratinjau karya portofolio">
+      <div class="lightbox-dialog">
+        <div class="lightbox-media">
+          <img data-lb-img src="./src/assets/images/project_atrium_pavilion_1797165304103.jpg" alt="" referrerpolicy="no-referrer" />
+        </div>
+        <div class="lightbox-info">
+          <div>
+            <div class="lightbox-top">
+              <span class="tabular-nums" style="font-family: var(--font-mono); font-size: 0.875rem;" data-lb-counter>01 / 04</span>
+              <button type="button" class="btn-cream-outline" style="min-height: 36px; padding: 6px 14px;" data-lb-close>Tutup &times;</button>
+            </div>
+            <div style="margin-top: 24px;">
+              <div class="active-project-meta" data-lb-meta></div>
+              <h3 class="active-project-title" style="font-size: 1.65rem;" data-lb-title></h3>
+              <p class="editorial-paragraph" data-lb-desc></p>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;">
+            <div style="display: flex; gap: 8px;">
+              <button type="button" class="btn-cream-outline" style="min-height: 38px; padding: 6px 14px;" data-lb-prev>&larr; Sebelumnya</button>
+              <button type="button" class="btn-cream-outline" style="min-height: 38px; padding: 6px 14px;" data-lb-next>Berikutnya &rarr;</button>
+            </div>
+            <a href="./projects/paviliun-taman-menteng/" class="btn-ink-solid" data-lb-link>Detail Karya</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="./data.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

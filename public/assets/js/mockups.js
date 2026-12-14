@@ -645,289 +645,97 @@ window.UIGenesisPrototypeUtils = {
 
 /* ---------- Templates ---------- */
 const TEMPLATES = {
-  landing: {
-    label: 'Landing Page', icon: 'rocket', url: 'beranda',
-    render: (b, st = {}) => `
-${mkNav(b, ['Produk', 'Fitur', 'Harga', 'Blog'], '<a class="mk-btn ghost sm">Masuk</a><a class="mk-btn sm">Mulai Gratis</a>', st.logo)}
-<section class="w mk-hero">
-  <div>
-    <span class="mk-badge"><i></i>Versi 2.0 telah hadir</span>
-    <h1>Bangun bisnis lebih cepat bersama <em>${esc(b)}</em></h1>
-    <p class="lead">Platform all-in-one untuk mengelola tim, proyek, dan pelanggan Anda — semua dalam satu tempat yang rapi dan intuitif.</p>
-    <div class="mk-row"><a class="mk-btn">Coba Gratis 14 Hari</a><a class="mk-btn ghost">Lihat Demo</a></div>
-    <div class="mk-stats"><div><strong>12rb+</strong><span>Tim aktif</span></div><div><strong>98%</strong><span>Kepuasan</span></div><div><strong>4.9/5</strong><span>Rating</span></div></div>
-  </div>
-  <div class="mk-visual">
-    <div class="mk-img photo-office"></div>
-    <div class="mk-float f1"><div class="dot">${mkIcon('chart')}</div><div><b>+128%</b>Pertumbuhan</div></div>
-    <div class="mk-float f2"><div class="dot" style="background:var(--s);color:var(--on-s)">${mkIcon('user')}</div><div><b>2.4rb</b>Pengguna baru</div></div>
-  </div>
-</section>
-<div class="w"><div class="mk-logos"><span>Arunika</span><span>Bumiraya</span><span>Kalpa</span><span>Nirmala</span><span>Sagara</span></div></div>
-<section class="mk-sec"><div class="w">
-  <div class="mk-head"><span class="eb">Fitur</span><h2>Semua yang Anda butuhkan</h2><p>Alat yang dirancang untuk membantu tim bekerja lebih fokus dan produktif.</p></div>
-  <div class="mk-g3">
-    <div class="mk-card"><div class="mk-ic">${mkIcon('sparkles')}</div><h3>Otomasi Cerdas</h3><p>Hemat waktu dengan alur kerja otomatis yang menyesuaikan kebiasaan tim.</p></div>
-    <div class="mk-card"><div class="mk-ic s">${mkIcon('chart')}</div><h3>Analitik Real-time</h3><p>Pantau performa bisnis lewat dashboard yang selalu terbarui.</p></div>
-    <div class="mk-card"><div class="mk-ic a">${mkIcon('lock')}</div><h3>Keamanan Terjamin</h3><p>Enkripsi end-to-end dan kontrol akses berlapis untuk data Anda.</p></div>
-  </div>
-</div></section>
-<section class="mk-sec alt"><div class="w">
-  <div class="mk-head"><span class="eb">Harga</span><h2>Paket yang transparan</h2><p>Mulai gratis, upgrade kapan saja sesuai kebutuhan.</p></div>
-  <div class="mk-g3">
-    <div class="mk-card mk-price"><div><h3>Starter</h3><p class="mk-muted">Untuk individu</p></div><div class="amt">Rp0<small>/bulan</small></div><ul><li>3 proyek</li><li>1 GB penyimpanan</li><li>Dukungan email</li></ul><a class="mk-btn ghost">Pilih Paket</a></div>
-    <div class="mk-card mk-price hot"><div><h3>Pro</h3><p>Paling populer</p></div><div class="amt">Rp149rb<small>/bulan</small></div><ul><li>Proyek tanpa batas</li><li>50 GB penyimpanan</li><li>Analitik lanjutan</li></ul><a class="mk-btn">Pilih Paket</a></div>
-    <div class="mk-card mk-price"><div><h3>Bisnis</h3><p class="mk-muted">Untuk perusahaan</p></div><div class="amt">Rp499rb<small>/bulan</small></div><ul><li>SSO &amp; audit log</li><li>Penyimpanan 1 TB</li><li>Manajer akun</li></ul><a class="mk-btn ghost">Hubungi Sales</a></div>
-  </div>
-</div></section>
-<section class="mk-sec"><div class="w"><div class="mk-cta cta-landing"><h2>Siap memulai perjalanan Anda?</h2><p>Bergabung dengan ribuan tim yang sudah tumbuh bersama ${esc(b)}.</p><a class="mk-btn">Daftar Sekarang</a></div></div></section>
-${mkFoot(b, st.logo)}`
+  fitness: {
+    label: 'Fitness Studio', icon: 'sparkles', url: 'fitness', bundle: 'fitness',
+    colors: { primary: '#c8ff2e', secondary: '#3ad6ff', accent: '#ff5a36', background: '#0a0b0c', text: '#f3f4f1' },
+    pages: ['Home', 'Classes', 'Class Detail', 'Trainers', 'Trainer Profile', 'Membership', 'Free Trial', 'Contact'],
+    pageFiles: { Home: 'index.html', Classes: 'classes.html', 'Class Detail': 'class.html', Trainers: 'trainers.html', 'Trainer Profile': 'trainer.html', Membership: 'membership.html', 'Free Trial': 'trial.html', Contact: 'contact.html' },
+    render: (brand, st = {}) => renderBundledTemplateFrame('fitness', 'Home', brand)
   },
-
-  ecommerce: {
-    label: 'E-Commerce', icon: 'cart', url: 'toko',
-    render: (b, st = {}) => {
-      const products = [
-        ['Kemeja Linen', '289.000', '359.000', 'Baru', ''], ['Sneakers Urban', '649.000', '', '', 'v2'],
-        ['Tas Kanvas', '199.000', '249.000', '-20%', 'v3'], ['Jam Minimalis', '899.000', '', '', 'v4'],
-        ['Hoodie Basic', '329.000', '', 'Laris', 'v2'], ['Topi Bucket', '119.000', '', '', ''],
-        ['Kacamata Retro', '259.000', '299.000', '', 'v4'], ['Tumbler Steel', '149.000', '', 'Baru', 'v3']
-      ];
-      return `
-<div class="mk-promo">Gratis ongkir untuk pembelian di atas Rp250rb — gunakan kode <b>HEMAT25</b></div>
-${mkNav(b, ['Pria', 'Wanita', 'Aksesoris', 'Promo'], `<div class="mk-search">${mkIcon('search')}Cari produk…</div><a class="mk-iconbtn">${mkIcon('user')}</a><a class="mk-iconbtn">${mkIcon('cart')}<sup>3</sup></a>`, st.logo)}
-<div class="w">
-  <section class="mk-banner">
-    <div><span class="mk-badge"><i></i>Koleksi Musim Ini</span><h1>Gaya baru, cerita baru.</h1><p class="mk-muted">Diskon hingga 40% untuk koleksi pilihan. Hanya minggu ini.</p><div class="mk-row" style="margin-top:24px"><a class="mk-btn">Belanja Sekarang</a><a class="mk-btn ghost">Lihat Katalog</a></div></div>
-    <div class="mk-img photo-fashion"></div>
-  </section>
-  <div class="mk-cats"><span>Semua</span><span>Atasan</span><span>Sepatu</span><span>Tas</span><span>Jam Tangan</span><span>Aksesoris</span></div>
-  <div class="mk-g4">${products.map(([n, p, o, t, v]) => `
-    <div class="mk-prod"><div class="mk-img ${v}">${t ? `<span class="tag">${t}</span>` : ''}</div><h4>${n}</h4>
-    <div class="mk-stars">★★★★★<span>(${(n.length * 7) % 90 + 12})</span></div>
-    <div class="meta"><div><span class="price">Rp${p}</span>${o ? `<span class="old">Rp${o}</span>` : ''}</div><a class="mk-add">${mkIcon('plus')}</a></div></div>`).join('')}
-  </div>
-  <section class="mk-sec" style="padding-bottom:70px"><div class="mk-news"><div><h3>Dapatkan diskon 15%</h3><p>Langganan newsletter untuk promo eksklusif dan rilis terbaru.</p></div><div class="mk-row"><input class="mk-input" placeholder="Alamat email Anda"><a class="mk-btn acc">Langganan</a></div></div></section>
-</div>
-${mkFoot(b, st.logo)}`;
-    }
+  saltbox: {
+    label: 'Saltbox — Resep & Masak', icon: 'book', url: 'saltbox', bundle: 'saltbox',
+    colors: { primary: '#17595a', secondary: '#f1c24b', accent: '#b23d1d', background: '#f8f3ea', text: '#26211c' },
+    pages: ['Home', 'Recipes', 'Recipe Detail', 'Fig Cake Recipe', 'Gumbo Recipe', 'Meal Plan', 'Cooking Classes', 'About', 'Saved Recipes'],
+    pageFiles: { Home: 'index.html', Recipes: 'recipes.html', 'Recipe Detail': 'recipe.html', 'Fig Cake Recipe': 'fig-cake.html', 'Gumbo Recipe': 'gumbo.html', 'Meal Plan': 'plan.html', 'Cooking Classes': 'classes.html', About: 'about.html', 'Saved Recipes': 'saved.html' },
+    render: (brand, st = {}) => renderBundledTemplateFrame('saltbox', 'Home', brand)
   },
-
-  blog: {
-    label: 'Blog', icon: 'pen', url: 'blog',
-    render: (b, st = {}) => {
-      const posts = [
-        ['Desain', '7 Prinsip Tipografi untuk Antarmuka Modern', 'Panduan praktis memilih dan memadukan huruf agar konten mudah dibaca.', ''],
-        ['Produk', 'Cara Menyusun Roadmap yang Disukai Tim', 'Pelajari teknik prioritas yang membuat semua orang selaras.', 'v2'],
-        ['Kode', 'CSS Container Query: Kapan Harus Dipakai?', 'Membuat komponen benar-benar responsif tanpa media query.', 'v3'],
-        ['Karier', 'Membangun Portofolio Desainer yang Menonjol', 'Tips dari perekrut tentang apa yang benar-benar mereka cari.', 'v4']
-      ];
-      return `
-${mkNav(b, ['Terbaru', 'Desain', 'Teknologi', 'Karier'], '<a class="mk-btn sm">Berlangganan</a>', st.logo)}
-<div class="w">
-  <section class="mk-feat">
-    <div class="mk-img photo-office"></div>
-    <div><span class="mk-chip">Pilihan Editor</span><h1>Masa depan desain: kolaborasi manusia dan AI</h1><p class="mk-muted">Bagaimana alat generatif mengubah cara kita mengeksplorasi ide, tanpa menggantikan intuisi seorang desainer.</p>
-    <div class="mk-author"><i></i><div><b>Rani Prameswari</b><span class="mk-muted">9 Nov 2026 · 8 menit baca</span></div></div></div>
-  </section>
-  <div class="mk-blog">
-    <div class="mk-g2">${posts.map(([c, t, d, v]) => `<article class="mk-post"><div class="mk-img ${v}"></div><span class="mk-chip">${c}</span><h3>${t}</h3><p>${d}</p><div class="by">Oleh Tim ${esc(b)} · 5 menit baca</div></article>`).join('')}</div>
-    <aside class="mk-side">
-      <div class="mk-card"><h4>Kategori</h4><ul class="mk-list"><li>Desain <span>24</span></li><li>Teknologi <span>18</span></li><li>Produk <span>12</span></li><li>Karier <span>9</span></li></ul></div>
-      <div class="mk-card"><h4>Tag Populer</h4><div class="mk-tagcloud"><span class="mk-chip">UI</span><span class="mk-chip">UX</span><span class="mk-chip">Figma</span><span class="mk-chip">CSS</span><span class="mk-chip">Riset</span><span class="mk-chip">AI</span></div></div>
-      <div class="mk-card" style="background:var(--p);color:var(--on-p);border-color:var(--p)"><h4>Newsletter Mingguan</h4><p style="color:inherit;opacity:.85;margin-bottom:14px">Artikel terbaik langsung ke inbox Anda.</p><a class="mk-btn" style="background:var(--on-p);color:var(--p);border-color:var(--on-p);width:100%">Gabung Gratis</a></div>
-    </aside>
-  </div>
-</div>
-${mkFoot(b, st.logo)}`;
-    }
+  aurelia_finch: {
+    label: 'Aurelia Finch — Author & Novelist', icon: 'book', url: 'aureliafinch', bundle: 'aurelia_frinch',
+    colors: { primary: '#56532a', secondary: '#fcf9ce', accent: '#b18c54', background: '#56532a', text: '#fcf9ce' },
+    pages: ['Home', 'About', 'Books', 'Events', 'Contact'],
+    pageFiles: { Home: 'dist/index.html#home', About: 'dist/index.html#about', Books: 'dist/index.html#books', Events: 'dist/index.html#events', Contact: 'dist/index.html#contact' },
+    render: (brand, st = {}) => renderBundledTemplateFrame('aurelia_frinch', 'Home', brand)
   },
-
-  portfolio: {
-    label: 'Portofolio', icon: 'user', url: 'karya',
-    render: (b, st = {}) => `
-${mkNav(b, ['Karya', 'Layanan', 'Tentang', 'Kontak'], '<a class="mk-btn sm">Hubungi Saya</a>', st.logo)}
-<section class="w mk-port">
-  <div class="hey"><i></i><div><b>Halo, saya ${esc(b)} 👋</b><div class="mk-muted">Product Designer · Bandung, Indonesia</div></div></div>
-  <h1>Saya merancang <em>pengalaman digital</em> yang sederhana dan bermakna.</h1>
-  <p class="lead">8 tahun membantu startup dan brand membangun produk yang dicintai pengguna — dari riset hingga peluncuran.</p>
-  <div class="mk-row" style="margin-top:32px"><a class="mk-btn">Lihat Karya</a><a class="mk-btn ghost">Unduh CV</a><span class="mk-chip">● Tersedia untuk proyek baru</span></div>
-</section>
-<section class="w" style="padding-bottom:40px"><div class="mk-g2">
-  <div class="mk-work"><div class="mk-img photo-office"></div><div class="row"><h3>Aplikasi Bank Digital</h3><span class="yr">2026</span></div><p class="mk-muted">Riset UX, Desain UI</p></div>
-  <div class="mk-work"><div class="mk-img v2 photo-classroom"></div><div class="row"><h3>Platform Edukasi</h3><span class="yr">2025</span></div><p class="mk-muted">Design System</p></div>
-  <div class="mk-work"><div class="mk-img v3 photo-cafe"></div><div class="row"><h3>Brand Kopi Lokal</h3><span class="yr">2025</span></div><p class="mk-muted">Branding, Website</p></div>
-  <div class="mk-work"><div class="mk-img v4 photo-fashion"></div><div class="row"><h3>Dashboard Logistik</h3><span class="yr">2024</span></div><p class="mk-muted">Product Design</p></div>
-</div></section>
-<section class="mk-sec"><div class="w">
-  <div class="mk-svc"><span class="n">01</span><h3>Desain Produk</h3><p>Merancang alur dan antarmuka aplikasi web &amp; mobile yang berpusat pada pengguna.</p></div>
-  <div class="mk-svc"><span class="n">02</span><h3>Design System</h3><p>Membangun komponen dan pedoman agar tim bisa bergerak cepat dan konsisten.</p></div>
-  <div class="mk-svc"><span class="n">03</span><h3>Branding &amp; Web</h3><p>Identitas visual dan website yang menyampaikan cerita brand dengan jelas.</p></div>
-</div></section>
-<section class="w" style="padding-bottom:80px"><div class="mk-cta cta-portfolio"><h2>Punya ide proyek? Mari ngobrol.</h2><p>Saya biasanya membalas dalam 24 jam.</p><a class="mk-btn">halo@${esc(b.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'studio')}.id</a></div></section>
-${mkFoot(b, st.logo)}`
+  discover: {
+    label: 'Your Logo — Kursus Online', icon: 'book', url: 'discover', bundle: 'discover',
+    colors: { primary: '#0a58ca', secondary: '#dec9ab', accent: '#6c9bdf', background: '#ffffff', text: '#212529' },
+    pages: ['Beranda', 'Kursus', 'Hubungi Kami', 'Kebijakan Privasi'],
+    pageFiles: { Beranda: 'dist/index.html#home', Kursus: 'dist/index.html#courses', 'Hubungi Kami': 'dist/index.html#contact', 'Kebijakan Privasi': 'dist/index.html#privacy' },
+    render: (brand, st = {}) => renderBundledTemplateFrame('discover', 'Beranda', brand)
   },
-
-  saas: {
-    label: 'Dashboard App', icon: 'layout', url: 'app/dashboard',
-    render: (b, st = {}) => {
-      const bars = [42, 58, 46, 72, 64, 88, 76, 94, 70, 82, 60, 78];
-      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-      const rows = [['Andi Wijaya', 'Paket Pro', 'Rp149.000', 'ok', 'Lunas'], ['Siti Rahma', 'Paket Bisnis', 'Rp499.000', 'ok', 'Lunas'], ['Budi Santoso', 'Paket Pro', 'Rp149.000', 'pd', 'Tertunda'], ['Dewi Lestari', 'Paket Starter', 'Rp0', 'ok', 'Aktif']];
-      return `
-<div class="mk-app">
-  <aside class="mk-aside">${mkBrandLogo(b, st.logo)}
-    <nav><a class="on">${mkIcon('home')}Ringkasan</a><a>${mkIcon('chart')}Analitik</a><a>${mkIcon('user')}Pelanggan</a><a>${mkIcon('folder')}Proyek</a><a>${mkIcon('mail')}Pesan</a><a>${mkIcon('gear')}Pengaturan</a></nav>
-    <div class="up"><b>Upgrade ke Pro</b><span class="mk-muted">Buka semua fitur analitik.</span><div style="margin-top:12px"><a class="mk-btn sm">Upgrade</a></div></div>
-  </aside>
-  <main class="mk-amain">
-    <div class="mk-atop"><div><h2>Selamat pagi, Rani 👋</h2><span class="mk-muted">Berikut ringkasan performa bisnis Anda hari ini.</span></div><div class="mk-row"><a class="mk-iconbtn">${mkIcon('bell')}<sup>2</sup></a><a class="mk-btn sm">${mkIcon('plus')}Laporan</a></div></div>
-    <div class="mk-kpi">
-      <div class="mk-card"><span>Pendapatan</span><strong>Rp84,2jt</strong><em>▲ 12,4%</em></div>
-      <div class="mk-card"><span>Pengguna Aktif</span><strong>8.429</strong><em>▲ 8,1%</em></div>
-      <div class="mk-card"><span>Konversi</span><strong>4,62%</strong><em class="dn">▼ 0,8%</em></div>
-      <div class="mk-card"><span>Tiket Terbuka</span><strong>23</strong><em>▲ 3 baru</em></div>
-    </div>
-    <div class="mk-charts">
-      <div class="mk-card"><div class="mk-atop"><h3>Pendapatan Bulanan</h3><span class="mk-chip">2026</span></div><div class="mk-bars">${bars.map((v, i) => `<div class="${i === 7 ? 'hi' : ''}"><i style="height:${v}%"></i>${months[i]}</div>`).join('')}</div></div>
-      <div class="mk-card"><h3>Sumber Trafik</h3><div class="mk-donut"></div><div class="mk-legend"><div><i style="background:var(--p)"></i>Organik<b>46%</b></div><div><i style="background:var(--s)"></i>Sosial<b>28%</b></div><div><i style="background:var(--a)"></i>Iklan<b>16%</b></div></div></div>
-    </div>
-    <div class="mk-card"><div class="mk-atop" style="margin-bottom:8px"><h3>Transaksi Terbaru</h3><a class="mk-btn ghost sm">Lihat Semua</a></div>
-      <table class="mk-table"><thead><tr><th>Pelanggan</th><th>Paket</th><th>Jumlah</th><th>Status</th></tr></thead><tbody>
-      ${rows.map(r => `<tr><td><div class="u"><i></i>${r[0]}</div></td><td>${r[1]}</td><td>${r[2]}</td><td><span class="mk-st ${r[3]}">${r[4]}</span></td></tr>`).join('')}
-      </tbody></table></div>
-  </main>
-</div>`;
-    }
+  lexa: {
+    label: 'Lexa Translations', icon: 'book', url: 'lexa', bundle: 'lexa',
+    colors: { primary: '#163286', secondary: '#91c4ff', accent: '#efe3cc', background: '#edf2f9', text: '#12161f' },
+    pages: ['Home', 'Services', 'Clients', 'The Lexa Standard', 'How It Works', 'Brussels', 'Languages', 'Industries', 'Why Lexa', 'Quote'],
+    pageFiles: { Home: 'dist/index.html#top', Services: 'dist/index.html#services', Clients: 'dist/index.html#clients', 'The Lexa Standard': 'dist/index.html#lexa-standard', 'How It Works': 'dist/index.html#how-it-works', Brussels: 'dist/index.html#brussels', Languages: 'dist/index.html#languages', Industries: 'dist/index.html#industries', 'Why Lexa': 'dist/index.html#why-lexa', Quote: 'dist/index.html#quote' },
+    render: (brand, st = {}) => renderBundledTemplateFrame('lexa', 'Home', brand)
   },
-
-  cafe: {
-    label: 'Kafe & Kuliner', icon: 'cart', url: 'menu',
-    render: (b, st = {}) => `
-${mkNav(b, ['Menu', 'Cerita Kami', 'Lokasi', 'Kontak'], '<a class="mk-btn sm">Pesan Meja</a>', st.logo)}
-<div class="w">
-  <section class="mk-banner"><div><span class="mk-badge"><i></i>Diseduh segar setiap hari</span><h1>Tempat singgah untuk rasa yang istimewa.</h1><p class="mk-muted">Nikmati kopi pilihan dan hidangan rumahan di suasana yang nyaman.</p><div class="mk-row" style="margin-top:24px"><a class="mk-btn">Lihat Menu</a><a class="mk-btn ghost">Temukan Lokasi</a></div></div><div class="mk-img v3 photo-cafe"></div></section>
-  <div class="mk-head" style="padding:42px 0 20px"><span class="eb">Menu favorit</span><h2>Diracik dengan sepenuh hati</h2></div>
-  <div class="mk-g3"><article class="mk-card"><div class="mk-img photo-cafe"></div><span class="mk-chip">Kopi</span><h3>Es Kopi Gula Aren</h3><p class="mk-muted">Espresso, susu segar, gula aren.</p><strong>Rp28.000</strong></article><article class="mk-card"><div class="mk-img v2 photo-cafe"></div><span class="mk-chip">Non-kopi</span><h3>Matcha Cream</h3><p class="mk-muted">Matcha pilihan dengan krim lembut.</p><strong>Rp32.000</strong></article><article class="mk-card"><div class="mk-img v4 photo-cafe"></div><span class="mk-chip">Pastry</span><h3>Croissant Butter</h3><p class="mk-muted">Dipanggang segar setiap pagi.</p><strong>Rp24.000</strong></article></div>
-  <section class="mk-sec"><div class="mk-cta cta-cafe"><h2>Temukan meja favorit Anda</h2><p>Kami tunggu kunjungan Anda hari ini.</p><a class="mk-btn">Pesan Meja</a></div></section>
-</div>${mkFoot(b, st.logo)}`
+  mend: {
+    label: 'Ledgerock — Fisioterapi', icon: 'sparkles', url: 'ledgerock', bundle: 'mend',
+    colors: { primary: '#18224a', secondary: '#97a7d8', accent: '#cf5446', background: '#fbf9f4', text: '#18224a' },
+    pages: ['Beranda', 'Perawatan', 'Kondisi', 'Latihan', 'Tim', 'Harga & asuransi', 'Kontak', 'Buat janji'],
+    pageFiles: { Home: 'index.html', Beranda: 'index.html', Perawatan: 'treatments.html', Kondisi: 'conditions.html', Latihan: 'exercises.html', Tim: 'team.html', 'Harga & asuransi': 'prices.html', Kontak: 'contact.html', 'Buat janji': 'book.html' },
+    render: (brand, st = {}) => renderBundledTemplateFrame('mend', 'Beranda', brand)
   },
-
-  course: {
-    label: 'Kursus Online', icon: 'pen', url: 'kelas',
-    render: (b, st = {}) => `
-${mkNav(b, ['Kelas', 'Jalur Belajar', 'Mentor', 'Tentang'], '<a class="mk-btn sm">Mulai Belajar</a>', st.logo)}
-<section class="w mk-hero"><div><span class="mk-badge"><i></i>Belajar sesuai ritmemu</span><h1>Tambah keterampilan, buka peluang baru.</h1><p class="lead">Kelas praktis bersama mentor berpengalaman, dirancang untuk langsung diterapkan.</p><div class="mk-row"><a class="mk-btn">Jelajahi Kelas</a><a class="mk-btn ghost">Lihat Cara Kerja</a></div><div class="mk-stats"><div><strong>120+</strong><span>Kelas pilihan</span></div><div><strong>35rb</strong><span>Peserta belajar</span></div><div><strong>4.9/5</strong><span>Ulasan peserta</span></div></div></div><div class="mk-visual"><div class="mk-img v2 photo-classroom"></div></div></section>
-<section class="mk-sec alt"><div class="w"><div class="mk-head"><span class="eb">Pilihan minggu ini</span><h2>Mulai dari kelas yang tepat</h2><p>Materi terarah untuk membantumu berkembang.</p></div><div class="mk-g3"><article class="mk-card"><div class="mk-img photo-classroom"></div><span class="mk-chip">Desain</span><h3>UI Design dari Dasar</h3><p class="mk-muted">12 materi · 4,8 ★</p><strong>Rp189.000</strong></article><article class="mk-card"><div class="mk-img v3 photo-office"></div><span class="mk-chip">Bisnis</span><h3>Bangun Brand Digital</h3><p class="mk-muted">8 materi · 4,9 ★</p><strong>Rp149.000</strong></article><article class="mk-card"><div class="mk-img v4 photo-cafe"></div><span class="mk-chip">Teknologi</span><h3>Dasar Web Modern</h3><p class="mk-muted">16 materi · 4,9 ★</p><strong>Rp219.000</strong></article></div></div></section>
-${mkFoot(b, st.logo)}`
+  pendoporasa: {
+    label: 'Pendopo Rasa — Kuliner Nusantara', icon: 'utensils', url: 'pendoporasa', bundle: 'pendoporasa-preview',
+    colors: { primary: '#8f4028', secondary: '#f2e5d4', accent: '#c17b3b', background: '#faf6f0', text: '#382820' },
+    pages: ['Beranda', 'Tentang', 'Menu', 'Pesan Online', 'Reservasi', 'Masuk', 'Tim Koki', 'Ulasan', 'Kontak'],
+    pageFiles: { Beranda: 'dist/index.html?route=%2F', Tentang: 'dist/index.html?route=%2Ftentang', Menu: 'dist/index.html?route=%2Fmenu', 'Pesan Online': 'dist/index.html?route=%2Fpesan-online', Reservasi: 'dist/index.html?route=%2Freservasi', Masuk: 'dist/index.html?route=%2Fmasuk', 'Tim Koki': 'dist/index.html?route=%2Ftim-koki', Ulasan: 'dist/index.html?route=%2Fulasan', Kontak: 'dist/index.html?route=%2Fkontak' },
+    render: (brand, st = {}) => renderBundledTemplateFrame('pendoporasa', 'Beranda', brand)
   },
-
-  academy: {
-    label: 'Akademi & Sekolah', icon: 'book', url: 'akademi',
-    colors: { primary: '#d64d70', secondary: '#e6a65b', accent: '#f2d27e', background: '#2a111b', text: '#fff5ec' },
-    render: (b, st = {}) => `
-<div class="mk-edu-page mk-edu-dark">
-${mkNav(b, ['Program', 'Pengajar', 'Cerita Alumni', 'Tentang'], '<a class="mk-btn sm">Daftar Sekarang</a>', st.logo)}
-<section class="mk-edu-cover"><div class="mk-img photo-classroom"></div><div class="mk-edu-copy"><span class="mk-chip">Penerimaan peserta baru</span><h1>Belajar hari ini. Buka peluang esok.</h1><p>Program belajar terarah, mentor berpengalaman, dan komunitas yang selalu mendukung.</p><div class="mk-row"><a class="mk-btn">Jelajahi Program</a><a class="mk-btn ghost">Lihat Jadwal</a></div><div class="mk-edu-proof"><span><b>12 rb+</b> alumni</span><span><b>40+</b> program</span><span><b>4,9/5</b> kepuasan</span></div></div></section>
-<section class="w mk-edu-section"><div class="mk-head"><span class="eb">Belajar bersama kami</span><h2>Program unggulan</h2><p>Pilih jalur belajar yang sesuai dengan tujuanmu.</p></div><div class="mk-g3"><article class="mk-card"><div class="mk-img photo-classroom"></div><span class="mk-chip">12 minggu</span><h3>Persiapan Akademik</h3><p>Kelas terstruktur dengan tutor dan latihan mingguan.</p><a class="mk-btn ghost">Lihat program</a></article><article class="mk-card"><div class="mk-img photo-office"></div><span class="mk-chip">8 minggu</span><h3>Keterampilan Digital</h3><p>Bangun kemampuan praktis untuk dunia kerja.</p><a class="mk-btn ghost">Lihat program</a></article><article class="mk-card"><div class="mk-img photo-cafe"></div><span class="mk-chip">6 minggu</span><h3>Bahasa &amp; Komunikasi</h3><p>Belajar lebih percaya diri melalui praktik langsung.</p><a class="mk-btn ghost">Lihat program</a></article></div></section>
-<section class="w"><div class="mk-cta cta-course"><h2>Temukan cara belajar yang cocok untukmu</h2><p>Tim kami siap membantu memilih program.</p><a class="mk-btn">Konsultasi Gratis</a></div></section>
-</div>`
+  hollr: {
+    label: 'Hollr — Studio Kreatif', icon: 'sparkles', url: 'hollr', bundle: 'hollr',
+    colors: { primary: '#ff2d8b', secondary: '#d9ff4b', accent: '#e3d4ff', background: '#faf8f5', text: '#111015' },
+    pages: ['Beranda', 'Tentang', 'Layanan', 'Karya', 'Program', 'Jurnal'],
+    pageFiles: { Beranda: 'dist/index.html#/home', Tentang: 'dist/index.html#/about', Layanan: 'dist/index.html#/services', Karya: 'dist/index.html#/work', Program: 'dist/index.html#/programs', Jurnal: 'dist/index.html#/journal' },
+    render: (brand, st = {}) => renderBundledTemplateFrame('hollr', 'Beranda', brand)
   },
-
-  classroom: {
-    label: 'Kelas Interaktif', icon: 'layout', url: 'kelas-interaktif',
-    colors: { primary: '#5156a5', secondary: '#e2a85c', accent: '#e16b70', background: '#f7f5ef', text: '#28283b' },
-    render: (b, st = {}) => `
-<div class="mk-edu-page mk-edu-light">
-${mkNav(b, ['Kelas', 'Cara Belajar', 'Pengajar', 'Bantuan'], '<a class="mk-btn sm">Coba Kelas</a>', st.logo)}
-<section class="w mk-edu-split"><div class="mk-edu-copy"><span class="mk-badge"><i></i>Belajar jadi lebih seru</span><h1>Ruang belajar yang bikin penasaran.</h1><p class="lead">Kelas interaktif, proyek nyata, dan pengajar yang siap menemani setiap langkah.</p><div class="mk-row"><a class="mk-btn">Lihat Semua Kelas</a><a class="mk-btn ghost">Cara Kerjanya</a></div><div class="mk-edu-proof"><span><b>8.500+</b> siswa aktif</span><span><b>120+</b> kelas</span></div></div><div class="mk-edu-photo"><div class="mk-img photo-classroom"></div><div class="mk-edu-note"><b>Kelas minggu ini</b><span>Desain kreatif untuk pemula</span></div></div></section>
-<section class="mk-sec alt"><div class="w"><div class="mk-head"><span class="eb">Pilih minatmu</span><h2>Mulai dari hal yang kamu suka</h2></div><div class="mk-g3"><article class="mk-card"><div class="mk-img photo-office"></div><span class="mk-chip">Kreatif</span><h3>Desain Digital</h3><p>Belajar menyusun ide menjadi karya visual.</p><a class="mk-btn ghost">Jelajahi kelas</a></article><article class="mk-card"><div class="mk-img photo-classroom"></div><span class="mk-chip">Akademik</span><h3>Matematika Seru</h3><p>Pahami konsep lewat latihan dan permainan.</p><a class="mk-btn ghost">Jelajahi kelas</a></article><article class="mk-card"><div class="mk-img photo-travel"></div><span class="mk-chip">Teknologi</span><h3>Kenalan dengan Coding</h3><p>Buat proyek digital pertamamu dari nol.</p><a class="mk-btn ghost">Jelajahi kelas</a></article></div></div></section>
-<section class="w" style="padding-bottom:72px"><div class="mk-edu-quote"><p>“Belajar terasa lebih mudah saat kita bisa langsung mencoba.”</p><span>Metode belajar interaktif</span></div></section>
-</div>`
+  velora: {
+    label: 'Velora — Toko Pilihan', icon: 'shopping-bag', url: 'velora', bundle: 'velora',
+    colors: { primary: '#1e40af', secondary: '#dbeafe', accent: '#cbd5e1', background: '#ffffff', text: '#0f172a' },
+    pages: ['Beranda', 'Tentang', 'Kategori', 'Detail produk', 'Keranjang', 'Checkout', 'Akun', 'Kontak'],
+    pageFiles: { Beranda: 'dist/index.html', Tentang: 'dist/about/index.html', Kategori: 'dist/category/index.html', 'Detail produk': 'dist/product-details/index.html', Keranjang: 'dist/cart/index.html', Checkout: 'dist/checkout/index.html', Akun: 'dist/account/index.html', Kontak: 'dist/contact/index.html' },
+    render: (brand, st = {}) => renderBundledTemplateFrame('velora', 'Beranda', brand)
   },
-
-  library: {
-    label: 'Perpustakaan Digital', icon: 'pen', url: 'perpustakaan',
-    colors: { primary: '#6f3447', secondary: '#d2a45d', accent: '#81958a', background: '#fbf7f0', text: '#30262a' },
-    render: (b, st = {}) => `
-<div class="mk-edu-page mk-edu-library">
-${mkNav(b, ['Koleksi', 'Program', 'Ruang Baca', 'Tentang'], '<a class="mk-btn sm">Jadi Anggota</a>', st.logo)}
-<section class="w mk-edu-editorial"><div class="mk-edu-editorial-image"><div class="mk-img photo-classroom"></div><span>Tempat ide tumbuh</span></div><div class="mk-edu-copy"><span class="mk-chip">Perpustakaan &amp; ruang belajar</span><h1>Temukan cerita. Temukan kemungkinan.</h1><p class="lead">Ruang yang nyaman untuk membaca, belajar, dan bertemu dengan gagasan baru.</p><div class="mk-row"><a class="mk-btn">Jelajahi Koleksi</a><a class="mk-btn ghost">Kunjungi Ruang Baca</a></div></div></section>
-<section class="w mk-edu-library-list"><div class="mk-head"><span class="eb">Untuk setiap rasa ingin tahu</span><h2>Jelajahi koleksi pilihan</h2></div><div class="mk-g3"><article class="mk-card"><span class="mk-edu-number">01</span><h3>Sains &amp; teknologi</h3><p>Bacaan untuk memahami dunia yang terus berkembang.</p><a class="link">Lihat koleksi →</a></article><article class="mk-card"><span class="mk-edu-number">02</span><h3>Seni &amp; budaya</h3><p>Ide, karya, dan cerita dari berbagai sudut pandang.</p><a class="link">Lihat koleksi →</a></article><article class="mk-card"><span class="mk-edu-number">03</span><h3>Belajar bersama</h3><p>Agenda kelas, diskusi, dan kegiatan komunitas.</p><a class="link">Lihat kegiatan →</a></article></div></section>
-<section class="w" style="padding-bottom:72px"><div class="mk-edu-library-cta"><div><span class="eb">Ruang untuk semua</span><h2>Satu kartu, banyak cerita.</h2><p>Daftar sebagai anggota dan nikmati akses ke koleksi serta acara pilihan.</p></div><a class="mk-btn">Daftar Anggota</a></div></section>
-</div>`
+  sehatprima: {
+    label: 'SehatPrima — Klinik & Pusat Medis', icon: 'heart', url: 'sehatprima', bundle: 'sehatprima',
+    colors: { primary: '#be123c', secondary: '#fff1f2', accent: '#c2410c', background: '#ffffff', text: '#1f1619' },
+    pages: ['Beranda', 'Tentang Kami', 'Layanan', 'Poliklinik', 'Dokter', 'Paket Harga', 'Pertanyaan Umum', 'Kontak', 'Buat Janji Temu'],
+    pageFiles: { Beranda: 'dist/index.html#hero', 'Tentang Kami': 'dist/index.html#about', Layanan: 'dist/index.html#services', Poliklinik: 'dist/index.html#departments', Dokter: 'dist/index.html#doctors', 'Paket Harga': 'dist/index.html#pricing', 'Pertanyaan Umum': 'dist/index.html#faq', Kontak: 'dist/index.html#contact', 'Buat Janji Temu': 'dist/index.html#appointment' },
+    render: (brand, st = {}) => renderBundledTemplateFrame('sehatprima', 'Beranda', brand)
   },
-
-  travel: {
-    label: 'Travel & Wisata', icon: 'rocket', url: 'jelajah',
-    render: (b, st = {}) => `
-${mkNav(b, ['Destinasi', 'Paket Wisata', 'Cerita', 'Bantuan'], '<a class="mk-btn sm">Rencanakan Trip</a>', st.logo)}
-<div class="w"><section class="mk-banner"><div><span class="mk-badge"><i></i>Temukan perjalananmu</span><h1>Jelajahi tempat baru, ciptakan cerita.</h1><p class="mk-muted">Inspirasi destinasi dan perjalanan pilihan untuk liburan yang lebih berkesan.</p><div class="mk-row" style="margin-top:24px"><a class="mk-btn">Cari Destinasi</a><a class="mk-btn ghost">Lihat Paket</a></div></div><div class="mk-img v4 photo-travel"></div></section>
-  <div class="mk-head" style="padding:42px 0 20px"><span class="eb">Pilihan untukmu</span><h2>Destinasi yang sedang populer</h2></div><div class="mk-g3"><article class="mk-card"><div class="mk-img photo-travel"></div><span class="mk-chip">Bali</span><h3>Liburan tropis di Ubud</h3><p class="mk-muted">3 hari 2 malam · Mulai dari</p><strong>Rp1.250.000</strong></article><article class="mk-card"><div class="mk-img v2 photo-travel"></div><span class="mk-chip">Yogyakarta</span><h3>Jelajah budaya dan alam</h3><p class="mk-muted">2 hari 1 malam · Mulai dari</p><strong>Rp850.000</strong></article><article class="mk-card"><div class="mk-img v3 photo-travel"></div><span class="mk-chip">Lombok</span><h3>Pantai dan bukit yang indah</h3><p class="mk-muted">4 hari 3 malam · Mulai dari</p><strong>Rp1.800.000</strong></article></div>
-<section class="mk-sec"><div class="mk-cta cta-travel"><div><h2>Perjalanan berikutnya dimulai di sini</h2><p>Pilih destinasi dan sesuaikan rencana liburan Anda.</p></div><a class="mk-btn">Mulai Rencanakan</a></div></section></div>${mkFoot(b, st.logo)}`
+  lantera: {
+    label: 'Lantera — Berita Lokal', icon: 'newspaper', url: 'lantera', bundle: 'lantera',
+    colors: { primary: '#b3141f', secondary: '#e9edf0', accent: '#5d5a54', background: '#f7f6f2', text: '#16130f' },
+    pages: ['Beranda', 'Wilayah', 'Balai Kota', 'Suara Dewan', 'Tentang', 'Kirim Tip', 'Berita Pasar Lama'],
+    pageFiles: { Beranda: 'lantera/index.html#top', Wilayah: 'lantera/index.html#wilayah', 'Balai Kota': 'lantera/index.html#balaikota', 'Suara Dewan': 'lantera/index.html#suaradewan', Tentang: 'lantera/index.html#tentang', 'Kirim Tip': 'lantera/index.html#tip', 'Berita Pasar Lama': 'lantera/index.html#berita-pasar-lama' },
+    render: (brand, st = {}) => renderBundledTemplateFrame('lantera', 'Beranda', brand)
   },
-
-  beauty: makeVariedTemplate({
-    label: 'Beauty & Skincare', icon: 'sparkles', url: 'perawatan',
-    colors: { primary: '#a94f68', secondary: '#e8b7a4', accent: '#d8a84e', background: '#fff8f4', text: '#38282b' },
-    topic: 'Perawatan kulit', photo: 'photo-skincare', layout: 'editorial',
-    headline: 'Rawat kulitmu, dengan cara yang terasa baik.',
-    pages: ['Home', 'Produk', 'Rutinitas', 'Cerita Brand', 'Bantuan'],
-    cardLabel: 'Perawatan',
-    itemDetails: ['Membersihkan wajah tanpa membuat kulit terasa kering.', 'Serum ringan untuk melengkapi rutinitas pagi dan malam.', 'Menjaga kelembapan dengan tekstur yang nyaman dipakai.', 'Perlindungan harian sebelum beraktivitas di luar.'],
-    items: ['Pembersih lembut', 'Serum harian', 'Pelembap ringan', 'Perlindungan UV']
-  }),
-  architecture: makeVariedTemplate({
-    label: 'Studio Arsitektur', icon: 'layout', url: 'studio',
-    colors: { primary: '#536b5b', secondary: '#b6a58a', accent: '#d17755', background: '#f7f5ef', text: '#252b28' },
-    topic: 'Ruang & arsitektur', photo: 'photo-architecture', layout: 'gallery',
-    headline: 'Ruang yang dirancang untuk hidup lebih baik.',
-    pages: ['Home', 'Proyek', 'Layanan', 'Studio', 'Kontak'],
-    cardLabel: 'Layanan studio',
-    itemDetails: ['Konsep rumah yang mengikuti kebutuhan dan kebiasaan penghuninya.', 'Tata ruang usaha yang jelas, nyaman, dan mudah digunakan.', 'Pendampingan pembaruan ruang dari konsep hingga detail material.', 'Diskusi awal untuk menentukan arah desain dan lingkup proyek.'],
-    items: ['Rumah tinggal', 'Ruang komersial', 'Renovasi', 'Konsultasi desain']
-  }),
-  restaurant: makeVariedTemplate({
-    label: 'Restoran & Bistro', icon: 'cart', url: 'restoran',
-    colors: { primary: '#a84e43', secondary: '#d6a45e', accent: '#78845c', background: '#fbf5eb', text: '#30251e' },
-    topic: 'Dapur musiman', photo: 'photo-restaurant', layout: 'bistro',
-    headline: 'Bahan lokal, masakan yang selalu punya cerita.',
-    pages: ['Home', 'Menu', 'Cerita Dapur', 'Reservasi', 'Lokasi'],
-    cardLabel: 'Menu hari ini',
-    itemDetails: ['Jagung bakar, jamur tumis, dan roti panggang dengan mentega herba.', 'Ikan bakar dengan sambal matah, nasi hangat, dan lalapan segar.', 'Jeruk segar dan serai yang diseduh ringan, disajikan dingin.', 'Panna cotta lembut dengan saus gula aren buatan dapur.'],
-    itemPrices: ['38.000', '72.000', '24.000', '32.000'],
-    items: ['Sup jagung bakar', 'Ikan bakar sambal matah', 'Es jeruk serai', 'Panna cotta gula aren']
-  }),
-  wellness: makeVariedTemplate({
-    label: 'Wellness & Yoga', icon: 'sparkles', url: 'wellness',
-    colors: { primary: '#557d68', secondary: '#b7c7a6', accent: '#d79b72', background: '#f5f7f0', text: '#27372f' },
-    topic: 'Kesehatan & gerak', photo: 'photo-wellness', layout: 'calm',
-    headline: 'Temukan ritme yang lebih seimbang setiap hari.',
-    pages: ['Home', 'Kelas', 'Jadwal', 'Instruktur', 'Keanggotaan'],
-    cardLabel: 'Kelas minggu ini',
-    itemDetails: ['Pengenalan gerakan dasar dengan tempo yang nyaman.', 'Sesi pagi untuk meregangkan tubuh sebelum memulai hari.', 'Latihan napas singkat untuk mengambil jeda sejenak.', 'Sesi personal yang disesuaikan dengan tujuan latihanmu.'],
-    items: ['Yoga pemula', 'Flow pagi', 'Meditasi terpandu', 'Sesi privat']
-  }),
-  event: makeVariedTemplate({
-    label: 'Acara & Festival', icon: 'sparkles', url: 'acara',
-    colors: { primary: '#6c4acb', secondary: '#ed8a78', accent: '#e6bd57', background: '#faf7ff', text: '#282334' },
-    topic: 'Acara komunitas', photo: 'photo-festival', layout: 'poster',
-    headline: 'Ruang untuk bertemu, berbagi, dan mencoba hal baru.',
-    pages: ['Home', 'Agenda', 'Pembicara', 'Tiket', 'Info Acara'],
-    cardLabel: 'Agenda acara',
-    itemDetails: ['Pembukaan acara dan percakapan bersama pembicara utama.', 'Sesi praktik langsung dalam kelompok kecil.', 'Obrolan terbuka dengan pelaku dan komunitas terkait.', 'Penampilan penutup dari musisi dan kreator lokal.'],
-    items: ['Sesi utama', 'Lokakarya', 'Diskusi panel', 'Pertunjukan komunitas']
-  }),
-  hotel: makeVariedTemplate({
-    label: 'Hotel & Penginapan', icon: 'rocket', url: 'penginapan',
-    colors: { primary: '#486c78', secondary: '#c2a77c', accent: '#d98972', background: '#f4f7f5', text: '#26363b' },
-    topic: 'Penginapan pilihan', photo: 'photo-hotel', layout: 'hospitality',
-    headline: 'Singgah dengan nyaman, pulang membawa cerita.',
-    pages: ['Home', 'Kamar', 'Fasilitas', 'Penawaran', 'Reservasi'],
-    cardLabel: 'Fasilitas & kamar',
-    itemDetails: ['Kamar dengan area duduk dan pilihan tempat tidur king atau twin.', 'Ruang lebih luas untuk menginap bersama keluarga.', 'Sarapan dengan menu lokal yang disajikan setiap pagi.', 'Area bersama untuk beristirahat setelah perjalanan.'],
-    items: ['Kamar deluxe', 'Suite keluarga', 'Sarapan lokal', 'Ruang santai']
-  }),
+  maribertemu: {
+    label: 'MariBertemu — Nara Wijaya Studio', icon: 'building', url: 'maribertemu', bundle: 'maribertemu',
+    colors: { primary: '#5b4638', secondary: '#ede6dc', accent: '#a98b70', background: '#f8f6f1', text: '#25211d' },
+    pages: ['Beranda', 'Karya', 'Tentang', 'Kontak', 'Pernyataan Aksesibilitas', 'Kebijakan Privasi', 'Paviliun Taman Menteng', 'Studio Kayu Bandung', 'Halaman Batu Ubud', 'Rumah Senja Kemang'],
+    pageFiles: { Beranda: 'dist/index.html', Karya: 'dist/work.html', Tentang: 'dist/about.html', Kontak: 'dist/contact.html', 'Pernyataan Aksesibilitas': 'dist/accessibility.html', 'Kebijakan Privasi': 'dist/privacy.html', 'Paviliun Taman Menteng': 'dist/projects/paviliun-taman-menteng/index.html', 'Studio Kayu Bandung': 'dist/projects/studio-kayu-bandung/index.html', 'Halaman Batu Ubud': 'dist/projects/halaman-batu-ubud/index.html', 'Rumah Senja Kemang': 'dist/projects/rumah-senja-kemang/index.html' },
+    render: (brand, st = {}) => renderBundledTemplateFrame('maribertemu', 'Beranda', brand)
+  },
+  smacendikia: {
+    label: 'SMA Cendekia Nusantara', icon: 'book', url: 'smacendikia', bundle: 'smacendikia',
+    colors: { primary: '#6b21a8', secondary: '#faf5ff', accent: '#fef08a', background: '#faf5ff', text: '#1e1030' },
+    pages: ['Beranda', 'Tentang', 'Berita', 'Pendaftaran', 'Agenda', 'Galeri', 'Kontak'],
+    pageFiles: { Beranda: 'dist/index.html', Tentang: 'dist/tentang/index.html', Berita: 'dist/berita/index.html', Pendaftaran: 'dist/pendaftaran/index.html', Agenda: 'dist/agenda/index.html', Galeri: 'dist/galeri/index.html', Kontak: 'dist/kontak/index.html' },
+    render: (brand, st = {}) => renderBundledTemplateFrame('smacendikia', 'Beranda', brand)
+  },
   kindergarten: {
     label: 'TK & Prasekolah', icon: 'book', url: 'prasekolah',
     colors: { primary: '#202d17', secondary: '#c9b2f5', accent: '#d4edaa', background: '#fbf8ec', text: '#202d17' },
@@ -951,20 +759,29 @@ ${mkNav(b, ['Destinasi', 'Paket Wisata', 'Cerita', 'Bantuan'], '<a class="mk-btn
 };
 
 const TEMPLATE_PAGE_MAP = {
-  landing: ['Home', 'Fitur', 'Harga', 'Tentang', 'Kontak'],
-  ecommerce: ['Home', 'Katalog', 'Promo', 'Tentang', 'Keranjang'],
-  blog: ['Home', 'Artikel', 'Kategori', 'Tentang', 'Kontak'],
-  portfolio: ['Home', 'Karya', 'Layanan', 'Tentang', 'Kontak'],
-  saas: ['Ringkasan', 'Analitik', 'Pelanggan', 'Proyek', 'Pengaturan'],
-  cafe: ['Home', 'Menu', 'Cerita Kami', 'Lokasi', 'Kontak'],
-  course: ['Home', 'Kelas', 'Jalur Belajar', 'Mentor', 'Tentang'],
-  academy: ['Home', 'Program', 'Pengajar', 'Alumni', 'Kontak'],
-  classroom: ['Home', 'Kelas', 'Jadwal', 'Pengajar', 'Tentang'],
-  library: ['Home', 'Koleksi', 'Program', 'Ruang Baca', 'Tentang'],
-  travel: ['Home', 'Destinasi', 'Paket Wisata', 'Cerita', 'Bantuan'],
-  kindergarten: ['Home', 'Program', 'Kegiatan', 'Guru', 'Pendaftaran']
+  kindergarten: ['Home', 'Program', 'Kegiatan', 'Guru', 'Pendaftaran'],
+  fitness: ['Home', 'Classes', 'Class Detail', 'Trainers', 'Trainer Profile', 'Membership', 'Free Trial', 'Contact'],
+  saltbox: ['Home', 'Recipes', 'Recipe Detail', 'Fig Cake Recipe', 'Gumbo Recipe', 'Meal Plan', 'Cooking Classes', 'About', 'Saved Recipes'],
+  aurelia_finch: ['Home', 'About', 'Books', 'Events', 'Contact'],
+  discover: ['Beranda', 'Kursus', 'Hubungi Kami', 'Kebijakan Privasi'],
+  lexa: ['Home', 'Services', 'Clients', 'The Lexa Standard', 'How It Works', 'Brussels', 'Languages', 'Industries', 'Why Lexa', 'Quote'],
+  mend: ['Beranda', 'Perawatan', 'Kondisi', 'Latihan', 'Tim', 'Harga & asuransi', 'Kontak', 'Buat janji'],
+  pendoporasa: ['Beranda', 'Tentang', 'Menu', 'Pesan Online', 'Reservasi', 'Masuk', 'Tim Koki', 'Ulasan', 'Kontak'],
+  hollr: ['Beranda', 'Tentang', 'Layanan', 'Karya', 'Program', 'Jurnal'],
+  velora: ['Beranda', 'Tentang', 'Kategori', 'Detail produk', 'Keranjang', 'Checkout', 'Akun', 'Kontak'],
+  sehatprima: ['Beranda', 'Tentang Kami', 'Layanan', 'Poliklinik', 'Dokter', 'Paket Harga', 'Pertanyaan Umum', 'Kontak', 'Buat Janji Temu'],
+  lantera: ['Beranda', 'Wilayah', 'Balai Kota', 'Suara Dewan', 'Tentang', 'Kirim Tip', 'Berita Pasar Lama'],
+  maribertemu: ['Beranda', 'Karya', 'Tentang', 'Kontak', 'Pernyataan Aksesibilitas', 'Kebijakan Privasi', 'Paviliun Taman Menteng', 'Studio Kayu Bandung', 'Halaman Batu Ubud', 'Rumah Senja Kemang'],
+  smacendikia: ['Beranda', 'Tentang', 'Berita', 'Pendaftaran', 'Agenda', 'Galeri', 'Kontak']
 };
 Object.entries(TEMPLATE_PAGE_MAP).forEach(([key, pages]) => { TEMPLATES[key].pages = pages; });
+
+function renderBundledTemplateFrame(bundle, pageName, brand) {
+  const template = TEMPLATES[bundle] || Object.values(TEMPLATES).find(item => item.bundle === bundle);
+  const file = template?.pageFiles?.[pageName] || template?.pageFiles?.Home || 'index.html';
+  const title = `${template?.label || 'Template website'} — ${pageName}`;
+  return `<iframe class="mk-bundled-template" data-bundled-template="${esc(bundle)}" title="${esc(title)}" src="/assets/template-sites/${esc(bundle)}/${esc(file)}" loading="lazy" style="display:block;width:100%;height:1100px;border:0;background:${template?.colors?.background || (bundle === 'fitness' ? '#0a0b0c' : '#f8f3ea')}"></iframe>`;
+}
 
 function makeVariedTemplate(config) {
   return {
@@ -1000,6 +817,7 @@ function makeVariedTemplate(config) {
 function renderTemplatePage(st, pageName) {
   const template = TEMPLATES[st.type] || TEMPLATES.landing;
   const pages = st.templatePages?.length ? st.templatePages : template.pages || TEMPLATE_PAGE_MAP[st.type] || ['Home'];
+  if (template.bundle) return renderBundledTemplateFrame(template.bundle, pageName || pages[0], st.brand);
   if (!pageName || pageName === (template.pages?.[0] || 'Home')) return template.render(st.brand, st);
   const index = Math.max(1, pages.indexOf(pageName));
   const topic = template.topic || template.label;

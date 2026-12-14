@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kontak | Nara Wijaya — Portofolio Arsitektur</title>
+    <meta name="description" content="Mulai diskusi proyek arsitektur bersama Nara Wijaya Studio di Jakarta Selatan." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Hedvig+Letters+Serif:opsz@12..24&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&family=Sacramento&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="header-wrap">
+      <header class="floating-header" data-floating-header>
+        <div class="header-left">
+          <a href="/contact#diskusi" class="meet-link">MARI BERTEMU</a>
+          <span class="header-dot" aria-hidden="true"></span>
+        </div>
+        <a href="/" class="brand-signature">Nara Wijaya</a>
+        <nav class="header-nav" aria-label="Navigasi Utama">
+          <a href="/work" class="nav-item">Karya</a>
+          <a href="/about" class="nav-item">Tentang</a>
+          <a href="/contact" class="nav-item is-active">Kontak</a>
+        </nav>
+        <button type="button" class="mobile-menu-toggle" data-mobile-toggle aria-label="Buka menu navigasi" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <line x1="3" y1="7" x2="21" y2="7" stroke="currentColor" stroke-width="1.6" />
+            <line x1="3" y1="12" x2="21" y2="12" stroke="currentColor" stroke-width="1.6" />
+            <line x1="3" y1="17" x2="21" y2="17" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+        </button>
+      </header>
+      <div class="mobile-drawer" data-mobile-drawer>
+        <nav class="mobile-nav-list" aria-label="Navigasi Seluler">
+          <a href="/work" class="mobile-nav-link">Karya</a>
+          <a href="/about" class="mobile-nav-link">Tentang</a>
+          <a href="/contact" class="mobile-nav-link">Kontak</a>
+          <a href="/contact#diskusi" class="mobile-nav-link">Mari Bertemu</a>
+        </nav>
+      </div>
+    </div>
+
+    <main>
+      <section class="contact-hero-stage">
+        <img
+          class="contact-hero-bg"
+          src="/src/assets/images/project_solstice_residence_1797165301847.jpg"
+          alt="Interior ruang arsitektur dengan dinding plester hangat dan cahaya alami."
+          referrerpolicy="no-referrer"
+        />
+        <div class="contact-hero-veil" aria-hidden="true"></div>
+
+        <div class="contact-hero-content">
+          <h1 class="contact-hero-title">MULAI PROYEK<br />ANDA</h1>
+          <p class="contact-hero-sub">Desain yang bermakna dimulai di sini</p>
+          <p class="contact-hero-lead">
+            Dari sketsa gagasan awal hingga detail akhir bangunan, kami berkolaborasi erat dengan setiap klien untuk melahirkan ruang yang fungsional, abadi, dan mencerminkan karakter penggunanya.
+          </p>
+        </div>
+      </section>
+
+      <section class="subpage-section" id="diskusi">
+        <div class="container-wide contact-layout">
+          <div>
+            <h2 class="roman-heading" style="margin-bottom: 12px;">I. MARI BERDISKUSI</h2>
+            <p class="editorial-paragraph" style="margin-bottom: 24px;">
+              Ceritakan kebutuhan ruang, lokasi lahan, atau rencana kolaborasi Anda bersama tim studio kami.
+            </p>
+
+            <form class="contact-form" data-contact-form novalidate>
+              <div class="form-row-2">
+                <div class="form-field">
+                  <label class="form-label" for="firstName">Nama Depan</label>
+                  <input class="form-input" id="firstName" name="firstName" type="text" required autocomplete="given-name" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="lastName">Nama Belakang</label>
+                  <input class="form-input" id="lastName" name="lastName" type="text" required autocomplete="family-name" />
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-field">
+                  <label class="form-label" for="email">Email</label>
+                  <input class="form-input" id="email" name="email" type="email" required autocomplete="email" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="projectType">Jenis Proyek</label>
+                  <select class="form-select" id="projectType" name="projectType">
+                    <option value="Arsitektur Hunian">Arsitektur Hunian</option>
+                    <option value="Ruang Kerja & Studio">Ruang Kerja &amp; Studio</option>
+                    <option value="Ruang Publik">Ruang Publik &amp; Komunitas</option>
+                    <option value="Undangan & Kolaborasi">Undangan &amp; Kolaborasi</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label class="form-label" for="message">Pesan</label>
+                <textarea
+                  class="form-textarea"
+                  id="message"
+                  name="message"
+                  required
+                  placeholder="Tuliskan lokasi proyek, perkiraan luas lahan, dan jadwal yang diharapkan."
+                ></textarea>
+              </div>
+
+              <div class="form-status" data-form-status hidden aria-live="polite"></div>
+
+              <div>
+                <button type="submit" class="btn-ink-solid">Kirim Pesan</button>
+              </div>
+            </form>
+          </div>
+
+          <aside class="hq-box">
+            <div>
+              <h2 class="roman-heading" style="font-size: 1.35rem; margin-bottom: 12px;">II. STUDIO UTAMA</h2>
+              <div class="conversation-address">
+                <span>Jl. Kemang Raya No. 48</span>
+                <span>Jakarta Selatan, DKI Jakarta 12730</span>
+              </div>
+            </div>
+            <div style="border-top: 1px solid var(--border-hairline); padding-top: 16px;">
+              <div class="active-project-meta">Kontak Langsung</div>
+              <div class="conversation-address">
+                <a href="tel:+622155501842">+62 21 5550 1842</a>
+                <a href="mailto:halo@narawijaya.id">halo@narawijaya.id</a>
+              </div>
+            </div>
+            <div style="border-top: 1px solid var(--border-hairline); padding-top: 16px;">
+              <div class="active-project-meta">Jam Operasional</div>
+              <div class="conversation-address">
+                <span>Senin – Jumat</span>
+                <span>09.00 – 17.30 WIB</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <footer class="editorial-footer">
+      <div class="container-wide footer-split">
+        <div>
+          <a href="/" class="footer-signature">Nara Wijaya</a>
+        </div>
+        <div>
+          <div class="footer-columns-3">
+            <div class="conversation-address">
+              <span>Jl. Kemang Raya No. 48</span>
+              <span>Jakarta Selatan, DKI Jakarta 12730</span>
+              <a href="tel:+622155501842" style="margin-top: 12px;">+62 21 5550 1842</a>
+              <a href="mailto:halo@narawijaya.id">halo@narawijaya.id</a>
+            </div>
+            <ul class="footer-col-list">
+              <li><a href="/accessibility-statement">Pernyataan Aksesibilitas</a></li>
+              <li><a href="/privacy-policy">Kebijakan Privasi</a></li>
+            </ul>
+            <ul class="footer-col-list">
+              <li><a href="/work">Karya</a></li>
+              <li><a href="/about">Tentang</a></li>
+              <li><a href="/contact">Kontak</a></li>
+            </ul>
+          </div>
+          <div class="footer-copyright">&copy; 2026 Nara Wijaya Studio. Seluruh hak cipta dilindungi.</div>
+        </div>
+      </div>
+    </footer>
+
+    <script src="/data.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>

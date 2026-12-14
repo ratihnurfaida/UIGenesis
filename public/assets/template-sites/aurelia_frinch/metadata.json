@@ -1,0 +1,6 @@
+{
+  "name": "Evelyn St. James — Author & Novelist",
+  "description": "Official literary website for novelist and poet Evelyn St. James. Explore published books, upcoming book tour events, reading excerpts, and essays.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

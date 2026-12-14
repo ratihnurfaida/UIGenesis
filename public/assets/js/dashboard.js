@@ -222,8 +222,9 @@
     if (requestedView === 'prototype') { location.hash = '#generator'; return; }
     const v = requestedView;
     const view = VIEWS[v] ? v : 'overview';
-    if (view !== 'generator') setSidebarCollapsed(false);
-    $('#menuBtn').hidden = view !== 'generator' || !['mockup', 'edit', 'finished'].some(step => $('#generatorFlow').classList.contains(`stage-${step}`));
+    // Keep the sidebar control available throughout the generator flow. The
+    // sidebar can remain collapsed after leaving a mockup preview.
+    $('#menuBtn').hidden = view !== 'generator';
     $$('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + view));
     $('.main').classList.toggle('generator-theme', view === 'generator');
     $$('#sideNav a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
@@ -476,6 +477,10 @@
       pages: ['Home', 'Course Catalog', 'Course Detail', 'Learning', 'Quiz', 'Progress', 'Profile', 'Dashboard'],
       features: ['Pendaftaran kelas', 'Video pembelajaran', 'Kuis & ujian', 'Progres belajar', 'Forum diskusi', 'Sertifikat', 'Notifikasi', 'Pembayaran kelas']
     },
+    wellness: {
+      pages: ['Home', 'Classes', 'Class Detail', 'Trainers', 'Trainer Profile', 'Membership', 'Free Trial', 'Contact'],
+      features: ['Jadwal kelas', 'Pemesanan kelas', 'Profil pelatih', 'Paket keanggotaan', 'Pendaftaran trial', 'Form kontak']
+    },
     food: {
       pages: ['Home', 'Menu', 'Detail Menu', 'Cart', 'Checkout', 'Order Tracking', 'Profile', 'Dashboard'],
       features: ['Search menu', 'Filter kategori', 'Keranjang pesanan', 'Pembayaran', 'Pelacakan pesanan', 'Promo & voucher', 'Rating restoran', 'Chat kurir']
@@ -506,6 +511,11 @@
       'Pendaftaran kelas': ['Course Catalog', 'Course Detail'], 'Video pembelajaran': ['Learning'],
       'Kuis & ujian': ['Quiz'], 'Progres belajar': ['Progress', 'Dashboard'], 'Forum diskusi': ['Course Detail', 'Learning'],
       'Sertifikat': ['Progress', 'Profile'], 'Notifikasi': ['Dashboard', 'Profile'], 'Pembayaran kelas': ['Course Detail']
+    },
+    wellness: {
+      'Jadwal kelas': ['Classes'], 'Pemesanan kelas': ['Classes', 'Class Detail'],
+      'Profil pelatih': ['Trainers', 'Trainer Profile'], 'Paket keanggotaan': ['Membership'],
+      'Pendaftaran trial': ['Free Trial'], 'Form kontak': ['Contact']
     },
     food: {
       'Search menu': ['Menu'], 'Filter kategori': ['Menu'], 'Keranjang pesanan': ['Cart'], 'Pembayaran': ['Checkout'],
@@ -588,13 +598,26 @@
     wellness: 'Studio wellness dengan katalog kelas, jadwal, instruktur, dan paket keanggotaan.',
     event: 'Situs acara dengan agenda, pembicara, tiket, dan informasi kunjungan.',
     hotel: 'Situs penginapan dengan pilihan kamar, fasilitas, penawaran, dan reservasi.',
-    kindergarten: 'Situs TK ceria dengan program belajar, kegiatan, guru, dan info pendaftaran.'
+    kindergarten: 'Situs TK ceria dengan program belajar, kegiatan, guru, dan info pendaftaran.',
+    fitness: 'Template gym lengkap dengan jadwal kelas, profil pelatih, membership, dan pendaftaran trial.',
+    saltbox: 'Template blog resep dengan indeks resep, meal planner, kelas memasak, dan ilustrasi kuliner.',
+    aurelia_finch: 'Situs penulis dengan profil, katalog buku, acara, dan informasi kontak.',
+    discover: 'Situs bisnis dan kursus online dengan katalog pembelajaran, kontak, dan kebijakan privasi.',
+    lexa: 'Situs layanan penerjemahan dan lokalisasi dengan bahasa, industri, layanan, serta formulir penawaran.',
+    mend: 'Situs klinik fisioterapi dengan peta area tubuh, informasi kondisi, latihan, tim terapis, harga, dan pemesanan.',
+    pendoporasa: 'Situs restoran Nusantara dengan menu, pemesanan daring, reservasi, tim koki, dan ulasan.',
+    hollr: 'Situs studio kreatif untuk menampilkan layanan, karya, program, dan jurnal.',
+    velora: 'Toko online pilihan untuk pakaian, aksesori kulit, jam tangan, dan perlengkapan rumah.',
+    sehatprima: 'Situs klinik dan pusat medis terpadu dengan layanan, spesialis, dokter, serta janji temu.',
+    lantera: 'Situs berita lokal bergaya koran editorial dengan liputan wilayah, pemerintahan, dan berita terbaru.',
+    maribertemu: 'Portofolio arsitektur dan desain ruang dengan galeri karya, studi proyek, profil studio, dan kontak.',
+    smacendikia: 'Situs sekolah menengah atas dengan informasi program, berita, agenda, galeri, dan pendaftaran.'
   };
   const templateCategories = {
     landing: 'Bisnis', ecommerce: 'Toko online', portfolio: 'Portofolio', blog: 'Konten', saas: 'Aplikasi',
     cafe: 'Makanan & minuman', restaurant: 'Makanan & minuman', beauty: 'Toko online', hotel: 'Penginapan',
     course: 'Pendidikan', academy: 'Pendidikan', classroom: 'Pendidikan', library: 'Pendidikan',
-    travel: 'Travel', architecture: 'Portofolio', wellness: 'Kesehatan', event: 'Acara', kindergarten: 'Pendidikan'
+    travel: 'Travel', architecture: 'Portofolio', maribertemu: 'Portofolio', smacendikia: 'Pendidikan', wellness: 'Kesehatan', fitness: 'Kesehatan', mend: 'Kesehatan', sehatprima: 'Kesehatan', lantera: 'Konten', pendoporasa: 'Makanan & minuman', hollr: 'Portofolio', velora: 'Toko online', saltbox: 'Makanan & minuman', aurelia_finch: 'Konten', discover: 'Pendidikan', lexa: 'Bisnis', event: 'Acara', kindergarten: 'Pendidikan'
   };
   const templateFilterOptions = ['Semua', ...new Set(Object.values(templateCategories))];
   $('#templateFilterList').innerHTML = templateFilterOptions.map((category, index) => `<button class="template-filter${index === 0 ? ' is-active' : ''}" type="button" data-template-filter="${escapeHtml(category)}" aria-pressed="${index === 0}">${escapeHtml(category)}</button>`).join('');
@@ -604,13 +627,46 @@
     course: ['education', 'modern'], academy: ['education', 'elegant'], classroom: ['education', 'playful'],
     library: ['education', 'elegant'], travel: ['content', 'natural'], beauty: ['commerce', 'elegant'],
     architecture: ['portfolio', 'minimal'], restaurant: ['food', 'natural'], wellness: ['education', 'natural'],
-    event: ['content', 'playful'], hotel: ['commerce', 'elegant'], kindergarten: ['education', 'playful']
+    event: ['content', 'playful'], hotel: ['commerce', 'elegant'], kindergarten: ['education', 'playful'],
+    fitness: ['wellness', 'modern'], mend: ['wellness', 'natural'], sehatprima: ['wellness', 'modern'], lantera: ['content', 'elegant'], maribertemu: ['portfolio', 'minimal'], smacendikia: ['education', 'modern'], hollr: ['portfolio', 'elegant'], velora: ['commerce', 'modern'], saltbox: ['food', 'natural'], aurelia_finch: ['content', 'elegant'], discover: ['education', 'modern'], lexa: ['content', 'modern'], pendoporasa: ['food', 'natural']
+  };
+  const templateGoodFor = {
+    landing: 'Usaha kecil, layanan profesional, dan bisnis yang ingin memperkenalkan produk.',
+    ecommerce: 'Toko online yang menampilkan katalog, promosi, dan produk unggulan.',
+    portfolio: 'Desainer, fotografer, dan profesional yang ingin memamerkan karya.',
+    blog: 'Penulis dan penerbit yang rutin membagikan artikel atau cerita.',
+    saas: 'Produk digital dan tim yang membutuhkan tampilan aplikasi.',
+    cafe: 'Kafe dan kedai yang ingin menampilkan menu serta suasana tempat.',
+    course: 'Pengajar dan penyedia kursus yang menawarkan kelas daring.',
+    academy: 'Lembaga pendidikan yang ingin memperkenalkan program dan pengajarnya.',
+    classroom: 'Pengelola kelas belajar yang membutuhkan informasi kelas dan jadwal.',
+    library: 'Perpustakaan atau komunitas yang ingin menampilkan koleksi dan program.',
+    travel: 'Penyedia wisata yang menawarkan destinasi dan paket perjalanan.',
+    beauty: 'Merek perawatan diri yang menampilkan produk dan panduan penggunaan.',
+    architecture: 'Studio arsitektur dan desainer interior yang memamerkan proyek.',
+    restaurant: 'Restoran yang ingin menampilkan menu, lokasi, dan informasi reservasi.',
+    wellness: 'Studio kebugaran dan kesehatan yang menawarkan kelas serta keanggotaan.',
+    event: 'Penyelenggara acara yang membagikan agenda, pembicara, dan tiket.',
+    hotel: 'Hotel dan penginapan yang menampilkan kamar, fasilitas, serta reservasi.',
+    kindergarten: 'Taman kanak-kanak yang memperkenalkan program, kegiatan, dan guru.',
+    fitness: 'Tempat kebugaran yang menawarkan kelas, pelatih, dan paket keanggotaan.',
+    saltbox: 'Penulis resep, kelas memasak, dan usaha kuliner rumahan.',
+    aurelia_finch: 'Penulis, novelis, dan kreator yang ingin menampilkan buku serta acara.',
+    discover: 'Penyedia kursus yang ingin menampilkan program dan informasi pendaftaran.',
+    lexa: 'Biro penerjemahan dan penyedia jasa bahasa untuk bisnis atau organisasi.',
+    mend: 'Orang yang mengalami nyeri atau cedera, atlet, serta pasien yang membutuhkan fisioterapi dan pemulihan gerak.',
+    pendoporasa: 'Restoran dan usaha kuliner Nusantara yang ingin menampilkan hidangan, layanan, dan reservasi.',
+    hollr: 'Studio kreatif, konsultan merek, dan agensi desain yang ingin menampilkan karya serta layanan.',
+    velora: 'Toko fesyen, aksesori, jam tangan, dan perlengkapan rumah yang ingin menampilkan produk pilihan.',
+    sehatprima: 'Klinik, rumah sakit, dan pusat medis yang ingin menampilkan spesialis, layanan, dan fasilitas.',
+    lantera: 'Media lokal yang ingin menyajikan berita kota, aktivitas pemerintahan, wilayah, dan kiriman warga.',
+    maribertemu: 'Studio arsitektur, arsitek, dan desainer ruang yang ingin menampilkan portofolio serta studi proyek.',
+    smacendikia: 'SMA dan lembaga pendidikan yang ingin memperkenalkan program belajar, guru, kegiatan, dan penerimaan siswa.'
   };
   $('#templateChoiceGrid').innerHTML = Object.entries(TEMPLATES).map(([key, template], index) => `
     <article class="template-choice-card" data-template-key="${escapeHtml(key)}" data-template-category="${escapeHtml(templateCategories[key] || 'Bisnis')}">
-      <div class="template-choice-preview" aria-label="Pratinjau situs ${escapeHtml(template.label)}"><div class="template-browser-bar"><i></i><i></i><i></i><span>${escapeHtml((template.url || 'contoh').split('/')[0])}.id</span></div><div class="template-preview-viewport"></div></div>
-      <div class="template-choice-copy"><div class="template-choice-title"><strong>${escapeHtml(template.label)}</strong><span>${escapeHtml(templateCategories[key] || 'Bisnis')}</span></div><p>${escapeHtml(templateDescriptions[key] || 'Tampilan situs yang siap disesuaikan dengan kebutuhanmu.')}</p></div>
-      <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe] tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px]" type="button" data-use-template="${escapeHtml(key)}" data-template-preset="${index % PRESETS.length}">Gunakan tampilan</button>
+      <div class="template-choice-preview" aria-label="Pratinjau situs ${escapeHtml(template.label)}"><div class="template-browser-bar"><i></i><i></i><i></i><span>${escapeHtml((template.url || 'contoh').split('/')[0])}.id</span></div><div class="template-preview-viewport"></div><div class="template-preview-actions"><button type="button" data-view-template="${escapeHtml(key)}">Lihat</button><button type="button" data-use-template="${escapeHtml(key)}" data-template-preset="${index % PRESETS.length}">Gunakan</button></div></div>
+      <div class="template-choice-copy"><div class="template-choice-title"><strong>${escapeHtml(template.label)}</strong><span>${escapeHtml(templateCategories[key] || 'Bisnis')}</span></div><button type="button" class="template-info-button" data-info-template="${escapeHtml(key)}" aria-expanded="false">Info</button><div class="template-info-inline" data-template-info-panel hidden><strong>Cocok untuk</strong><p>${escapeHtml(templateGoodFor[key] || 'Usaha atau organisasi yang membutuhkan situs web yang mudah disesuaikan.')}</p><strong>Deskripsi</strong><p>${escapeHtml(templateDescriptions[key] || 'Tampilan situs yang siap disesuaikan dengan kebutuhan Anda.')}</p></div></div>
     </article>`).join('');
   $$('#templateChoiceGrid .template-choice-card').forEach((card, index) => {
     const key = card.dataset.templateKey;
@@ -628,6 +684,19 @@
       page.style.setProperty('--preview-scroll-end', `-${Math.max(0, page.scrollHeight - visibleHeight)}px`);
       page.style.setProperty('--preview-scale', previewScale);
     };
+    const previewFrame = preview.querySelector('iframe[data-bundled-template]');
+    if (previewFrame) {
+      previewFrame.loading = 'eager';
+      previewFrame.addEventListener('load', () => {
+        const doc = previewFrame.contentDocument;
+        if (!doc) return;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const height = Math.max(doc.documentElement?.scrollHeight || 0, doc.body?.scrollHeight || 0);
+          if (height) previewFrame.style.height = `${height}px`;
+          updatePreviewScroll();
+        }));
+      }, { once: true });
+    }
     new ResizeObserver(updatePreviewScroll).observe(preview);
     requestAnimationFrame(updatePreviewScroll);
   });
@@ -692,6 +761,29 @@
     setFlowStep('form');
   });
   $('#templateChoiceGrid').addEventListener('click', event => {
+    const infoButton = event.target.closest('[data-info-template]');
+    if (infoButton) {
+      const card = infoButton.closest('.template-choice-card');
+      const panel = card?.querySelector('[data-template-info-panel]');
+      const willOpen = Boolean(panel?.hidden);
+      $$('#templateChoiceGrid .template-choice-card').forEach(item => {
+        const info = item.querySelector('[data-info-template]');
+        const details = item.querySelector('[data-template-info-panel]');
+        if (details) details.hidden = true;
+        if (info) { info.setAttribute('aria-expanded', 'false'); info.textContent = 'Info'; }
+      });
+      if (willOpen && panel) {
+        panel.hidden = false;
+        infoButton.setAttribute('aria-expanded', 'true');
+        infoButton.textContent = 'Sembunyikan info';
+      }
+      return;
+    }
+    const viewButton = event.target.closest('[data-view-template]');
+    if (viewButton) {
+      openTemplatePreview(viewButton.dataset.viewTemplate);
+      return;
+    }
     const button = event.target.closest('[data-use-template]');
     if (!button) return;
     const type = button.dataset.useTemplate;
@@ -721,6 +813,29 @@
     saveDraft();
     toast(`${TEMPLATES[type].label} dipilih. Lengkapi kebutuhan aplikasinya.`);
   });
+
+  function openTemplatePreview(key) {
+    const template = TEMPLATES[key];
+    if (!template) return;
+    document.querySelector('.template-dialog-backdrop')?.remove();
+    const dialog = document.createElement('div');
+    dialog.className = 'modal-backdrop open template-dialog-backdrop is-preview';
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-label', `Pratinjau ${template.label}`);
+    const body = template.bundle
+      ? `<iframe class="template-full-frame" title="Pratinjau ${escapeHtml(template.label)}" src="/assets/template-sites/${escapeHtml(template.bundle)}/${escapeHtml(template.pageFiles?.Home || template.pageFiles?.[template.pages?.[0]] || 'index.html')}"></iframe>`
+      : `<div class="template-full-canvas"><div class="mk mk-template-flat" style="${mockupVars({ ...defaultState(), brand: template.label, colors: { ...(template.colors || PRESETS[0].colors) } })}">${template.render(template.label, { ...defaultState(), brand: template.label, colors: { ...(template.colors || PRESETS[0].colors) } })}</div></div>`;
+    dialog.innerHTML = `<section class="template-dialog-panel"><header class="template-dialog-head"><strong>Pratinjau ${escapeHtml(template.label)}</strong><button type="button" data-template-dialog-close aria-label="Tutup">×</button></header>${body}</section>`;
+    document.body.append(dialog);
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog || event.target.closest('[data-template-dialog-close]')) dialog.remove();
+    });
+    dialog.addEventListener('keydown', event => {
+      if (event.key === 'Escape') dialog.remove();
+    });
+    dialog.querySelector('[data-template-dialog-close]').focus();
+  }
   $('#appCategory').addEventListener('change', e => { customPageChoices = []; renderCategoryOptions(e.target.value); saveDraft(); });
   $('#addCustomPageBtn').addEventListener('click', () => {
     const input = $('#customPageInput');
@@ -786,7 +901,7 @@
       : GENERATOR_STEP_COPY[step] || VIEWS.generator[1];
     const formStep = step === 'form';
     const previewStep = ['mockup', 'edit', 'finished'].includes(step);
-    $('#menuBtn').hidden = !previewStep || !$('#view-generator').classList.contains('active');
+    $('#menuBtn').hidden = !$('#view-generator').classList.contains('active');
     if (previewStep) setSidebarCollapsed(true);
     const choosingMethod = formStep && !generatorMode;
     $('.main').classList.toggle('generator-intro', choosingMethod);
@@ -797,7 +912,7 @@
     $('#templateSection').hidden = !formStep || generatorMode !== 'template' || templateConfigStep;
     $('#briefSection').hidden = !formStep || (generatorMode !== 'ai' && !templateConfigStep);
     $('#briefTitle').textContent = templateConfigStep ? 'Kebutuhan untuk template pilihan' : 'Formulir Kebutuhan Aplikasi';
-    $('#backToMethodFromBriefBtn').textContent = templateConfigStep ? '← Pilih template lain' : '← Ganti cara membuat';
+    $('#backToMethodFromBriefBtn').textContent = templateConfigStep ? '← Kembali ke pilihan template' : '← Kembali ke pilihan desain';
     $('#recommendBtn').innerHTML = templateConfigStep ? 'Lanjut Pilih Palet' : defaultRecommendMarkup;
     $('#buildAppBtn').textContent = generatorMode === 'template' ? 'Terapkan Template' : 'Generate Desain';
     $('#recommendationSection').hidden = step !== 'palette';
@@ -897,13 +1012,19 @@
   function renderPageSwitcher() {
     const bar = $('#prototypePages');
     if (!bar) return;
-    const pages = state.application?.pages || (state.templateReady ? state.templatePages || TEMPLATES[state.type]?.pages : []) || [];
+    const templatePages = state.templateReady
+      ? [...new Set([...(TEMPLATES[state.type]?.pages || []), ...(state.templatePages || [])])]
+      : [];
+    const pages = state.application?.pages || templatePages;
     bar.hidden = !pages.length || !['mockup', 'edit', 'finished'].some(step => $('#generatorFlow').classList.contains(`stage-${step}`));
     if (state.application?.site_structure === 'single_page') bar.hidden = true;
     bar.innerHTML = `<strong class="prototype-pages-heading">Prototype · halaman</strong>${pages.map(page => `<button type="button" data-prototype-page="${escapeHtml(page)}" class="${page === state.currentPage ? 'active' : ''}" aria-pressed="${page === state.currentPage}">${escapeHtml(page)}</button>`).join('')}`;
   }
   function currentPrototypePages() {
-    return state.application?.pages || (state.templateReady ? state.templatePages || TEMPLATES[state.type]?.pages : []) || [];
+    const templatePages = state.templateReady
+      ? [...new Set([...(TEMPLATES[state.type]?.pages || []), ...(state.templatePages || [])])]
+      : [];
+    return state.application?.pages || templatePages;
   }
   let selectedCanvasElement = null, selectedCanvasTextElement = null, selectedCanvasRoot = null;
   let canvasPointerDrag = null, suppressCanvasClick = false;
@@ -1130,7 +1251,7 @@
   $('#clearCanvasSelectionBtn').addEventListener('click', () => selectCanvasElement(null, mockEl));
   let paletteChoices = [], aiPaletteChoices = [], selectedPalette = null, selectedPaletteSource = 'recommendation';
   const categoryPalettes = {
-    commerce: [2, 1, 5, 0], productivity: [0, 7, 6, 2], education: [4, 0, 3, 2],
+    commerce: [2, 1, 5, 0], productivity: [0, 7, 6, 2], education: [4, 0, 3, 2], wellness: [3, 2, 0, 1],
     food: [1, 3, 5, 4], portfolio: [7, 4, 0, 6], content: [4, 5, 0, 3]
   };
   const stylePalettes = { modern: [0, 2, 7], playful: [4, 5, 0], elegant: [7, 6, 4], natural: [3, 1, 2], minimal: [7, 0, 2] };
@@ -1434,7 +1555,7 @@
       button.disabled = false;
       button.textContent = originalText;
     }
-    const type = { commerce: 'ecommerce', productivity: 'saas', education: 'landing', food: 'ecommerce', portfolio: 'portfolio', content: 'blog' }[brief.category];
+    const type = { commerce: 'ecommerce', productivity: 'saas', education: 'landing', wellness: 'fitness', food: 'ecommerce', portfolio: 'portfolio', content: 'blog' }[brief.category];
     const category = $('#appCategory').selectedOptions[0].textContent;
     const style = $('#appStyle').selectedOptions[0].textContent;
     const list = items => items.length
@@ -1537,7 +1658,7 @@
       }
 
       updateMockupQuota(result.used, result.limit);
-      const typeByCategory = { commerce: 'ecommerce', productivity: 'saas', education: 'landing', food: 'ecommerce', portfolio: 'portfolio', content: 'blog' };
+      const typeByCategory = { commerce: 'ecommerce', productivity: 'saas', education: 'landing', wellness: 'fitness', food: 'ecommerce', portfolio: 'portfolio', content: 'blog' };
       state.brand = brief.name;
       state.type = typeByCategory[brief.category] || 'landing';
       state.templateReady = false;
@@ -1817,6 +1938,15 @@
         doc.addEventListener('submit', event => event.preventDefault());
         doc.__uigenesisPageLinks = true;
       }, { once: true });
+      const bundledFrame = mockEl.querySelector('iframe[data-bundled-template]');
+      if (bundledFrame) bundledFrame.addEventListener('load', () => {
+        const doc = bundledFrame.contentDocument;
+        if (!doc) return;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const height = Math.max(doc.documentElement?.scrollHeight || 0, doc.body?.scrollHeight || 0);
+          if (height) bundledFrame.style.height = `${height}px`;
+        }));
+      }, { once: true });
       if (!$('#generatorFlow').classList.contains('stage-edit')) {
         mockEl.querySelectorAll('[contenteditable="true"]').forEach(el => { el.contentEditable = 'false'; });
       }
@@ -2019,10 +2149,10 @@
       </div>`).join('')
       : `<div class="empty"><b>Belum ada proyek</b>Buat desain pertama Anda di Generator.</div>`;
 
-    const categories = ['commerce', 'productivity', 'education', 'food', 'portfolio', 'content'];
+    const categories = ['commerce', 'productivity', 'education', 'wellness', 'food', 'portfolio', 'content'];
     const counts = categories.map(category => [category, list.filter(p => projectCategoryCode(p) === category).length]);
     const max = Math.max(1, ...counts.map(c => c[1]));
-    const colors = ['#6d4aff', '#00c2a8', '#ff7a59', '#f5b301', '#3b82f6', '#b57990'];
+    const colors = ['#6d4aff', '#00c2a8', '#ff7a59', '#7d9b68', '#f5b301', '#3b82f6', '#b57990'];
     $('#typeBars').innerHTML = counts.map(([k, n], i) => `
       <div class="bar-row"><span>${projectCategoryLabel({ application: { category: k } })}</span><div class="track"><i style="width:${(n / max) * 100}%;background:${colors[i]}"></i></div><b>${n}</b></div>`).join('');
   }
@@ -2216,7 +2346,7 @@
       if (templateName) return templateName;
     }
     const labels = {
-      commerce: 'E-Commerce', productivity: 'Produktivitas', education: 'Edukasi',
+      commerce: 'E-Commerce', productivity: 'Produktivitas', education: 'Edukasi', wellness: 'Kesehatan',
       food: 'Kuliner', portfolio: 'Portofolio', content: 'Konten & komunitas'
     };
     const category = projectCategoryCode(project);
@@ -2226,7 +2356,7 @@
   function projectCategoryCode(project) {
     const category = project.application?.category;
     if (category) return category;
-    return { ecommerce: 'commerce', saas: 'productivity', landing: 'education', portfolio: 'portfolio', blog: 'content' }[project.type] || null;
+    return { ecommerce: 'commerce', saas: 'productivity', landing: 'education', fitness: 'wellness', mend: 'wellness', sehatprima: 'wellness', lantera: 'content', maribertemu: 'portfolio', smacendikia: 'education', showcase: 'portfolio', hollr: 'portfolio', velora: 'commerce', saltbox: 'food', aurelia_finch: 'content', discover: 'education', lexa: 'content', portfolio: 'portfolio', blog: 'content' }[project.type] || null;
   }
 
   async function importLegacyProjects() {

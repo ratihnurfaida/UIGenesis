@@ -1,0 +1,6 @@
+{
+  "name": "Pendopo Rasa — Kuliner Nusantara",
+  "description": "Restoran masakan tradisional dan modern Nusantara dengan reservasi meja, pemesanan daring, dan resep warisan rempah Indonesia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Medicio Medical Center",
+  "description": "Comprehensive clinical healthcare, specialist consultations, diagnostics, and 24/7 emergency medicine.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

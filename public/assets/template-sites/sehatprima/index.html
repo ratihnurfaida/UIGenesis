@@ -1,0 +1,1746 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SehatPrima — Klinik &amp; Pusat Medis Terpadu</title>
+    <meta
+      name="description"
+      content="Layanan kesehatan terpadu, konsultasi dokter spesialis, laboratorium diagnostik modern, dan IGD 24 jam di Jakarta."
+    />
+    <meta property="og:title" content="SehatPrima — Klinik &amp; Pusat Medis Terpadu" />
+    <meta
+      property="og:description"
+      content="Layanan kesehatan terpadu, konsultasi dokter spesialis, laboratorium diagnostik modern, dan IGD 24 jam di Jakarta."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/assets/styles.css" />
+  </head>
+  <body class="bg-white text-[#52474A] antialiased selection:bg-[#BE123C] selection:text-white">
+    <!-- Strip Jadwal & Kontak Atas -->
+    <div class="bg-gradient-to-r from-[#881337] via-[#BE123C] to-[#C2410C] text-white text-xs sm:text-sm py-2.5">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 whitespace-nowrap">
+          <svg class="w-4 h-4 text-rose-100 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span>Senin – Sabtu, 08.00 – 22.00 WIB</span>
+        </div>
+        <a href="tel:+622150889400" class="flex items-center gap-2 whitespace-nowrap hover:text-amber-100 transition-colors tabular-nums">
+          <svg class="w-4 h-4 text-rose-100 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+          </svg>
+          <span>Hubungi Kami +62 21 5088 9400</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Header Navigasi 3-Zona -->
+    <header id="header" class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E7DDD9] transition-shadow duration-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-8">
+        <!-- Zona 1: Brand -->
+        <a href="#hero" class="flex items-center gap-2.5 text-xl sm:text-2xl font-bold tracking-tight text-[#1F1619] whitespace-nowrap shrink-0">
+          <span class="w-8 h-8 rounded-md bg-gradient-to-br from-[#BE123C] to-[#C2410C] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14"></path>
+            </svg>
+          </span>
+          <span>SehatPrima</span>
+        </a>
+
+        <!-- Zona 2: Navigasi -->
+        <nav aria-label="Navigasi utama" class="hidden lg:flex items-center gap-7 text-sm font-medium text-[#3F3538]">
+          <a href="#hero" data-nav-link class="hover:text-[#BE123C] transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent">Beranda</a>
+          <a href="#about" data-nav-link class="hover:text-[#BE123C] transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent">Tentang Kami</a>
+          <a href="#services" data-nav-link class="hover:text-[#BE123C] transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent">Layanan</a>
+          <a href="#departments" data-nav-link class="hover:text-[#BE123C] transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent">Poliklinik</a>
+          <a href="#doctors" data-nav-link class="hover:text-[#BE123C] transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent">Dokter</a>
+          <a href="#contact" data-nav-link class="hover:text-[#BE123C] transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent">Kontak</a>
+        </nav>
+
+        <!-- Zona 3: Tombol Utama + Menu Mobile -->
+        <div class="flex items-center gap-3 shrink-0">
+          <a
+            href="#appointment"
+            class="px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-[#BE123C] to-[#C2410C] hover:from-[#9F1239] hover:to-[#9A3412] rounded-md transition-all whitespace-nowrap shrink-0 shadow-xs"
+          >
+            Buat Janji Temu
+          </a>
+          <button
+            id="mobile-menu-toggle"
+            type="button"
+            aria-label="Buka menu navigasi"
+            aria-expanded="false"
+            aria-controls="mobile-nav"
+            class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-md border border-[#E7DDD9] text-[#1F1619] hover:bg-[#FFF1F2] transition-colors"
+          >
+            <svg id="mobile-icon-open" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+            <svg id="mobile-icon-close" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Menu Mobile -->
+      <div id="mobile-nav" class="hidden lg:hidden border-t border-[#E7DDD9] bg-white">
+        <nav aria-label="Navigasi seluler" class="max-w-7xl mx-auto px-4 py-4 flex flex-col gap-1 text-sm font-medium text-[#1F1619]">
+          <a href="#hero" class="mobile-nav-link px-3 py-2.5 rounded-md hover:bg-[#FFF1F2] hover:text-[#BE123C]">Beranda</a>
+          <a href="#about" class="mobile-nav-link px-3 py-2.5 rounded-md hover:bg-[#FFF1F2] hover:text-[#BE123C]">Tentang Kami</a>
+          <a href="#services" class="mobile-nav-link px-3 py-2.5 rounded-md hover:bg-[#FFF1F2] hover:text-[#BE123C]">Layanan</a>
+          <a href="#departments" class="mobile-nav-link px-3 py-2.5 rounded-md hover:bg-[#FFF1F2] hover:text-[#BE123C]">Poliklinik</a>
+          <a href="#doctors" class="mobile-nav-link px-3 py-2.5 rounded-md hover:bg-[#FFF1F2] hover:text-[#BE123C]">Dokter</a>
+          <a href="#pricing" class="mobile-nav-link px-3 py-2.5 rounded-md hover:bg-[#FFF1F2] hover:text-[#BE123C]">Paket Harga</a>
+          <a href="#contact" class="mobile-nav-link px-3 py-2.5 rounded-md hover:bg-[#FFF1F2] hover:text-[#BE123C]">Kontak</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <!-- 1. Hero Carousel -->
+      <section id="hero" class="relative w-full h-[540px] sm:h-[600px] lg:h-[640px] overflow-hidden bg-[#1F1619]">
+        <!-- Slide 1 -->
+        <div class="hero-slide absolute inset-0 opacity-100 z-10" data-slide="0" aria-hidden="false">
+          <img
+            src="/src/assets/images/hero_clinic_atrium_1797160122068.jpg"
+            alt="Lobi utama Klinik dan Pusat Medis SehatPrima"
+            referrerpolicy="no-referrer"
+            class="w-full h-full object-cover object-center"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-[#1F1619]/75 via-[#1F1619]/25 to-[#1F1619]/20"></div>
+          <div class="absolute inset-x-0 bottom-12 sm:bottom-16 px-4">
+            <div class="max-w-3xl mx-auto bg-white/95 backdrop-blur-sm border-t-4 border-[#BE123C] shadow-xl px-6 sm:px-10 py-7 sm:py-9 text-center rounded-b-md">
+              <h1 class="text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-[#1F1619] leading-tight">
+                Selamat Datang di SehatPrima
+              </h1>
+              <p class="mt-3 sm:mt-4 text-sm sm:text-base text-[#52474A] leading-relaxed max-w-2xl mx-auto">
+                Layanan kesehatan terpadu yang menghadirkan dokter spesialis berpengalaman, peralatan diagnostik modern, dan pendampingan pasien yang hangat dalam satu atap.
+              </p>
+              <div class="mt-6">
+                <a href="#about" class="inline-flex items-center justify-center px-7 py-2.5 text-sm font-semibold text-white bg-[#BE123C] hover:bg-[#9F1239] rounded-md transition-colors whitespace-nowrap">
+                  Selengkapnya
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Slide 2 -->
+        <div class="hero-slide absolute inset-0 opacity-0 pointer-events-none z-0" data-slide="1" aria-hidden="true">
+          <img
+            src="/src/assets/images/hero_diagnostics_team_1797160122057.jpg"
+            alt="Tim dokter mengevaluasi hasil pemindaian medis digital"
+            referrerpolicy="no-referrer"
+            class="w-full h-full object-cover object-center"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-[#1F1619]/75 via-[#1F1619]/25 to-[#1F1619]/20"></div>
+          <div class="absolute inset-x-0 bottom-12 sm:bottom-16 px-4">
+            <div class="max-w-3xl mx-auto bg-white/95 backdrop-blur-sm border-t-4 border-[#C2410C] shadow-xl px-6 sm:px-10 py-7 sm:py-9 text-center rounded-b-md">
+              <h2 class="text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-[#1F1619] leading-tight">
+                Diagnostik Presisi &amp; IGD 24 Jam
+              </h2>
+              <p class="mt-3 sm:mt-4 text-sm sm:text-base text-[#52474A] leading-relaxed max-w-2xl mx-auto">
+                Unit gawat darurat siaga 24 jam, radiologi digital, dan hasil laboratorium patologi cepat untuk membantu dokter mengambil keputusan tepat pada saat genting.
+              </p>
+              <div class="mt-6">
+                <a href="#services" class="inline-flex items-center justify-center px-7 py-2.5 text-sm font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-md transition-colors whitespace-nowrap">
+                  Lihat Layanan
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Slide 3 -->
+        <div class="hero-slide absolute inset-0 opacity-0 pointer-events-none z-0" data-slide="2" aria-hidden="true">
+          <img
+            src="/src/assets/images/hero_clinic_atrium_1797160122068.jpg"
+            alt="Sayap poliklinik spesialis multidisiplin SehatPrima"
+            referrerpolicy="no-referrer"
+            class="w-full h-full object-cover object-right scale-105"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-[#1F1619]/80 via-[#881337]/45 to-[#1F1619]/30"></div>
+          <div class="absolute inset-x-0 bottom-12 sm:bottom-16 px-4">
+            <div class="max-w-3xl mx-auto bg-white/95 backdrop-blur-sm border-t-4 border-[#7E22CE] shadow-xl px-6 sm:px-10 py-7 sm:py-9 text-center rounded-b-md">
+              <h2 class="text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-[#1F1619] leading-tight">
+                Tim Dokter Spesialis Multidisiplin
+              </h2>
+              <p class="mt-3 sm:mt-4 text-sm sm:text-base text-[#52474A] leading-relaxed max-w-2xl mx-auto">
+                Rencana penanganan medis yang terkoordinasi untuk poliklinik jantung, saraf, penyakit dalam, kesehatan anak, dan mata bagi seluruh keluarga Indonesia.
+              </p>
+              <div class="mt-6">
+                <a href="#departments" class="inline-flex items-center justify-center px-7 py-2.5 text-sm font-semibold text-white bg-[#7E22CE] hover:bg-[#6B21A8] rounded-md transition-colors whitespace-nowrap">
+                  Lihat Poliklinik
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Navigasi Slide -->
+        <button
+          id="hero-prev"
+          type="button"
+          aria-label="Slide sebelumnya"
+          class="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/20 hover:bg-[#BE123C] text-white backdrop-blur-sm flex items-center justify-center transition-colors"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <button
+          id="hero-next"
+          type="button"
+          aria-label="Slide berikutnya"
+          class="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/20 hover:bg-[#BE123C] text-white backdrop-blur-sm flex items-center justify-center transition-colors"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+
+        <!-- Indikator Slide -->
+        <div class="absolute bottom-4 inset-x-0 z-20 flex items-center justify-center gap-2.5">
+          <button type="button" data-slide-dot="0" aria-label="Ke slide 1" class="hero-dot w-3 h-3 rounded-full bg-[#BE123C] ring-2 ring-white transition-all"></button>
+          <button type="button" data-slide-dot="1" aria-label="Ke slide 2" class="hero-dot w-3 h-3 rounded-full bg-white/60 hover:bg-white transition-all"></button>
+          <button type="button" data-slide-dot="2" aria-label="Ke slide 3" class="hero-dot w-3 h-3 rounded-full bg-white/60 hover:bg-white transition-all"></button>
+        </div>
+      </section>
+
+      <!-- 2. Layanan Unggulan (4 Kartu Berwarna) -->
+      <section id="featured-services" class="py-16 bg-gradient-to-b from-white to-[#FAF7F5]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+            <article class="group bg-white border border-[#E7DDD9] border-t-4 border-t-[#BE123C] rounded-md p-7 shadow-sm hover:bg-[#BE123C] hover:border-[#BE123C] transition-colors duration-200">
+              <div class="w-12 h-12 rounded-lg bg-[#FFF1F2] text-[#BE123C] group-hover:bg-white/20 group-hover:text-white flex items-center justify-center mb-5 transition-colors">
+                <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path>
+                  <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"></path>
+                </svg>
+              </div>
+              <h3 class="text-lg font-bold text-[#1F1619] group-hover:text-white transition-colors">
+                Pemantauan Jantung
+              </h3>
+              <p class="mt-2.5 text-sm text-[#52474A] group-hover:text-rose-100 leading-relaxed transition-colors">
+                Ekokardiografi preventif, uji beban jantung, dan evaluasi irama jantung bersama dokter spesialis jantung.
+              </p>
+            </article>
+
+            <article class="group bg-white border border-[#E7DDD9] border-t-4 border-t-[#C2410C] rounded-md p-7 shadow-sm hover:bg-[#C2410C] hover:border-[#C2410C] transition-colors duration-200">
+              <div class="w-12 h-12 rounded-lg bg-[#FFF7ED] text-[#C2410C] group-hover:bg-white/20 group-hover:text-white flex items-center justify-center mb-5 transition-colors">
+                <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"></path>
+                  <path d="M8.5 2h7"></path>
+                  <path d="M7 16h10"></path>
+                </svg>
+              </div>
+              <h3 class="text-lg font-bold text-[#1F1619] group-hover:text-white transition-colors">
+                Patologi Klinik
+              </h3>
+              <p class="mt-2.5 text-sm text-[#52474A] group-hover:text-orange-100 leading-relaxed transition-colors">
+                Pemeriksaan darah lengkap, panel metabolik, dan biomarker molekuler dengan hasil digital di hari yang sama.
+              </p>
+            </article>
+
+            <article class="group bg-white border border-[#E7DDD9] border-t-4 border-t-[#7E22CE] rounded-md p-7 shadow-sm hover:bg-[#7E22CE] hover:border-[#7E22CE] transition-colors duration-200">
+              <div class="w-12 h-12 rounded-lg bg-[#FAF5FF] text-[#7E22CE] group-hover:bg-white/20 group-hover:text-white flex items-center justify-center mb-5 transition-colors">
+                <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"></path>
+                  <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"></path>
+                  <circle cx="20" cy="10" r="2"></circle>
+                </svg>
+              </div>
+              <h3 class="text-lg font-bold text-[#1F1619] group-hover:text-white transition-colors">
+                Poliklinik Spesialis
+              </h3>
+              <p class="mt-2.5 text-sm text-[#52474A] group-hover:text-purple-100 leading-relaxed transition-colors">
+                Akses rawat jalan langsung ke dokter spesialis saraf, penyakit dalam, anak, dan mata tanpa antrean panjang.
+              </p>
+            </article>
+
+            <article class="group bg-white border border-[#E7DDD9] border-t-4 border-t-[#B45309] rounded-md p-7 shadow-sm hover:bg-[#B45309] hover:border-[#B45309] transition-colors duration-200">
+              <div class="w-12 h-12 rounded-lg bg-[#FFFBEB] text-[#B45309] group-hover:bg-white/20 group-hover:text-white flex items-center justify-center mb-5 transition-colors">
+                <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                  <path d="M9 12h6"></path>
+                  <path d="M12 9v6"></path>
+                </svg>
+              </div>
+              <h3 class="text-lg font-bold text-[#1F1619] group-hover:text-white transition-colors">
+                IGD 24 Jam
+              </h3>
+              <p class="mt-2.5 text-sm text-[#52474A] group-hover:text-amber-100 leading-relaxed transition-colors">
+                Penanganan trauma darurat 24 jam, layanan ambulans siaga, serta konsultasi bedah darurat secara cepat.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Banner Ajakan Darurat -->
+      <section id="call-to-action" class="bg-gradient-to-r from-[#881337] via-[#BE123C] to-[#C2410C] text-white py-16">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            Dalam keadaan darurat? Butuh bantuan segera?
+          </h2>
+          <p class="mt-4 text-sm sm:text-base text-rose-100 leading-relaxed max-w-3xl mx-auto">
+            Tim triase gawat darurat dan dokter jaga spesialis kami siaga 24 jam penuh untuk mengoordinasikan konsultasi mendesak, pencitraan diagnostik, serta ruang perawatan langsung.
+          </p>
+          <div class="mt-7">
+            <a
+              href="#appointment"
+              class="inline-flex items-center justify-center px-8 py-3 text-sm font-semibold text-white border-2 border-white rounded-md hover:bg-white hover:text-[#881337] transition-colors whitespace-nowrap"
+            >
+              Buat Janji Temu
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Tentang Kami -->
+      <section id="about" class="py-20 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center max-w-2xl mx-auto mb-14">
+            <h2 class="text-3xl sm:text-4xl font-bold text-[#1F1619]">Tentang Kami</h2>
+            <div class="w-12 h-1 bg-gradient-to-r from-[#BE123C] to-[#C2410C] mx-auto mt-4 mb-5 rounded-full"></div>
+            <p class="text-base text-[#52474A]">
+              Menghadirkan layanan kedokteran berbasis bukti ilmiah, presisi diagnostik modern, dan pelayanan pasien yang tulus sejak 2008.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12 items-stretch">
+            <!-- Gambar Kiri + Tombol Tur Klinik -->
+            <div class="relative rounded-md overflow-hidden border border-[#E7DDD9] shadow-sm min-h-[340px]">
+              <img
+                src="/src/assets/images/hero_diagnostics_team_1797160122057.jpg"
+                alt="Dokter spesialis SehatPrima memeriksa hasil pencitraan diagnostik"
+                referrerpolicy="no-referrer"
+                class="w-full h-full object-cover"
+              />
+              <div class="absolute inset-0 bg-[#1F1619]/20 flex items-center justify-center">
+                <button
+                  id="open-tour-modal"
+                  type="button"
+                  aria-label="Buka profil fasilitas klinik SehatPrima"
+                  class="w-18 h-18 rounded-full bg-[#BE123C] hover:bg-[#9F1239] text-white shadow-xl ring-8 ring-white/30 flex items-center justify-center transition-transform hover:scale-105"
+                >
+                  <svg class="w-7 h-7 ml-1" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <polygon points="6 3 20 12 6 21 6 3"></polygon>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Penjelasan Kanan -->
+            <div class="flex flex-col justify-center">
+              <h3 class="text-2xl sm:text-[26px] font-bold text-[#1F1619] leading-snug">
+                Perawatan spesialis terintegrasi yang berfokus pada kesembuhan pasien.
+              </h3>
+              <p class="mt-4 text-sm sm:text-base italic text-[#52474A] leading-relaxed">
+                Setiap tahapan pemeriksaan di SehatPrima menghubungkan diagnostik awal, tindakan medis akurat, dan pemantauan pemulihan dalam satu rekam medis digital terpadu.
+              </p>
+
+              <ul class="mt-6 space-y-3.5 text-sm sm:text-base text-[#3F3538]">
+                <li class="flex items-start gap-3">
+                  <svg class="w-5 h-5 text-[#BE123C] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 6 7 17l-5-5"></path>
+                    <path d="m22 10-7.5 7.5L13 16"></path>
+                  </svg>
+                  <span>Dokter spesialis bersertifikat yang berkolaborasi di 15 poliklinik terakreditasi.</span>
+                </li>
+                <li class="flex items-start gap-3">
+                  <svg class="w-5 h-5 text-[#C2410C] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 6 7 17l-5-5"></path>
+                    <path d="m22 10-7.5 7.5L13 16"></path>
+                  </svg>
+                  <span>Fasilitas MRI 3T, CT-Scan 128-slice, dan laboratorium patologi otomatis berstandar nasional.</span>
+                </li>
+                <li class="flex items-start gap-3">
+                  <svg class="w-5 h-5 text-[#7E22CE] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 6 7 17l-5-5"></path>
+                    <path d="m22 10-7.5 7.5L13 16"></path>
+                  </svg>
+                  <span>Koordinator pasien yang membantu verifikasi asuransi, persiapan lab, dan kontrol lanjutan.</span>
+                </li>
+              </ul>
+
+              <p class="mt-6 text-sm sm:text-base text-[#52474A] leading-relaxed">
+                Baik untuk pemeriksaan kesehatan berkala maupun konsultasi bedah khusus, tim medis kami mengutamakan kejelasan informasi, biaya yang transparan, dan kenyamanan pemulihan.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Statistik -->
+      <section id="stats" class="py-14 bg-gradient-to-r from-[#FFF1F2] via-[#FAF5FF] to-[#FFF7ED] border-y border-[#E7DDD9]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div class="bg-white border border-[#E7DDD9] rounded-md p-6 shadow-sm flex items-center gap-5">
+              <div class="w-14 h-14 rounded-full bg-[#FFF1F2] text-[#BE123C] flex items-center justify-center shrink-0">
+                <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+              </div>
+              <div>
+                <div class="text-3xl font-bold text-[#1F1619] tabular-nums" data-counter="25">25</div>
+                <div class="text-sm text-[#52474A] mt-0.5">Dokter Spesialis</div>
+              </div>
+            </div>
+
+            <div class="bg-white border border-[#E7DDD9] rounded-md p-6 shadow-sm flex items-center gap-5">
+              <div class="w-14 h-14 rounded-full bg-[#FFF7ED] text-[#C2410C] flex items-center justify-center shrink-0">
+                <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
+                  <path d="M9 22v-4h6v4"></path>
+                  <path d="M12 6v4"></path>
+                  <path d="M10 8h4"></path>
+                </svg>
+              </div>
+              <div>
+                <div class="text-3xl font-bold text-[#1F1619] tabular-nums" data-counter="15">15</div>
+                <div class="text-sm text-[#52474A] mt-0.5">Poliklinik</div>
+              </div>
+            </div>
+
+            <div class="bg-white border border-[#E7DDD9] rounded-md p-6 shadow-sm flex items-center gap-5">
+              <div class="w-14 h-14 rounded-full bg-[#FAF5FF] text-[#7E22CE] flex items-center justify-center shrink-0">
+                <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 18h8"></path>
+                  <path d="M3 22h18"></path>
+                  <path d="M14 22a7 7 0 1 0 0-14h-1"></path>
+                  <path d="M9 14h2"></path>
+                  <path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"></path>
+                  <path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"></path>
+                </svg>
+              </div>
+              <div>
+                <div class="text-3xl font-bold text-[#1F1619] tabular-nums" data-counter="8">8</div>
+                <div class="text-sm text-[#52474A] mt-0.5">Lab Riset</div>
+              </div>
+            </div>
+
+            <div class="bg-white border border-[#E7DDD9] rounded-md p-6 shadow-sm flex items-center gap-5">
+              <div class="w-14 h-14 rounded-full bg-[#FFFBEB] text-[#B45309] flex items-center justify-center shrink-0">
+                <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="8" r="6"></circle>
+                  <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"></path>
+                </svg>
+              </div>
+              <div>
+                <div class="text-3xl font-bold text-[#1F1619] tabular-nums" data-counter="150">150</div>
+                <div class="text-sm text-[#52474A] mt-0.5">Penghargaan</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Keunggulan Diagnostik -->
+      <section id="features" class="py-20 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12 items-stretch">
+            <!-- Ilustrasi Telemetri Diagnostik (Tanpa Biru/Hijau) -->
+            <div class="bg-[#FAF7F5] border border-[#E7DDD9] rounded-md p-6 sm:p-8 flex flex-col justify-between">
+              <svg viewBox="0 0 560 400" class="w-full h-auto" role="img" aria-label="Arsitektur Diagnostik Klinik Terpadu SehatPrima">
+                <rect x="0" y="0" width="560" height="400" rx="8" fill="#FAF7F5"></rect>
+                <path d="M40 60 H520 M40 140 H520 M40 220 H520 M40 300 H520" stroke="#EAE0DC" stroke-width="1"></path>
+                <path d="M120 30 V370 M280 30 V370 M440 30 V370" stroke="#EAE0DC" stroke-width="1"></path>
+                <rect x="70" y="55" width="420" height="230" rx="10" fill="#FFFFFF" stroke="#DFD3CE" stroke-width="1.5"></rect>
+                <rect x="70" y="55" width="420" height="36" rx="10" fill="#881337"></rect>
+                <rect x="70" y="80" width="420" height="11" fill="#881337"></rect>
+                <circle cx="94" cy="73" r="4" fill="#FDA4AF"></circle>
+                <circle cx="110" cy="73" r="4" fill="#FDBA74"></circle>
+                <text x="132" y="77" fill="#FFFFFF" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600">Telemetri Diagnostik Pusat SehatPrima</text>
+                <!-- Grafik EKG -->
+                <rect x="92" y="110" width="235" height="105" rx="6" fill="#FFF1F2" stroke="#FECDD3" stroke-width="1"></rect>
+                <polyline points="104,166 135,166 146,148 158,184 170,126 184,196 196,160 226,160 238,144 250,166 312,166" fill="none" stroke="#BE123C" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"></polyline>
+                <text x="106" y="130" fill="#1F1619" font-family="DM Sans, sans-serif" font-size="11" font-weight="600">EKG Lead II · Irama Sinus</text>
+                <text x="106" y="202" fill="#9F1239" font-family="DM Sans, sans-serif" font-size="11" font-weight="600">72 BPM · Interval Normal</text>
+                <!-- Panel Biomarker -->
+                <rect x="342" y="110" width="126" height="105" rx="6" fill="#FFFFFF" stroke="#E7DDD9" stroke-width="1"></rect>
+                <text x="354" y="130" fill="#1F1619" font-family="DM Sans, sans-serif" font-size="11" font-weight="600">Panel Biomarker</text>
+                <rect x="354" y="146" width="100" height="8" rx="4" fill="#F1E8E4"></rect>
+                <rect x="354" y="146" width="78" height="8" rx="4" fill="#BE123C"></rect>
+                <rect x="354" y="168" width="100" height="8" rx="4" fill="#F1E8E4"></rect>
+                <rect x="354" y="168" width="62" height="8" rx="4" fill="#C2410C"></rect>
+                <rect x="354" y="190" width="100" height="8" rx="4" fill="#F1E8E4"></rect>
+                <rect x="354" y="190" width="88" height="8" rx="4" fill="#7E22CE"></rect>
+                <!-- Status Bawah -->
+                <rect x="92" y="228" width="376" height="40" rx="6" fill="#FAF7F5" stroke="#E7DDD9" stroke-width="1"></rect>
+                <text x="108" y="253" fill="#3F3538" font-family="DM Sans, sans-serif" font-size="12">Waktu Hasil Lab: 45 Menit · Terakreditasi Standar ISO 15189</text>
+                <!-- Modul Bawah -->
+                <rect x="90" y="305" width="175" height="62" rx="8" fill="#FFFFFF" stroke="#E7DDD9" stroke-width="1.2"></rect>
+                <circle cx="122" cy="336" r="14" fill="#FFF1F2"></circle>
+                <path d="M122 329v14M115 336h14" stroke="#BE123C" stroke-width="2.2" stroke-linecap="round"></path>
+                <text x="146" y="333" fill="#1F1619" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700">Ruang MRI 3T</text>
+                <text x="146" y="349" fill="#52474A" font-family="DM Sans, sans-serif" font-size="11">Pencitraan Resolusi Tinggi</text>
+
+                <rect x="295" y="305" width="175" height="62" rx="8" fill="#FFFFFF" stroke="#E7DDD9" stroke-width="1.2"></rect>
+                <circle cx="327" cy="336" r="14" fill="#FFF7ED"></circle>
+                <path d="M320 336l5 5 9-10" fill="none" stroke="#C2410C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
+                <text x="351" y="333" fill="#1F1619" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700">Rekam Digital</text>
+                <text x="351" y="349" fill="#52474A" font-family="DM Sans, sans-serif" font-size="11">Sinkronisasi SatuSehat</text>
+              </svg>
+            </div>
+
+            <!-- Kanan 4 Keunggulan -->
+            <div class="flex flex-col justify-center">
+              <h3 class="text-2xl sm:text-3xl font-bold text-[#1F1619]">
+                Infrastruktur diagnostik cepat untuk ketepatan penanganan medis
+              </h3>
+              <div class="w-12 h-1 bg-gradient-to-r from-[#BE123C] to-[#C2410C] mt-4 mb-5 rounded-full"></div>
+              <p class="text-sm sm:text-base text-[#52474A] leading-relaxed mb-8">
+                Laboratorium dan instalasi radiologi kami terhubung langsung ke ruang poliklinik sehingga dokter dapat menjelaskan hasil pemeriksaan bersama Anda pada hari yang sama.
+              </p>
+
+              <div class="space-y-6">
+                <div class="flex items-start gap-4">
+                  <div class="w-12 h-12 rounded-md bg-[#FFF1F2] border border-rose-200 shadow-xs text-[#BE123C] flex items-center justify-center shrink-0">
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
+                      <polyline points="14 2 14 8 20 8"></polyline>
+                      <path d="M8 13h8"></path>
+                      <path d="M8 17h5"></path>
+                    </svg>
+                  </div>
+                  <div>
+                    <h4 class="text-lg font-bold text-[#1F1619]">Portal Rekam Medis Digital</h4>
+                    <p class="mt-1 text-sm text-[#52474A] leading-relaxed">
+                      Akses aman untuk melihat hasil rontgen, laporan patologi laboratorium, serta riwayat resep obat langsung dari ponsel.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="flex items-start gap-4">
+                  <div class="w-12 h-12 rounded-md bg-[#FFF7ED] border border-orange-200 shadow-xs text-[#C2410C] flex items-center justify-center shrink-0">
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <path d="M12 8v4l3 3"></path>
+                    </svg>
+                  </div>
+                  <div>
+                    <h4 class="text-lg font-bold text-[#1F1619]">Hasil Laboratorium Cepat</h4>
+                    <p class="mt-1 text-sm text-[#52474A] leading-relaxed">
+                      Pemeriksaan darah rutin dan penanda jantung selesai divalidasi dalam waktu kurang dari 60 menit.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="flex items-start gap-4">
+                  <div class="w-12 h-12 rounded-md bg-[#FAF5FF] border border-purple-200 shadow-xs text-[#7E22CE] flex items-center justify-center shrink-0">
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    </svg>
+                  </div>
+                  <div>
+                    <h4 class="text-lg font-bold text-[#1F1619]">Ruang Bedah Steril Berstandar</h4>
+                    <p class="mt-1 text-sm text-[#52474A] leading-relaxed">
+                      Kamar operasi bertekanan positif untuk prosedur minimal invasif dan tindakan bedah rawat jalan yang nyaman.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="flex items-start gap-4">
+                  <div class="w-12 h-12 rounded-md bg-[#FFFBEB] border border-amber-200 shadow-xs text-[#B45309] flex items-center justify-center shrink-0">
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path>
+                    </svg>
+                  </div>
+                  <div>
+                    <h4 class="text-lg font-bold text-[#1F1619]">Program Skrining Preventif</h4>
+                    <p class="mt-1 text-sm text-[#52474A] leading-relaxed">
+                      Paket medical check-up tahunan untuk deteksi dini risiko kardiovaskular, metabolik, dan fungsi organ.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Layanan Medis (6 Item Berwarna) -->
+      <section id="services" class="py-20 bg-white border-t border-[#E7DDD9]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center max-w-2xl mx-auto mb-14">
+            <h2 class="text-3xl sm:text-4xl font-bold text-[#1F1619]">Layanan</h2>
+            <div class="w-12 h-1 bg-gradient-to-r from-[#BE123C] to-[#C2410C] mx-auto mt-4 mb-5 rounded-full"></div>
+            <p class="text-base text-[#52474A]">
+              Program layanan rawat jalan dan tindakan klinis terarah mulai dari pencegahan hingga penanganan spesialis.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-12">
+            <div class="text-center px-4">
+              <div class="w-20 h-20 rounded-full bg-[#FFF1F2] border border-rose-200 shadow-sm text-[#BE123C] flex items-center justify-center mx-auto mb-5">
+                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path>
+                </svg>
+              </div>
+              <h3 class="text-lg font-bold text-[#1F1619]">Pemeriksaan Jantung</h3>
+              <div class="w-10 h-0.5 bg-[#BE123C] mx-auto my-3"></div>
+              <p class="text-sm text-[#52474A] leading-relaxed">
+                EKG 12-lead, ekokardiografi Doppler, dan pengelolaan hipertensi oleh dokter spesialis jantung berpengalaman.
+              </p>
+            </div>
+
+            <div class="text-center px-4">
+              <div class="w-20 h-20 rounded-full bg-[#FAF5FF] border border-purple-200 shadow-sm text-[#7E22CE] flex items-center justify-center mx-auto mb-5">
+                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"></path>
+                  <path d="m8.5 8.5 7 7"></path>
+                </svg>
+              </div>
+              <h3 class="text-lg font-bold text-[#1F1619]">Farmasi Klinik</h3>
+              <div class="w-10 h-0.5 bg-[#7E22CE] mx-auto my-3"></div>
+              <p class="text-sm text-[#52474A] leading-relaxed">
+                Apotek terintegrasi dengan verifikasi interaksi obat oleh apoteker klinis serta panduan konsumsi yang jelas.
+              </p>
+            </div>
+
+            <div class="text-center px-4">
+              <div class="w-20 h-20 rounded-full bg-[#FFF7ED] border border-orange-200 shadow-sm text-[#C2410C] flex items-center justify-center mx-auto mb-5">
+                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                  <path d="M12 9v6"></path>
+                  <path d="M9 12h6"></path>
+                </svg>
+              </div>
+              <h3 class="text-lg font-bold text-[#1F1619]">Bedah Rawat Jalan</h3>
+              <div class="w-10 h-0.5 bg-[#C2410C] mx-auto my-3"></div>
+              <p class="text-sm text-[#52474A] leading-relaxed">
+                Tindakan laparoskopi dan bedah ringan minimal invasif dengan ruang pemulihan khusus pasca-anestesi.
+              </p>
+            </div>
+
+            <div class="text-center px-4">
+              <div class="w-20 h-20 rounded-full bg-[#FDF4FF] border border-fuchsia-200 shadow-sm text-[#A21CAF] flex items-center justify-center mx-auto mb-5">
+                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"></path>
+                  <path d="M8.5 2h7"></path>
+                  <path d="M7 16h10"></path>
+                </svg>
+              </div>
+              <h3 class="text-lg font-bold text-[#1F1619]">Laboratorium Diagnostik</h3>
+              <div class="w-10 h-0.5 bg-[#A21CAF] mx-auto my-3"></div>
+              <p class="text-sm text-[#52474A] leading-relaxed">
+                Pemeriksaan imunologi, mikrobiologi, kimia darah, dan profil hormon dengan akurasi tervalidasi.
+              </p>
+            </div>
+
+            <div class="text-center px-4">
+              <div class="w-20 h-20 rounded-full bg-[#FFFBEB] border border-amber-200 shadow-sm text-[#B45309] flex items-center justify-center mx-auto mb-5">
+                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <path d="m14.31 8 5.74 9.94"></path>
+                  <path d="M9.69 8h11.48"></path>
+                  <path d="m7.38 12 5.74-9.94"></path>
+                  <path d="M9.69 16 3.95 6.06"></path>
+                  <path d="M14.31 16H2.83"></path>
+                  <path d="m16.62 12-5.74 9.94"></path>
+                </svg>
+              </div>
+              <h3 class="text-lg font-bold text-[#1F1619]">Fisioterapi &amp; Rehabilitasi</h3>
+              <div class="w-10 h-0.5 bg-[#B45309] mx-auto my-3"></div>
+              <p class="text-sm text-[#52474A] leading-relaxed">
+                Pemulihan cedera olahraga, terapi tulang belakang, dan rehabilitasi pasca-stroke secara bertahap.
+              </p>
+            </div>
+
+            <div class="text-center px-4">
+              <div class="w-20 h-20 rounded-full bg-[#FFE4E6] border border-rose-200 shadow-sm text-[#881337] flex items-center justify-center mx-auto mb-5">
+                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"></path>
+                </svg>
+              </div>
+              <h3 class="text-lg font-bold text-[#1F1619]">Kesehatan Anak &amp; Keluarga</h3>
+              <div class="w-10 h-0.5 bg-[#881337] mx-auto my-3"></div>
+              <p class="text-sm text-[#52474A] leading-relaxed">
+                Jadwal imunisasi anak lengkap, pemantauan tumbuh kembang, dan konsultasi kesehatan keluarga ramah anak.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. Formulir Janji Temu -->
+      <section id="appointment" class="py-20 bg-[#FAF7F5] border-y border-[#E7DDD9]">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center max-w-2xl mx-auto mb-12">
+            <h2 class="text-3xl sm:text-4xl font-bold text-[#1F1619]">Buat Janji Temu</h2>
+            <div class="w-12 h-1 bg-gradient-to-r from-[#BE123C] to-[#C2410C] mx-auto mt-4 mb-5 rounded-full"></div>
+            <p class="text-base text-[#52474A]">
+              Pilih poliklinik tujuan, dokter spesialis, dan jadwal kunjungan Anda. Tim pendaftaran kami akan segera mengonfirmasi antrean.
+            </p>
+          </div>
+
+          <form id="appointment-form" class="bg-white border border-[#E7DDD9] rounded-md p-6 sm:p-10 shadow-sm space-y-5" novalidate>
+            <div id="selected-plan-banner" class="hidden rounded-md bg-[#FFF1F2] border border-rose-200 px-4 py-3 text-sm text-[#881337] flex items-center justify-between gap-4">
+              <span>Paket Dipilih: <strong id="selected-plan-name"></strong></span>
+              <button type="button" id="clear-plan-btn" class="text-xs font-semibold text-[#BE123C] hover:underline whitespace-nowrap">Hapus</button>
+            </div>
+            <input type="hidden" id="appt-plan" name="plan" value="" />
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div>
+                <label for="appt-name" class="sr-only">Nama Lengkap</label>
+                <input
+                  id="appt-name"
+                  name="name"
+                  type="text"
+                  required
+                  placeholder="Nama Lengkap"
+                  class="w-full h-11 px-4 text-sm text-[#1F1619] bg-white border border-[#D6C7C2] rounded-md focus:border-[#BE123C] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label for="appt-email" class="sr-only">Alamat Email</label>
+                <input
+                  id="appt-email"
+                  name="email"
+                  type="email"
+                  required
+                  placeholder="Alamat Email"
+                  class="w-full h-11 px-4 text-sm text-[#1F1619] bg-white border border-[#D6C7C2] rounded-md focus:border-[#BE123C] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label for="appt-phone" class="sr-only">Nomor Telepon / WhatsApp</label>
+                <input
+                  id="appt-phone"
+                  name="phone"
+                  type="tel"
+                  required
+                  placeholder="Nomor Telepon / WhatsApp"
+                  class="w-full h-11 px-4 text-sm text-[#1F1619] bg-white border border-[#D6C7C2] rounded-md focus:border-[#BE123C] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div>
+                <label for="appt-date" class="sr-only">Tanggal Kunjungan</label>
+                <input
+                  id="appt-date"
+                  name="date"
+                  type="datetime-local"
+                  required
+                  class="w-full h-11 px-4 text-sm text-[#1F1619] bg-white border border-[#D6C7C2] rounded-md focus:border-[#BE123C] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label for="appt-department" class="sr-only">Pilih Poliklinik</label>
+                <select
+                  id="appt-department"
+                  name="department"
+                  required
+                  class="w-full h-11 px-4 text-sm text-[#1F1619] bg-white border border-[#D6C7C2] rounded-md focus:border-[#BE123C] focus:outline-none"
+                >
+                  <option value="">Pilih Poliklinik</option>
+                  <option value="Kardiologi (Jantung)">Poli Jantung (Kardiologi)</option>
+                  <option value="Neurologi (Saraf)">Poli Saraf (Neurologi)</option>
+                  <option value="Hepatologi (Penyakit Dalam)">Poli Penyakit Dalam &amp; Hati</option>
+                  <option value="Pediatri (Anak)">Poli Anak (Pediatri)</option>
+                  <option value="Kesehatan Mata">Poli Mata</option>
+                </select>
+              </div>
+              <div>
+                <label for="appt-doctor" class="sr-only">Pilih Dokter</label>
+                <select
+                  id="appt-doctor"
+                  name="doctor"
+                  required
+                  class="w-full h-11 px-4 text-sm text-[#1F1619] bg-white border border-[#D6C7C2] rounded-md focus:border-[#BE123C] focus:outline-none"
+                >
+                  <option value="">Pilih Dokter Spesialis</option>
+                  <option value="dr. Hendra Wijaya, Sp.PD">dr. Hendra Wijaya, Sp.PD (Penyakit Dalam)</option>
+                  <option value="dr. Ratna Kusuma, Sp.An">dr. Ratna Kusuma, Sp.An (Anestesiologi)</option>
+                  <option value="dr. Budi Santoso, Sp.JP">dr. Budi Santoso, Sp.JP (Spesialis Jantung)</option>
+                  <option value="dr. Nadia Putri, Sp.BS">dr. Nadia Putri, Sp.BS (Bedah Saraf)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label for="appt-message" class="sr-only">Keluhan atau Catatan (Opsional)</label>
+              <textarea
+                id="appt-message"
+                name="message"
+                rows="4"
+                placeholder="Keluhan atau catatan tambahan (Opsional)"
+                class="w-full p-4 text-sm text-[#1F1619] bg-white border border-[#D6C7C2] rounded-md focus:border-[#BE123C] focus:outline-none"
+              ></textarea>
+            </div>
+
+            <div id="appointment-feedback" role="status" aria-live="polite" class="hidden rounded-md px-4 py-3 text-sm"></div>
+
+            <div class="text-center pt-2">
+              <button
+                id="appointment-submit"
+                type="submit"
+                class="inline-flex items-center justify-center px-8 py-3 text-sm font-semibold text-white bg-gradient-to-r from-[#BE123C] to-[#C2410C] hover:from-[#9F1239] hover:to-[#9A3412] rounded-md transition-all whitespace-nowrap disabled:opacity-60"
+              >
+                Buat Janji Temu
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- 9. Poliklinik (Tab Vertikal) -->
+      <section id="departments" class="py-20 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center max-w-2xl mx-auto mb-14">
+            <h2 class="text-3xl sm:text-4xl font-bold text-[#1F1619]">Poliklinik</h2>
+            <div class="w-12 h-1 bg-gradient-to-r from-[#BE123C] to-[#C2410C] mx-auto mt-4 mb-5 rounded-full"></div>
+            <p class="text-base text-[#52474A]">
+              Pusat layanan unggulan yang ditangani langsung oleh dokter subspesialis dan perawat terlatih.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <!-- Tab Vertikal Kiri -->
+            <div role="tablist" aria-label="Daftar poliklinik" class="lg:col-span-3 flex flex-col border-r border-[#E7DDD9]">
+              <button type="button" role="tab" aria-selected="true" data-dept-tab="cardiology" class="dept-tab text-left px-4 py-3.5 text-sm font-semibold border-r-2 border-[#BE123C] text-[#BE123C] bg-[#FFF1F2]/70 transition-colors">
+                Kardiologi (Jantung)
+              </button>
+              <button type="button" role="tab" aria-selected="false" data-dept-tab="neurology" class="dept-tab text-left px-4 py-3.5 text-sm font-semibold border-r-2 border-transparent text-[#1F1619] hover:text-[#BE123C] transition-colors">
+                Neurologi (Saraf)
+              </button>
+              <button type="button" role="tab" aria-selected="false" data-dept-tab="hepatology" class="dept-tab text-left px-4 py-3.5 text-sm font-semibold border-r-2 border-transparent text-[#1F1619] hover:text-[#BE123C] transition-colors">
+                Hepatologi (Hati)
+              </button>
+              <button type="button" role="tab" aria-selected="false" data-dept-tab="pediatrics" class="dept-tab text-left px-4 py-3.5 text-sm font-semibold border-r-2 border-transparent text-[#1F1619] hover:text-[#BE123C] transition-colors">
+                Pediatri (Anak)
+              </button>
+              <button type="button" role="tab" aria-selected="false" data-dept-tab="eyecare" class="dept-tab text-left px-4 py-3.5 text-sm font-semibold border-r-2 border-transparent text-[#1F1619] hover:text-[#BE123C] transition-colors">
+                Kesehatan Mata
+              </button>
+            </div>
+
+            <!-- Panel Detail Kanan -->
+            <div class="lg:col-span-9">
+              <!-- Kardiologi -->
+              <div class="dept-panel grid grid-cols-1 md:grid-cols-12 gap-8 items-center" data-dept-panel="cardiology">
+                <div class="md:col-span-7">
+                  <h3 class="text-2xl font-bold text-[#1F1619]">Poliklinik Kardiologi</h3>
+                  <p class="mt-3 text-sm sm:text-base italic text-[#52474A] leading-relaxed">
+                    Pencitraan jantung non-invasif, kateterisasi intervensi, dan pencegahan penyakit jantung koroner dalam satu tim terpadu.
+                  </p>
+                  <p class="mt-4 text-sm sm:text-base text-[#52474A] leading-relaxed">
+                    Poliklinik Jantung kami melayani pemeriksaan ekokardiografi, CT angiografi koroner, serta pemantauan Holter 24 jam untuk deteksi gangguan irama jantung dan hipertensi secara menyeluruh.
+                  </p>
+                </div>
+                <div class="md:col-span-5 bg-[#FAF7F5] border border-[#E7DDD9] rounded-md p-6">
+                  <svg viewBox="0 0 280 210" class="w-full h-auto" role="img" aria-label="Ilustrasi pemantauan jantung">
+                    <rect width="280" height="210" rx="6" fill="#FAF7F5"></rect>
+                    <circle cx="140" cy="96" r="56" fill="#FFF1F2" stroke="#FECDD3" stroke-width="1.5"></circle>
+                    <path d="M140 132s-36-21-36-46a20 20 0 0 1 36-12 20 20 0 0 1 36 12c0 25-36 46-36 46Z" fill="#BE123C" fill-opacity="0.16" stroke="#BE123C" stroke-width="2.5"></path>
+                    <polyline points="82,100 112,100 120,86 128,114 138,76 146,120 154,96 168,96 176,88 184,100 200,100" fill="none" stroke="#1F1619" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></polyline>
+                    <text x="140" y="182" text-anchor="middle" fill="#1F1619" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="700">Telemetri &amp; Eko Jantung</text>
+                  </svg>
+                </div>
+              </div>
+
+              <!-- Neurologi -->
+              <div class="dept-panel hidden grid-cols-1 md:grid-cols-12 gap-8 items-center" data-dept-panel="neurology">
+                <div class="md:col-span-7">
+                  <h3 class="text-2xl font-bold text-[#1F1619]">Poliklinik Neurologi</h3>
+                  <p class="mt-3 text-sm sm:text-base italic text-[#52474A] leading-relaxed">
+                    Pencitraan saraf resolusi tinggi, kesiapsiagaan unit stroke, serta penanganan khusus epilepsi, migrain, dan saraf terjepit.
+                  </p>
+                  <p class="mt-4 text-sm sm:text-base text-[#52474A] leading-relaxed">
+                    Didukung MRI 3T, telemetri EEG digital, dan navigasi bedah mikro, dokter spesialis saraf serta bedah saraf kami menyusun diagnosis akurat dan rehabilitasi bertahap.
+                  </p>
+                </div>
+                <div class="md:col-span-5 bg-[#FAF7F5] border border-[#E7DDD9] rounded-md p-6">
+                  <svg viewBox="0 0 280 210" class="w-full h-auto" role="img" aria-label="Ilustrasi diagnostik saraf">
+                    <rect width="280" height="210" rx="6" fill="#FAF7F5"></rect>
+                    <circle cx="140" cy="96" r="56" fill="#FAF5FF" stroke="#E9D5FF" stroke-width="1.5"></circle>
+                    <circle cx="116" cy="84" r="7" fill="#7E22CE"></circle>
+                    <circle cx="164" cy="84" r="7" fill="#7E22CE"></circle>
+                    <circle cx="140" cy="64" r="6" fill="#1F1619"></circle>
+                    <circle cx="140" cy="118" r="7" fill="#1F1619"></circle>
+                    <circle cx="106" cy="112" r="5" fill="#C2410C"></circle>
+                    <circle cx="174" cy="112" r="5" fill="#C2410C"></circle>
+                    <path d="M140 64 L116 84 L140 118 L164 84 Z M116 84 L106 112 L140 118 M164 84 L174 112 L140 118" stroke="#7E22CE" stroke-width="2" fill="none"></path>
+                    <text x="140" y="182" text-anchor="middle" fill="#1F1619" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="700">Neurologi 3T MRI &amp; EEG</text>
+                  </svg>
+                </div>
+              </div>
+
+              <!-- Hepatologi -->
+              <div class="dept-panel hidden grid-cols-1 md:grid-cols-12 gap-8 items-center" data-dept-panel="hepatology">
+                <div class="md:col-span-7">
+                  <h3 class="text-2xl font-bold text-[#1F1619]">Poliklinik Penyakit Dalam &amp; Hati</h3>
+                  <p class="mt-3 text-sm sm:text-base italic text-[#52474A] leading-relaxed">
+                    Pemeriksaan menyeluruh fungsi hati, saluran empedu, dan gangguan metabolik menggunakan elastografi non-invasif.
+                  </p>
+                  <p class="mt-4 text-sm sm:text-base text-[#52474A] leading-relaxed">
+                    Klinik Hepatologi kami menangani perlemakan hati, hepatitis, serta gangguan metabolik tanpa prosedur biopsi yang tidak perlu, dipadukan dengan edukasi nutrisi klinis.
+                  </p>
+                </div>
+                <div class="md:col-span-5 bg-[#FAF7F5] border border-[#E7DDD9] rounded-md p-6">
+                  <svg viewBox="0 0 280 210" class="w-full h-auto" role="img" aria-label="Ilustrasi elastografi hati">
+                    <rect width="280" height="210" rx="6" fill="#FAF7F5"></rect>
+                    <circle cx="140" cy="96" r="56" fill="#FFF7ED" stroke="#FED7AA" stroke-width="1.5"></circle>
+                    <rect x="104" y="68" width="72" height="56" rx="8" fill="#FFFFFF" stroke="#C2410C" stroke-width="2"></rect>
+                    <path d="M116 108 L132 92 L146 100 L164 80" fill="none" stroke="#C2410C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+                    <circle cx="164" cy="80" r="3.5" fill="#1F1619"></circle>
+                    <text x="140" y="182" text-anchor="middle" fill="#1F1619" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="700">Elastografi &amp; Metabolik</text>
+                  </svg>
+                </div>
+              </div>
+
+              <!-- Pediatri -->
+              <div class="dept-panel hidden grid-cols-1 md:grid-cols-12 gap-8 items-center" data-dept-panel="pediatrics">
+                <div class="md:col-span-7">
+                  <h3 class="text-2xl font-bold text-[#1F1619]">Poliklinik Anak (Pediatri)</h3>
+                  <p class="mt-3 text-sm sm:text-base italic text-[#52474A] leading-relaxed">
+                    Perawatan bayi, balita, anak, hingga remaja dalam ruang konsultasi ramah keluarga yang tenang dan nyaman.
+                  </p>
+                  <p class="mt-4 text-sm sm:text-base text-[#52474A] leading-relaxed">
+                    Mulai dari jadwal imunisasi rutin, pemantauan berat badan dan tinggi badan, hingga penanganan alergi serta infeksi anak, dokter anak kami mendampingi orang tua di setiap tahap tumbuh kembang.
+                  </p>
+                </div>
+                <div class="md:col-span-5 bg-[#FAF7F5] border border-[#E7DDD9] rounded-md p-6">
+                  <svg viewBox="0 0 280 210" class="w-full h-auto" role="img" aria-label="Ilustrasi klinik kesehatan anak">
+                    <rect width="280" height="210" rx="6" fill="#FAF7F5"></rect>
+                    <circle cx="140" cy="96" r="56" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1.5"></circle>
+                    <circle cx="122" cy="86" r="14" fill="#B45309" fill-opacity="0.18" stroke="#B45309" stroke-width="2"></circle>
+                    <circle cx="158" cy="94" r="10" fill="#1F1619" fill-opacity="0.12" stroke="#1F1619" stroke-width="2"></circle>
+                    <path d="M102 124c0-10 9-16 20-16s20 6 20 16" fill="none" stroke="#B45309" stroke-width="2.2" stroke-linecap="round"></path>
+                    <path d="M144 124c0-7 6-12 14-12s14 5 14 12" fill="none" stroke="#1F1619" stroke-width="2.2" stroke-linecap="round"></path>
+                    <text x="140" y="182" text-anchor="middle" fill="#1F1619" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="700">Klinik Tumbuh Kembang Anak</text>
+                  </svg>
+                </div>
+              </div>
+
+              <!-- Kesehatan Mata -->
+              <div class="dept-panel hidden grid-cols-1 md:grid-cols-12 gap-8 items-center" data-dept-panel="eyecare">
+                <div class="md:col-span-7">
+                  <h3 class="text-2xl font-bold text-[#1F1619]">Poliklinik Kesehatan Mata</h3>
+                  <p class="mt-3 text-sm sm:text-base italic text-[#52474A] leading-relaxed">
+                    Pemindaian retina OCT, tindakan katarak mikro-insisi, serta skrining glaukoma dan kelainan refraksi lengkap.
+                  </p>
+                  <p class="mt-4 text-sm sm:text-base text-[#52474A] leading-relaxed">
+                    Pusat kesehatan mata kami memadukan pemetaan retina digital dengan pemeriksaan refraksi presisi serta terapi penglihatan anak guna menjaga ketajaman penglihatan di segala usia.
+                  </p>
+                </div>
+                <div class="md:col-span-5 bg-[#FAF7F5] border border-[#E7DDD9] rounded-md p-6">
+                  <svg viewBox="0 0 280 210" class="w-full h-auto" role="img" aria-label="Ilustrasi pemeriksaan retina mata">
+                    <rect width="280" height="210" rx="6" fill="#FAF7F5"></rect>
+                    <circle cx="140" cy="96" r="56" fill="#FDF4FF" stroke="#F5D0FE" stroke-width="1.5"></circle>
+                    <path d="M88 96s20-30 52-30 52 30 52 30-20 30-52 30-52-30-52-30Z" fill="#FFFFFF" stroke="#1F1619" stroke-width="2.4"></path>
+                    <circle cx="140" cy="96" r="16" fill="#A21CAF" fill-opacity="0.2" stroke="#A21CAF" stroke-width="2.4"></circle>
+                    <circle cx="140" cy="96" r="6" fill="#1F1619"></circle>
+                    <text x="140" y="182" text-anchor="middle" fill="#1F1619" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="700">Pemindaian Retina OCT</text>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10. Testimoni Pasien -->
+      <section id="testimonials" class="py-20 bg-[#FAF7F5] border-y border-[#E7DDD9]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center max-w-2xl mx-auto mb-14">
+            <h2 class="text-3xl sm:text-4xl font-bold text-[#1F1619]">Testimoni Pasien</h2>
+            <div class="w-12 h-1 bg-gradient-to-r from-[#BE123C] to-[#C2410C] mx-auto mt-4 mb-5 rounded-full"></div>
+            <p class="text-base text-[#52474A]">
+              Pengalaman nyata pasien yang menjalani konsultasi rawat jalan, tindakan, dan pemeriksaan laboratorium di SehatPrima.
+            </p>
+          </div>
+
+          <div class="relative">
+            <div id="testimonial-track" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <article class="testimonial-card bg-white border border-[#E7DDD9] rounded-md p-7 shadow-sm flex flex-col justify-between">
+                <blockquote class="text-sm sm:text-base italic text-[#3F3538] leading-relaxed">
+                  “Pemeriksaan ekokardiografi dan konsultasi jantung saya selesai di pagi yang sama. dr. Budi menjelaskan hasil rekam jantung dengan sangat rinci dan menenangkan.”
+                </blockquote>
+                <div class="mt-6 pt-5 border-t border-[#F1E8E4] flex items-center gap-3.5">
+                  <div class="w-12 h-12 rounded-full bg-[#9F1239] text-white font-bold text-sm flex items-center justify-center shrink-0">RP</div>
+                  <div>
+                    <div class="font-bold text-[#1F1619] text-sm">Rizky Pratama</div>
+                    <div class="text-xs text-[#6E6063]">Pasien Poli Jantung · Jakarta Selatan</div>
+                  </div>
+                </div>
+              </article>
+
+              <article class="testimonial-card bg-white border border-[#E7DDD9] rounded-md p-7 shadow-sm flex flex-col justify-between">
+                <blockquote class="text-sm sm:text-base italic text-[#3F3538] leading-relaxed">
+                  “Setelah berbulan-bulan mengalami migrain kronis, tim neurologi SehatPrima langsung menjadwalkan MRI 3T dan menyusun terapi pencegahan yang membuat saya kembali produktif.”
+                </blockquote>
+                <div class="mt-6 pt-5 border-t border-[#F1E8E4] flex items-center gap-3.5">
+                  <div class="w-12 h-12 rounded-full bg-[#C2410C] text-white font-bold text-sm flex items-center justify-center shrink-0">SR</div>
+                  <div>
+                    <div class="font-bold text-[#1F1619] text-sm">Siti Rahmawati</div>
+                    <div class="text-xs text-[#6E6063]">Pasien Neurologi · Bandung</div>
+                  </div>
+                </div>
+              </article>
+
+              <article class="testimonial-card bg-white border border-[#E7DDD9] rounded-md p-7 shadow-sm flex flex-col justify-between">
+                <blockquote class="text-sm sm:text-base italic text-[#3F3538] leading-relaxed">
+                  “Keluarga kami selalu periksa anak dan cek darah rutin di SehatPrima. Hasil laboratorium digital sudah bisa diakses sore harinya tanpa harus antre ulang.”
+                </blockquote>
+                <div class="mt-6 pt-5 border-t border-[#F1E8E4] flex items-center gap-3.5">
+                  <div class="w-12 h-12 rounded-full bg-[#7E22CE] text-white font-bold text-sm flex items-center justify-center shrink-0">AS</div>
+                  <div>
+                    <div class="font-bold text-[#1F1619] text-sm">Andi Saputra</div>
+                    <div class="text-xs text-[#6E6063]">Pasien Poli Keluarga · Surabaya</div>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <div class="mt-8 flex items-center justify-center gap-3">
+              <button type="button" id="testimonial-prev" aria-label="Testimoni sebelumnya" class="w-9 h-9 rounded-full border border-[#D6C7C2] bg-white hover:border-[#BE123C] hover:text-[#BE123C] text-[#1F1619] flex items-center justify-center transition-colors">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <div class="flex items-center gap-2">
+                <button type="button" data-testi-dot="0" aria-label="Halaman testimoni 1" class="testi-dot w-2.5 h-2.5 rounded-full bg-[#BE123C]"></button>
+                <button type="button" data-testi-dot="1" aria-label="Halaman testimoni 2" class="testi-dot w-2.5 h-2.5 rounded-full bg-[#D6C7C2]"></button>
+              </div>
+              <button type="button" id="testimonial-next" aria-label="Testimoni berikutnya" class="w-9 h-9 rounded-full border border-[#D6C7C2] bg-white hover:border-[#BE123C] hover:text-[#BE123C] text-[#1F1619] flex items-center justify-center transition-colors">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 11. Profil Dokter -->
+      <section id="doctors" class="py-20 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center max-w-2xl mx-auto mb-14">
+            <h2 class="text-3xl sm:text-4xl font-bold text-[#1F1619]">Dokter Kami</h2>
+            <div class="w-12 h-1 bg-gradient-to-r from-[#BE123C] to-[#C2410C] mx-auto mt-4 mb-5 rounded-full"></div>
+            <p class="text-base text-[#52474A]">
+              Dokter spesialis senior yang memimpin layanan klinis, tindakan bedah, dan riset kesehatan di SehatPrima.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <article class="group bg-white border border-[#E7DDD9] rounded-md overflow-hidden shadow-sm">
+              <div class="relative aspect-square overflow-hidden bg-[#FAF7F5]">
+                <img
+                  src="/src/assets/images/doctor_walter_white_1797160122474.jpg"
+                  alt="dr. Hendra Wijaya, Sp.PD, Direktur Medis"
+                  referrerpolicy="no-referrer"
+                  class="w-full h-full object-cover object-top"
+                />
+                <div class="absolute inset-x-0 bottom-3 flex items-center justify-center gap-2 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
+                  <button
+                    type="button"
+                    data-book-doctor="dr. Hendra Wijaya, Sp.PD"
+                    data-book-dept="Hepatologi (Penyakit Dalam)"
+                    class="px-3.5 py-2 text-xs font-semibold text-white bg-[#BE123C] hover:bg-[#9F1239] rounded-md shadow-md whitespace-nowrap"
+                  >
+                    Buat Janji
+                  </button>
+                </div>
+              </div>
+              <div class="p-5 text-center">
+                <h3 class="text-lg font-bold text-[#1F1619]">dr. Hendra Wijaya, Sp.PD</h3>
+                <p class="mt-1 text-sm text-[#6E6063]">Direktur Medis &amp; Penyakit Dalam</p>
+              </div>
+            </article>
+
+            <article class="group bg-white border border-[#E7DDD9] rounded-md overflow-hidden shadow-sm">
+              <div class="relative aspect-square overflow-hidden bg-[#FAF7F5]">
+                <img
+                  src="/src/assets/images/doctor_sarah_jhonson_1797160124139.jpg"
+                  alt="dr. Ratna Kusuma, Sp.An, Anestesiologi"
+                  referrerpolicy="no-referrer"
+                  class="w-full h-full object-cover object-top"
+                />
+                <div class="absolute inset-x-0 bottom-3 flex items-center justify-center gap-2 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
+                  <button
+                    type="button"
+                    data-book-doctor="dr. Ratna Kusuma, Sp.An"
+                    data-book-dept="Pediatri (Anak)"
+                    class="px-3.5 py-2 text-xs font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-md shadow-md whitespace-nowrap"
+                  >
+                    Buat Janji
+                  </button>
+                </div>
+              </div>
+              <div class="p-5 text-center">
+                <h3 class="text-lg font-bold text-[#1F1619]">dr. Ratna Kusuma, Sp.An</h3>
+                <p class="mt-1 text-sm text-[#6E6063]">Anestesiologi &amp; Rawat Intensif</p>
+              </div>
+            </article>
+
+            <article class="group bg-white border border-[#E7DDD9] rounded-md overflow-hidden shadow-sm">
+              <div class="relative aspect-square overflow-hidden bg-[#FAF7F5]">
+                <img
+                  src="/src/assets/images/doctor_william_anderson_1797160123989.jpg"
+                  alt="dr. Budi Santoso, Sp.JP, Spesialis Jantung"
+                  referrerpolicy="no-referrer"
+                  class="w-full h-full object-cover object-top"
+                />
+                <div class="absolute inset-x-0 bottom-3 flex items-center justify-center gap-2 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
+                  <button
+                    type="button"
+                    data-book-doctor="dr. Budi Santoso, Sp.JP"
+                    data-book-dept="Kardiologi (Jantung)"
+                    class="px-3.5 py-2 text-xs font-semibold text-white bg-[#7E22CE] hover:bg-[#6B21A8] rounded-md shadow-md whitespace-nowrap"
+                  >
+                    Buat Janji
+                  </button>
+                </div>
+              </div>
+              <div class="p-5 text-center">
+                <h3 class="text-lg font-bold text-[#1F1619]">dr. Budi Santoso, Sp.JP</h3>
+                <p class="mt-1 text-sm text-[#6E6063]">Spesialis Jantung &amp; Pembuluh Darah</p>
+              </div>
+            </article>
+
+            <article class="group bg-white border border-[#E7DDD9] rounded-md overflow-hidden shadow-sm">
+              <div class="relative aspect-square overflow-hidden bg-[#FAF7F5]">
+                <img
+                  src="/src/assets/images/doctor_amanda_jepson_1797160123850.jpg"
+                  alt="dr. Nadia Putri, Sp.BS, Spesialis Bedah Saraf"
+                  referrerpolicy="no-referrer"
+                  class="w-full h-full object-cover object-top"
+                />
+                <div class="absolute inset-x-0 bottom-3 flex items-center justify-center gap-2 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
+                  <button
+                    type="button"
+                    data-book-doctor="dr. Nadia Putri, Sp.BS"
+                    data-book-dept="Neurologi (Saraf)"
+                    class="px-3.5 py-2 text-xs font-semibold text-white bg-[#B45309] hover:bg-[#92400E] rounded-md shadow-md whitespace-nowrap"
+                  >
+                    Buat Janji
+                  </button>
+                </div>
+              </div>
+              <div class="p-5 text-center">
+                <h3 class="text-lg font-bold text-[#1F1619]">dr. Nadia Putri, Sp.BS</h3>
+                <p class="mt-1 text-sm text-[#6E6063]">Spesialis Bedah Saraf</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 12. Galeri Fasilitas -->
+      <section id="gallery" class="py-20 bg-[#FAF7F5] border-y border-[#E7DDD9]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center max-w-2xl mx-auto mb-14">
+            <h2 class="text-3xl sm:text-4xl font-bold text-[#1F1619]">Galeri</h2>
+            <div class="w-12 h-1 bg-gradient-to-r from-[#BE123C] to-[#C2410C] mx-auto mt-4 mb-5 rounded-full"></div>
+            <p class="text-base text-[#52474A]">
+              Suasana ruang tunggu pasien, ruang radiologi digital, dan poliklinik spesialis SehatPrima.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <button
+              type="button"
+              data-gallery-index="0"
+              class="gallery-item group relative aspect-[4/3] rounded-md overflow-hidden border border-[#E7DDD9] bg-white text-left"
+            >
+              <img
+                src="/src/assets/images/hero_clinic_atrium_1797160122068.jpg"
+                alt="Atrium Utama Klinik SehatPrima"
+                referrerpolicy="no-referrer"
+                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+              />
+              <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1F1619]/85 to-transparent p-3 text-xs font-semibold text-white">
+                Atrium Utama Pasien
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-gallery-index="1"
+              class="gallery-item group relative aspect-[4/3] rounded-md overflow-hidden border border-[#E7DDD9] bg-white text-left"
+            >
+              <img
+                src="/src/assets/images/hero_diagnostics_team_1797160122057.jpg"
+                alt="Ruang Evaluasi Radiologi Digital"
+                referrerpolicy="no-referrer"
+                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+              />
+              <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1F1619]/85 to-transparent p-3 text-xs font-semibold text-white">
+                Ruang Radiologi Digital
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-gallery-index="2"
+              class="gallery-item group relative aspect-[4/3] rounded-md overflow-hidden border border-[#E7DDD9] bg-white text-left"
+            >
+              <img
+                src="/src/assets/images/doctor_walter_white_1797160122474.jpg"
+                alt="Klinik Pemeriksaan Eksekutif"
+                referrerpolicy="no-referrer"
+                class="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-200"
+              />
+              <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1F1619]/85 to-transparent p-3 text-xs font-semibold text-white">
+                Klinik Eksekutif
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-gallery-index="3"
+              class="gallery-item group relative aspect-[4/3] rounded-md overflow-hidden border border-[#E7DDD9] bg-white text-left"
+            >
+              <img
+                src="/src/assets/images/doctor_william_anderson_1797160123989.jpg"
+                alt="Pusat Layanan Kardiologi"
+                referrerpolicy="no-referrer"
+                class="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-200"
+              />
+              <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1F1619]/85 to-transparent p-3 text-xs font-semibold text-white">
+                Pusat Kardiologi
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-gallery-index="4"
+              class="gallery-item group relative aspect-[4/3] rounded-md overflow-hidden border border-[#E7DDD9] bg-white text-left"
+            >
+              <img
+                src="/src/assets/images/doctor_amanda_jepson_1797160123850.jpg"
+                alt="Poliklinik Bedah Saraf"
+                referrerpolicy="no-referrer"
+                class="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-200"
+              />
+              <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1F1619]/85 to-transparent p-3 text-xs font-semibold text-white">
+                Poliklinik Bedah Saraf
+              </span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 13. Paket Layanan & Harga (Ukuran Ringkas, Warna Hangat) -->
+      <section id="pricing" class="py-16 bg-white">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center max-w-2xl mx-auto mb-10">
+            <h2 class="text-3xl sm:text-4xl font-bold text-[#1F1619]">Paket Layanan</h2>
+            <div class="w-12 h-1 bg-gradient-to-r from-[#BE123C] to-[#C2410C] mx-auto mt-3.5 mb-4 rounded-full"></div>
+            <p class="text-sm sm:text-base text-[#52474A]">
+              Pilihan paket pemeriksaan kesehatan dan keanggotaan rawat jalan dengan biaya transparan tanpa biaya tersembunyi.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
+            <!-- Paket 1 -->
+            <article class="bg-white border border-[#E7DDD9] rounded-md overflow-hidden shadow-sm flex flex-col">
+              <div class="bg-[#FFF7ED] py-3.5 px-4 text-center border-b border-orange-200">
+                <h3 class="text-sm font-bold text-[#9A3412]">Pemeriksaan Dasar</h3>
+              </div>
+              <div class="px-4 py-5 text-center flex-1">
+                <div class="text-2xl font-bold text-[#1F1619] tabular-nums">
+                  <span class="text-sm font-semibold align-top mr-0.5">Rp</span>0
+                  <span class="text-xs font-normal text-[#857579]">/ kunjungan</span>
+                </div>
+                <ul class="mt-4 space-y-2 text-[13px] text-[#52474A]">
+                  <li>Triase &amp; Cek Tanda Vital</li>
+                  <li>Tekanan Darah &amp; IMT</li>
+                  <li>Aktivasi Rekam Medis</li>
+                  <li class="line-through text-[#B2A3A6]">Cek Darah Lengkap</li>
+                  <li class="line-through text-[#B2A3A6]">Konsultasi Spesialis</li>
+                </ul>
+              </div>
+              <div class="bg-[#FAF7F5] py-3.5 px-4 text-center border-t border-[#E7DDD9]">
+                <button
+                  type="button"
+                  data-select-plan="Pemeriksaan Dasar (Rp 0)"
+                  class="inline-flex items-center justify-center px-6 py-2 text-xs font-semibold text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-md transition-colors whitespace-nowrap"
+                >
+                  Pilih Paket
+                </button>
+              </div>
+            </article>
+
+            <!-- Paket 2 (Unggulan) -->
+            <article class="bg-white border border-rose-200 rounded-md overflow-hidden shadow-md flex flex-col">
+              <div class="bg-gradient-to-r from-[#BE123C] to-[#C2410C] py-3.5 px-4 text-center">
+                <h3 class="text-sm font-bold text-white">Layanan Standar</h3>
+              </div>
+              <div class="px-4 py-5 text-center flex-1">
+                <div class="text-2xl font-bold text-[#1F1619] tabular-nums">
+                  <span class="text-sm font-semibold align-top mr-0.5">Rp</span>199rb
+                  <span class="text-xs font-normal text-[#857579]">/ bulan</span>
+                </div>
+                <ul class="mt-4 space-y-2 text-[13px] text-[#52474A]">
+                  <li>Konsultasi Dokter Umum</li>
+                  <li>Panel Laboratorium Dasar</li>
+                  <li>Skrining EKG 12-Lead</li>
+                  <li>Hasil Lab di Hari Sama</li>
+                  <li class="line-through text-[#B2A3A6]">Pemindaian MRI 3T</li>
+                </ul>
+              </div>
+              <div class="bg-[#FAF7F5] py-3.5 px-4 text-center border-t border-[#E7DDD9]">
+                <button
+                  type="button"
+                  data-select-plan="Layanan Standar (Rp 199rb/bln)"
+                  class="inline-flex items-center justify-center px-6 py-2 text-xs font-semibold text-white bg-[#BE123C] hover:bg-[#9F1239] rounded-md transition-colors whitespace-nowrap"
+                >
+                  Pilih Paket
+                </button>
+              </div>
+            </article>
+
+            <!-- Paket 3 -->
+            <article class="bg-white border border-purple-200 rounded-md overflow-hidden shadow-sm flex flex-col">
+              <div class="bg-[#FAF5FF] py-3.5 px-4 text-center border-b border-purple-200">
+                <h3 class="text-sm font-bold text-[#6B21A8]">Paket Lengkap</h3>
+              </div>
+              <div class="px-4 py-5 text-center flex-1">
+                <div class="text-2xl font-bold text-[#1F1619] tabular-nums">
+                  <span class="text-sm font-semibold align-top mr-0.5">Rp</span>349rb
+                  <span class="text-xs font-normal text-[#857579]">/ bulan</span>
+                </div>
+                <ul class="mt-4 space-y-2 text-[13px] text-[#52474A]">
+                  <li>Semua Manfaat Standar</li>
+                  <li>Konsultasi Spesialis Rutin</li>
+                  <li>Profil Lipid &amp; Kardiologi</li>
+                  <li>Antrean Prioritas Lab</li>
+                  <li>Rujukan Langsung Spesialis</li>
+                </ul>
+              </div>
+              <div class="bg-[#FAF7F5] py-3.5 px-4 text-center border-t border-[#E7DDD9]">
+                <button
+                  type="button"
+                  data-select-plan="Paket Lengkap (Rp 349rb/bln)"
+                  class="inline-flex items-center justify-center px-6 py-2 text-xs font-semibold text-white bg-[#7E22CE] hover:bg-[#6B21A8] rounded-md transition-colors whitespace-nowrap"
+                >
+                  Pilih Paket
+                </button>
+              </div>
+            </article>
+
+            <!-- Paket 4 (Pita Diagonal Unggulan) -->
+            <article class="relative bg-white border border-amber-200 rounded-md overflow-hidden shadow-sm flex flex-col">
+              <span
+                aria-label="Paket Unggulan"
+                class="absolute top-[14px] -right-[34px] z-10 w-[118px] rotate-45 bg-[#B45309] py-0.5 text-center text-[11px] font-semibold text-white shadow-xs select-none"
+              >
+                Unggulan
+              </span>
+              <div class="bg-[#FFFBEB] py-3.5 px-4 text-center border-b border-amber-200">
+                <h3 class="text-sm font-bold text-[#78350F]">Layanan Eksekutif</h3>
+              </div>
+              <div class="px-4 py-5 text-center flex-1">
+                <div class="text-2xl font-bold text-[#1F1619] tabular-nums">
+                  <span class="text-sm font-semibold align-top mr-0.5">Rp</span>599rb
+                  <span class="text-xs font-normal text-[#857579]">/ bulan</span>
+                </div>
+                <ul class="mt-4 space-y-2 text-[13px] text-[#52474A]">
+                  <li>Medical Check-Up Menyeluruh</li>
+                  <li>MRI 3T &amp; Ekokardiografi</li>
+                  <li>Hotline Dokter 24 Jam</li>
+                  <li>Pendamping Pasien Khusus</li>
+                  <li>Akses Ruang Pemulihan VIP</li>
+                </ul>
+              </div>
+              <div class="bg-[#FAF7F5] py-3.5 px-4 text-center border-t border-[#E7DDD9]">
+                <button
+                  type="button"
+                  data-select-plan="Layanan Eksekutif (Rp 599rb/bln)"
+                  class="inline-flex items-center justify-center px-6 py-2 text-xs font-semibold text-white bg-[#B45309] hover:bg-[#92400E] rounded-md transition-colors whitespace-nowrap"
+                >
+                  Pilih Paket
+                </button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 14. Pertanyaan Umum (Tampilan Bersih Tanpa Kotak-Kotak) -->
+      <section id="faq" class="py-20 bg-[#FAF7F5] border-y border-[#E7DDD9]">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center max-w-2xl mx-auto mb-12">
+            <h2 class="text-3xl sm:text-4xl font-bold text-[#1F1619]">Pertanyaan yang Sering Diajukan</h2>
+            <div class="w-12 h-1 bg-gradient-to-r from-[#BE123C] to-[#C2410C] mx-auto mt-4 mb-5 rounded-full"></div>
+            <p class="text-base text-[#52474A]">
+              Informasi seputar pendaftaran poliklinik, waktu penyelesaian hasil laboratorium, dan layanan gawat darurat.
+            </p>
+          </div>
+
+          <div class="divide-y divide-[#E7DDD9] border-y border-[#E7DDD9]">
+            <div class="accordion-item" data-open="true">
+              <button
+                type="button"
+                aria-expanded="true"
+                class="accordion-trigger w-full py-5 text-left flex items-center justify-between gap-4 font-semibold text-[#1F1619] hover:text-[#BE123C] transition-colors"
+              >
+                <span>Seberapa cepat saya bisa menjadwalkan konsultasi dengan dokter spesialis?</span>
+                <svg class="accordion-chevron w-5 h-5 shrink-0 text-[#BE123C] transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+              <div class="accordion-panel">
+                <div class="accordion-inner pb-5 pr-8 text-sm text-[#52474A] leading-relaxed">
+                  Jadwal konsultasi rawat jalan tersedia pada minggu yang sama untuk Poli Jantung, Saraf, Penyakit Dalam, Anak, dan Mata. Kasus rujukan mendesak akan diprioritaskan dalam 24 jam.
+                </div>
+              </div>
+            </div>
+
+            <div class="accordion-item" data-open="false">
+              <button
+                type="button"
+                aria-expanded="false"
+                class="accordion-trigger w-full py-5 text-left flex items-center justify-between gap-4 font-semibold text-[#1F1619] hover:text-[#BE123C] transition-colors"
+              >
+                <span>Apakah hasil pemeriksaan laboratorium tersedia di hari yang sama?</span>
+                <svg class="accordion-chevron w-5 h-5 shrink-0 text-[#BE123C] transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+              <div class="accordion-panel">
+                <div class="accordion-inner pb-5 pr-8 text-sm text-[#52474A] leading-relaxed">
+                  Ya. Pemeriksaan darah rutin, panel metabolik, dan rekaman EKG akan diverifikasi oleh dokter patologi klinik dan dikirim ke portal digital Anda dalam 2 hingga 4 jam.
+                </div>
+              </div>
+            </div>
+
+            <div class="accordion-item" data-open="false">
+              <button
+                type="button"
+                aria-expanded="false"
+                class="accordion-trigger w-full py-5 text-left flex items-center justify-between gap-4 font-semibold text-[#1F1619] hover:text-[#BE123C] transition-colors"
+              >
+                <span>Apakah perlu membawa surat rujukan sebelum berobat ke poliklinik?</span>
+                <svg class="accordion-chevron w-5 h-5 shrink-0 text-[#BE123C] transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+              <div class="accordion-panel">
+                <div class="accordion-inner pb-5 pr-8 text-sm text-[#52474A] leading-relaxed">
+                  Pasien umum dapat mendaftar langsung tanpa surat rujukan. Bagi pengguna asuransi atau penjaminan korporat yang mensyaratkan rujukan, tim administrasi kami siap membantu pengecekan manfaat terlebih dahulu.
+                </div>
+              </div>
+            </div>
+
+            <div class="accordion-item" data-open="false">
+              <button
+                type="button"
+                aria-expanded="false"
+                class="accordion-trigger w-full py-5 text-left flex items-center justify-between gap-4 font-semibold text-[#1F1619] hover:text-[#BE123C] transition-colors"
+              >
+                <span>Apakah Unit Gawat Darurat (IGD) beroperasi 24 jam termasuk hari libur?</span>
+                <svg class="accordion-chevron w-5 h-5 shrink-0 text-[#BE123C] transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+              <div class="accordion-panel">
+                <div class="accordion-inner pb-5 pr-8 text-sm text-[#52474A] leading-relaxed">
+                  Ya. Instalasi Gawat Darurat kami buka 24 jam setiap hari, termasuk akhir pekan dan hari libur nasional, lengkap dengan dokter jaga, layanan CT-Scan, dan tim bedah siaga.
+                </div>
+              </div>
+            </div>
+
+            <div class="accordion-item" data-open="false">
+              <button
+                type="button"
+                aria-expanded="false"
+                class="accordion-trigger w-full py-5 text-left flex items-center justify-between gap-4 font-semibold text-[#1F1619] hover:text-[#BE123C] transition-colors"
+              >
+                <span>Dokumen apa saja yang perlu disiapkan saat kunjungan pertama?</span>
+                <svg class="accordion-chevron w-5 h-5 shrink-0 text-[#BE123C] transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+              <div class="accordion-panel">
+                <div class="accordion-inner pb-5 pr-8 text-sm text-[#52474A] leading-relaxed">
+                  Mohon bawa KTP/identitas diri, kartu asuransi (bila ada), daftar obat yang sedang dikonsumsi, serta hasil pemeriksaan lab atau rontgen sebelumnya beserta kode booking janji temu.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 15. Kontak -->
+      <section id="contact" class="py-20 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center max-w-2xl mx-auto mb-12">
+            <h2 class="text-3xl sm:text-4xl font-bold text-[#1F1619]">Kontak</h2>
+            <div class="w-12 h-1 bg-gradient-to-r from-[#BE123C] to-[#C2410C] mx-auto mt-4 mb-5 rounded-full"></div>
+            <p class="text-base text-[#52474A]">
+              Hubungi resepsionis utama, meja pendaftaran rawat jalan, atau tim informasi layanan pasien kami.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <!-- Kartu Info Kiri -->
+            <div class="lg:col-span-5 space-y-5">
+              <div class="bg-white border border-[#E7DDD9] rounded-md p-6 shadow-sm text-center">
+                <div class="w-12 h-12 rounded-full border border-dashed border-[#BE123C] text-[#BE123C] bg-[#FFF1F2] flex items-center justify-center mx-auto mb-3">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
+                    <circle cx="12" cy="10" r="3"></circle>
+                  </svg>
+                </div>
+                <h3 class="text-base font-bold text-[#1F1619]">Alamat</h3>
+                <p class="mt-1 text-sm text-[#52474A]">Jl. Jend. Sudirman Kav. 45, Jakarta Selatan 12930</p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div class="bg-white border border-[#E7DDD9] rounded-md p-6 shadow-sm text-center">
+                  <div class="w-12 h-12 rounded-full border border-dashed border-[#C2410C] text-[#C2410C] bg-[#FFF7ED] flex items-center justify-center mx-auto mb-3">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                    </svg>
+                  </div>
+                  <h3 class="text-base font-bold text-[#1F1619]">Telepon</h3>
+                  <p class="mt-1 text-sm text-[#52474A] tabular-nums">+62 21 5088 9400</p>
+                </div>
+
+                <div class="bg-white border border-[#E7DDD9] rounded-md p-6 shadow-sm text-center">
+                  <div class="w-12 h-12 rounded-full border border-dashed border-[#7E22CE] text-[#7E22CE] bg-[#FAF5FF] flex items-center justify-center mx-auto mb-3">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect width="20" height="16" x="2" y="4" rx="2"></rect>
+                      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+                    </svg>
+                  </div>
+                  <h3 class="text-base font-bold text-[#1F1619]">Email</h3>
+                  <p class="mt-1 text-sm text-[#52474A]">layanan@sehatprima.id</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Formulir Pesan Kanan -->
+            <div class="lg:col-span-7">
+              <form id="contact-form" class="bg-white border border-[#E7DDD9] rounded-md p-6 sm:p-8 shadow-sm space-y-4" novalidate>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label for="contact-name" class="sr-only">Nama Anda</label>
+                    <input
+                      id="contact-name"
+                      name="name"
+                      type="text"
+                      required
+                      placeholder="Nama Anda"
+                      class="w-full h-11 px-4 text-sm text-[#1F1619] bg-white border border-[#D6C7C2] rounded-md focus:border-[#BE123C] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label for="contact-email" class="sr-only">Email Anda</label>
+                    <input
+                      id="contact-email"
+                      name="email"
+                      type="email"
+                      required
+                      placeholder="Email Anda"
+                      class="w-full h-11 px-4 text-sm text-[#1F1619] bg-white border border-[#D6C7C2] rounded-md focus:border-[#BE123C] focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label for="contact-subject" class="sr-only">Subjek</label>
+                  <input
+                    id="contact-subject"
+                    name="subject"
+                    type="text"
+                    required
+                    placeholder="Subjek Pertanyaan"
+                    class="w-full h-11 px-4 text-sm text-[#1F1619] bg-white border border-[#D6C7C2] rounded-md focus:border-[#BE123C] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label for="contact-message" class="sr-only">Pesan</label>
+                  <textarea
+                    id="contact-message"
+                    name="message"
+                    rows="4"
+                    required
+                    placeholder="Tuliskan pesan Anda..."
+                    class="w-full p-4 text-sm text-[#1F1619] bg-white border border-[#D6C7C2] rounded-md focus:border-[#BE123C] focus:outline-none"
+                  ></textarea>
+                </div>
+
+                <div id="contact-feedback" role="status" aria-live="polite" class="hidden rounded-md px-4 py-3 text-sm"></div>
+
+                <div class="text-center pt-1">
+                  <button
+                    id="contact-submit"
+                    type="submit"
+                    class="inline-flex items-center justify-center px-8 py-3 text-sm font-semibold text-white bg-gradient-to-r from-[#BE123C] to-[#C2410C] hover:from-[#9F1239] hover:to-[#9A3412] rounded-md transition-all whitespace-nowrap disabled:opacity-60"
+                  >
+                    Kirim Pesan
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 16. Footer (Hangat & Kontras, Tanpa Biru/Hijau) -->
+    <footer id="footer" class="bg-[#1F1216] text-stone-300 border-t border-[#4C1D2D]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
+          <div>
+            <a href="#hero" class="inline-flex items-center gap-2 text-xl font-bold text-white tracking-tight">
+              <span class="w-7 h-7 rounded-md bg-gradient-to-br from-[#BE123C] to-[#C2410C] text-white flex items-center justify-center text-sm font-bold">+</span>
+              <span>SehatPrima</span>
+            </a>
+            <div class="mt-4 space-y-1.5 text-sm leading-relaxed text-stone-300">
+              <p>Jl. Jend. Sudirman Kav. 45</p>
+              <p>Jakarta Selatan 12930, Indonesia</p>
+              <p class="pt-2"><strong class="text-white">Telepon:</strong> <span class="tabular-nums">+62 21 5088 9400</span></p>
+              <p><strong class="text-white">Email:</strong> layanan@sehatprima.id</p>
+            </div>
+          </div>
+
+          <div>
+            <h4 class="text-sm font-bold text-white uppercase tracking-wider">Tautan Cepat</h4>
+            <ul class="mt-4 space-y-2.5 text-sm">
+              <li><a href="#hero" class="hover:text-rose-300 transition-colors">Beranda</a></li>
+              <li><a href="#about" class="hover:text-rose-300 transition-colors">Tentang Kami</a></li>
+              <li><a href="#services" class="hover:text-rose-300 transition-colors">Layanan</a></li>
+              <li><a href="#pricing" class="hover:text-rose-300 transition-colors">Paket Layanan</a></li>
+              <li><a href="#faq" class="hover:text-rose-300 transition-colors">Pertanyaan Umum</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h4 class="text-sm font-bold text-white uppercase tracking-wider">Poliklinik Kami</h4>
+            <ul class="mt-4 space-y-2.5 text-sm">
+              <li><a href="#departments" class="hover:text-amber-300 transition-colors">Kardiologi (Jantung)</a></li>
+              <li><a href="#departments" class="hover:text-amber-300 transition-colors">Neurologi (Saraf)</a></li>
+              <li><a href="#departments" class="hover:text-amber-300 transition-colors">Hepatologi (Hati)</a></li>
+              <li><a href="#departments" class="hover:text-amber-300 transition-colors">Pediatri (Anak)</a></li>
+              <li><a href="#departments" class="hover:text-amber-300 transition-colors">Kesehatan Mata</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h4 class="text-sm font-bold text-white uppercase tracking-wider">Buletin Kesehatan</h4>
+            <p class="mt-4 text-sm leading-relaxed text-stone-300">
+              Dapatkan artikel pencegahan penyakit, jadwal praktik terbaru, dan info promo medical check-up.
+            </p>
+            <form id="newsletter-form" class="mt-4 flex items-stretch" novalidate>
+              <label for="newsletter-email" class="sr-only">Alamat email</label>
+              <input
+                id="newsletter-email"
+                name="email"
+                type="email"
+                required
+                placeholder="Email Anda"
+                class="flex-1 min-w-0 h-10 px-3 text-sm text-[#1F1619] bg-white border border-stone-300 rounded-l-md focus:border-[#FB7185] focus:outline-none"
+              />
+              <button
+                type="submit"
+                class="px-4 h-10 text-sm font-semibold text-white bg-gradient-to-r from-[#BE123C] to-[#C2410C] hover:from-[#9F1239] hover:to-[#9A3412] rounded-r-md transition-all whitespace-nowrap"
+              >
+                Langganan
+              </button>
+            </form>
+            <div id="newsletter-feedback" role="status" aria-live="polite" class="hidden mt-2.5 text-xs"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-t border-stone-800 py-6 text-center text-xs sm:text-sm text-stone-400">
+        <div class="max-w-7xl mx-auto px-4">
+          &copy; Hak Cipta <strong class="text-white">Klinik &amp; Pusat Medis SehatPrima</strong>. Seluruh Hak Dilindungi.
+        </div>
+      </div>
+    </footer>
+
+    <!-- Tombol Kembali ke Atas -->
+    <button
+      id="scroll-top"
+      type="button"
+      aria-label="Kembali ke atas"
+      class="fixed bottom-5 right-5 z-30 w-11 h-11 rounded-md bg-gradient-to-br from-[#BE123C] to-[#C2410C] hover:from-[#9F1239] hover:to-[#9A3412] text-white shadow-lg flex items-center justify-center opacity-0 pointer-events-none transition-all duration-200"
+    >
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="18 15 12 9 6 15"></polyline>
+      </svg>
+    </button>
+
+    <!-- Modal Profil Fasilitas -->
+    <div id="tour-modal" role="dialog" aria-modal="true" aria-labelledby="tour-modal-title" class="hidden fixed inset-0 z-50 bg-[#1F1619]/75 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-md max-w-2xl w-full border border-[#E7DDD9] shadow-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-[#E7DDD9] flex items-center justify-between">
+          <h3 id="tour-modal-title" class="text-lg font-bold text-[#1F1619]">Standar Klinis &amp; Fasilitas SehatPrima</h3>
+          <button type="button" id="close-tour-modal" aria-label="Tutup jendela" class="w-9 h-9 rounded-md text-[#52474A] hover:bg-[#FAF7F5] flex items-center justify-center">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+        <div class="p-6 space-y-4">
+          <img
+            src="/src/assets/images/hero_clinic_atrium_1797160122068.jpg"
+            alt="Interior Klinik SehatPrima"
+            referrerpolicy="no-referrer"
+            class="w-full h-60 object-cover rounded-md border border-[#E7DDD9]"
+          />
+          <p class="text-sm text-[#52474A] leading-relaxed">
+            SehatPrima memiliki 15 poliklinik rawat jalan dan bedah terintegrasi, Instalasi Gawat Darurat 24 jam, laboratorium diagnostik terakreditasi ISO 15189, serta ruang pemulihan nyaman yang terhubung dengan rekam medis digital.
+          </p>
+          <div class="grid grid-cols-3 gap-3 text-center pt-2">
+            <div class="bg-[#FFF1F2] border border-rose-200 rounded-md p-3">
+              <div class="text-lg font-bold text-[#BE123C] tabular-nums">24 Jam</div>
+              <div class="text-xs text-[#52474A]">Layanan IGD</div>
+            </div>
+            <div class="bg-[#FFF7ED] border border-orange-200 rounded-md p-3">
+              <div class="text-lg font-bold text-[#C2410C] tabular-nums">45 Menit</div>
+              <div class="text-xs text-[#52474A]">Hasil Lab Cepat</div>
+            </div>
+            <div class="bg-[#FAF5FF] border border-purple-200 rounded-md p-3">
+              <div class="text-lg font-bold text-[#7E22CE] tabular-nums">15</div>
+              <div class="text-xs text-[#52474A]">Poliklinik Spesialis</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Galeri Lightbox -->
+    <div id="gallery-modal" role="dialog" aria-modal="true" aria-labelledby="gallery-modal-caption" class="hidden fixed inset-0 z-50 bg-[#1F1619]/85 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="relative max-w-3xl w-full bg-white rounded-md overflow-hidden shadow-2xl border border-[#E7DDD9]">
+        <div class="px-5 py-3.5 border-b border-[#E7DDD9] flex items-center justify-between">
+          <h3 id="gallery-modal-caption" class="text-base font-bold text-[#1F1619]">Pratinjau Galeri</h3>
+          <button type="button" id="close-gallery-modal" aria-label="Tutup galeri" class="w-9 h-9 rounded-md text-[#52474A] hover:bg-[#FAF7F5] flex items-center justify-center">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+        <div class="bg-[#1F1619] relative">
+          <img id="gallery-modal-img" src="" alt="" referrerpolicy="no-referrer" class="w-full max-h-[70vh] object-contain mx-auto" />
+          <button type="button" id="gallery-prev" aria-label="Gambar sebelumnya" class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/85 hover:bg-white text-[#1F1619] flex items-center justify-center shadow">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </button>
+          <button type="button" id="gallery-next" aria-label="Gambar berikutnya" class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/85 hover:bg-white text-[#1F1619] flex items-center justify-center shadow">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script src="/assets/client.js" defer></script>
+  </body>
+</html>

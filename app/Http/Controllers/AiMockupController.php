@@ -27,9 +27,9 @@ class AiMockupController
     {
         $input = $request->validate([
             'app_name' => ['required', 'string', 'max:80'],
-            'category' => ['required', 'in:commerce,productivity,education,food,portfolio,content'],
+            'category' => ['required', 'in:commerce,productivity,education,wellness,food,portfolio,content'],
             'style' => ['required', 'in:modern,playful,elegant,natural,minimal'],
-            'template_name' => ['nullable', 'in:Landing Page,E-Commerce,Blog,Portofolio,Dashboard App,Kafe & Kuliner,Kursus Online,Akademi Burgundy,Kelas Interaktif,Perpustakaan Digital,Travel & Wisata,Beauty & Skincare,Studio Arsitektur,Restoran & Bistro,Wellness & Yoga,Acara & Festival,Hotel & Penginapan,TK & Prasekolah'],
+            'template_name' => ['nullable', 'in:Landing Page,E-Commerce,Blog,Portofolio,Dashboard App,Kafe & Kuliner,Kursus Online,Akademi Burgundy,Kelas Interaktif,Perpustakaan Digital,Travel & Wisata,Beauty & Skincare,Studio Arsitektur,Restoran & Bistro,Wellness & Yoga,Acara & Festival,Hotel & Penginapan,TK & Prasekolah,Fitness Studio,Saltbox — Resep & Masak,Aurelia Finch — Author & Novelist,Your Logo — Kursus Online,Lexa Translations,Ledgerock — Fisioterapi,Showcase — Studio Fotografi,Hollr — Studio Kreatif,Velora — Toko Pilihan,SehatPrima — Klinik & Pusat Medis,Lantera — Berita Lokal,MariBertemu — Nara Wijaya Studio,SMA Cendekia Nusantara'],
             'site_structure' => ['nullable', 'in:single_page,multi_page'],
             'framework' => ['nullable', 'in:html,react,next,laravel'],
             'css_framework' => ['nullable', 'in:css,tailwind'],
