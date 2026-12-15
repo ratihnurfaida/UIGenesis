@@ -216,6 +216,7 @@
   let openRequestedProject = false;
   let openDraftSaveAfterRoute = false;
   let openExportAfterSave = false;
+  let projectExportTarget = null;
   let resumeDraftAfterRoute = false;
   function route() {
     const requestedView = (location.hash || '#overview').slice(1);
@@ -253,6 +254,10 @@
         ? (['mockup', 'edit', 'finished', 'export'].includes(requestedStep) && !hasPrototype ? 'form' : requestedStep)
         : 'form';
       setFlowStep(openRequestedProject ? 'edit' : resumeStep);
+      const hasIncompleteAiDraft = Boolean(state.application?.generationMode === 'ai'
+        && state.application?.aiMockup?.generationComplete === false
+        && state.application?.aiMockup?.pages?.length);
+      $('#mockupRetryBtn').hidden = !hasIncompleteAiDraft;
       savedFlowStep = null;
       openRequestedProject = false;
       resumeDraftAfterRoute = false;
@@ -945,8 +950,13 @@
     saveDraft();
   });
   $('#featureOptions').addEventListener('change', saveDraft);
+  const isAiGeneratedProject = () => !state.templateReady
+    && state.application?.generationMode !== 'template'
+    && Boolean(state.application?.generationMode === 'ai' || state.application?.aiMockup);
   function setFlowStep(step) {
     const wasEditing = $('#generatorFlow').classList.contains('stage-edit');
+    // AI mockups are changed by regenerating a page, never with the canvas editor.
+    if (step === 'edit' && isAiGeneratedProject()) step = 'finished';
     $('#generatorFlow').className = `gen stage-${step}`;
     const panel = $('.gen-panel');
     if (panel) panel.scrollTop = 0;
@@ -983,9 +993,14 @@
     $('#chooseAnotherTemplateBtn').hidden = !['mockup', 'edit'].includes(step) || !state.templateReady;
     $('#editTemplateSettingsBtn').hidden = !['mockup', 'edit', 'finished'].includes(step) || !state.templateReady;
     $('#editTemplatePaletteBtn').hidden = !['mockup', 'edit', 'finished'].includes(step) || !state.templateReady;
-    $('#editMockupBtn').hidden = !['mockup', 'edit', 'finished'].includes(step);
+    const aiMockup = state.application?.aiMockup;
+    const hasCurrentAiPage = isAiGeneratedProject()
+      && (aiMockup?.pages || []).some(page => page.name === state.currentPage);
+    $('#regenerateAiPageBtn').hidden = !['mockup', 'finished'].includes(step)
+      || !hasCurrentAiPage || Boolean(aiMockup?.isGenerating || aiMockup?.isRegenerating);
+    $('#editMockupBtn').hidden = isAiGeneratedProject() || !['mockup', 'edit', 'finished'].includes(step);
     $('#editMockupBtn').textContent = step === 'edit' ? 'Selesai Edit' : step === 'finished' ? 'Edit Lagi' : 'Edit di Mockup';
-    $('#editMockupBtn').className = `tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px] ${step === 'edit' ? 'tw:bg-[var(--brand)] tw:text-white tw:shadow-[0_8px_20px_-8px_rgba(109,74,255,.7)] hover:tw:bg-[#5a37f0] finish-edit-cta' : 'tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe]'}`;
+    $('#editMockupBtn').className = `tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px] ${step === 'edit' ? 'tw:border-transparent tw:bg-[var(--brand)] tw:text-white tw:shadow-[0_8px_20px_-8px_rgba(109,74,255,.7)] hover:tw:bg-[#5a37f0] finish-edit-cta' : 'tw:border-white/15 tw:bg-[#4a1b30] tw:text-[#fff4f7] hover:tw:border-[#f6cdd8]/50 hover:tw:bg-[#61223b]'}`;
     $('#canvasColorTool').hidden = step !== 'edit';
     $('#canvasEditHint').hidden = step !== 'edit';
     $('#canvasEditHint').textContent = step === 'edit' ? 'Pilih teks, gambar, atau kartu di pratinjau. Kartu bisa diseret.' : '';
@@ -1001,6 +1016,8 @@
       const i = order.indexOf(el.dataset.flow), current = order.indexOf(step);
       const active = i === current;
       const done = i < current;
+      el.classList.toggle('active', active);
+      el.classList.toggle('done', done);
       el.classList.toggle('tw:text-[var(--brand)]', active);
       el.querySelector('b')?.classList.toggle('tw:bg-[var(--brand)]', active);
       el.querySelector('b')?.classList.toggle('tw:text-white', active);
@@ -1078,7 +1095,9 @@
     const templatePages = state.templateReady
       ? [...new Set([...(TEMPLATES[state.type]?.pages || []), ...(state.templatePages || [])])]
       : [];
-    const pages = state.application?.pages || templatePages;
+    const allPages = state.application?.pages || templatePages;
+    const generatedNames = new Set((state.application?.aiMockup?.pages || []).map(page => page.name));
+    const pages = state.application?.aiMockup?.isGenerating ? allPages.filter(page => generatedNames.has(page)) : allPages;
     bar.hidden = !pages.length || !['mockup', 'edit', 'finished'].some(step => $('#generatorFlow').classList.contains(`stage-${step}`));
     if (state.application?.site_structure === 'single_page') bar.hidden = true;
     bar.innerHTML = `<strong class="prototype-pages-heading">Prototype · halaman</strong>${pages.map(page => `<button type="button" data-prototype-page="${escapeHtml(page)}" class="${page === state.currentPage ? 'active' : ''}" aria-pressed="${page === state.currentPage}">${escapeHtml(page)}</button>`).join('')}`;
@@ -1093,7 +1112,13 @@
   let canvasPointerDrag = null, suppressCanvasClick = false;
   const bundledCanvasEditPrefix = '<!-- UIGenesis bundled template edit v1 -->';
   const canvasCardSelector = '.mk-card,.mk-prod,.mk-post,.mk-work,article,[data-card],[class~="card"],[class*="-card"],[class*="Card"],.ug-grid-2>*,.ug-grid-3>*,.mk-g2>*,.mk-g3>*';
-  const canvasMovableSelector = 'h1,h2,h3,h4,h5,h6,p,a,button,img,.mk-img,[class*="image"],[class*="Image"],span,strong,b,li';
+  const canvasMovableSelector = 'h1,h2,h3,h4,h5,h6,p,a,button,img,.mk-img,[class*="image"],[class*="Image"],[class*="photo"],[class*="Photo"],[class*="visual"],[class*="Visual"],[class*="media"],[class*="Media"],span,strong,b,li';
+  const canvasTextSelector = 'h1,h2,h3,h4,h5,h6,p,a,button,span,strong,b,li';
+  function isCanvasPhotoBlock(element) {
+    if (!element || element.tagName === 'IMG') return false;
+    if (element.classList?.contains('mk-img')) return true;
+    return element.ownerDocument.defaultView.getComputedStyle(element).backgroundImage.includes('url(');
+  }
   const canvasTextInput = $('#canvasTextInput'), canvasCssInput = $('#canvasCssInput'), canvasHtmlInput = $('#canvasHtmlInput');
   function canvasColorHex(value, fallback) {
     const match = String(value || '').match(/rgba?\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
@@ -1102,7 +1127,11 @@
   }
   function updateCanvasInspector(element) {
     $('#canvasSelectedLabel').textContent = element ? `<${element.tagName.toLowerCase()}${element.classList?.length ? '.' + [...element.classList].slice(0, 2).join('.') : ''}>` : 'Pilih teks atau kartu';
-    selectedCanvasTextElement = element && !element.children.length ? element : element?.querySelector('h1,h2,h3,h4,strong');
+    selectedCanvasTextElement = element && element.matches('h1,h2,h3,h4,h5,h6,p')
+      ? element
+      : element && !element.children.length && element.matches(canvasTextSelector)
+        ? element
+        : element?.querySelector('h1,h2,h3,h4,h5,h6,p,a,button,span,strong,b,li');
     canvasTextInput.disabled = !selectedCanvasTextElement;
     canvasTextInput.value = selectedCanvasTextElement?.textContent.trim() || '';
     canvasCssInput.disabled = !element;
@@ -1111,7 +1140,7 @@
     canvasHtmlInput.value = element?.outerHTML || '';
     const imageField = $('#canvasImageSourceField');
     const isImageElement = element?.tagName === 'IMG';
-    const isPhotoBlock = Boolean(element && [...element.classList].some(className => /^(mk-img|.*image.*)$/i.test(className)));
+    const isPhotoBlock = isCanvasPhotoBlock(element);
     imageField.hidden = !isImageElement && !isPhotoBlock;
     if (isImageElement) $('#canvasImageSourceInput').value = element.getAttribute('src') || '';
     else if (isPhotoBlock) $('#canvasImageSourceInput').value = element.ownerDocument.defaultView.getComputedStyle(element).backgroundImage.match(/url\(["']?(.*?)["']?\)/)?.[1] || '';
@@ -1190,8 +1219,9 @@
     return parsed.body.firstElementChild ? targetDocument.importNode(parsed.body.firstElementChild, true) : null;
   }
   function prepareCanvasEditing(root) {
-    root.querySelectorAll('h1,h2,h3,h4,p,a,button,span,strong,b,li').forEach(el => {
-      if (!el.children.length && el.textContent.trim()) { el.contentEditable = 'true'; el.spellcheck = true; }
+    root.querySelectorAll(canvasTextSelector).forEach(el => {
+      const canEditNestedHeading = el.matches('h1,h2,h3,h4,h5,h6,p');
+      if ((canEditNestedHeading || !el.children.length) && el.textContent.trim()) { el.contentEditable = 'true'; el.spellcheck = true; }
     });
     root.querySelectorAll(canvasCardSelector).forEach(el => {
       el.draggable = false;
@@ -1276,7 +1306,7 @@
   $('#canvasImageSourceInput').addEventListener('input', event => {
     if (!selectedCanvasElement) return;
     if (selectedCanvasElement.tagName === 'IMG') selectedCanvasElement.src = event.target.value;
-    else if (selectedCanvasElement.matches('.mk-img,[class*="image"],[class*="Image"]')) selectedCanvasElement.style.backgroundImage = event.target.value ? `url("${event.target.value.replace(/["\\]/g, '')}")` : '';
+    else if (isCanvasPhotoBlock(selectedCanvasElement)) selectedCanvasElement.style.backgroundImage = event.target.value ? `url("${event.target.value.replace(/["\\]/g, '')}")` : '';
     canvasHtmlInput.value = selectedCanvasElement.outerHTML; persistCanvasPage();
   });
   $('#canvasImageFileInput').addEventListener('change', event => {
@@ -1293,7 +1323,7 @@
         const source = await uploadUserImage(file);
         if (!target.isConnected) { toast('Elemen gambar sudah berubah. Pilih lagi lalu unggah gambarnya.', 'error'); return; }
         if (target.tagName === 'IMG') target.src = source;
-        else if (target.matches('.mk-img,[class*="image"],[class*="Image"]')) target.style.backgroundImage = `url("${source}")`;
+        else if (isCanvasPhotoBlock(target)) target.style.backgroundImage = `url("${source}")`;
         else { toast('Pilih elemen gambar pada mockup terlebih dahulu.', 'error'); return; }
         selectedCanvasElement = target;
         selectedCanvasRoot = targetRoot;
@@ -1388,7 +1418,7 @@
           <span class="recommendation-heading tw:flex tw:items-center tw:justify-between tw:gap-2 tw:[&_b]:text-sm tw:[&_small]:mt-1 tw:[&_small]:block tw:[&_small]:text-[11px] tw:[&_small]:text-[var(--muted)]"><span><b>${escapeHtml(palette.name)}</b><small>${sourceName}</small></span><span class="recommendation-choice tw:flex-none tw:rounded-full tw:bg-[var(--surface)] tw:px-2 tw:py-1.5 tw:text-[10px] tw:font-bold tw:text-[var(--muted)]">Pilih palet</span></span>
           ${paletteSwatches(palette)}
         </button>
-        <button type="button" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe] tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px] community-palette-edit tw:justify-self-start" data-edit-community-palette="${index}">Edit palet ini</button>
+        <button type="button" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[10px] tw:border tw:border-solid tw:border-white/15 tw:bg-[#4a1b30] tw:px-3 tw:py-[7px] tw:text-[13px] tw:font-bold tw:text-[#fff4f7] tw:cursor-pointer tw:whitespace-nowrap tw:transition hover:tw:border-[#f6cdd8]/50 hover:tw:bg-[#61223b] community-palette-edit tw:justify-self-start" data-edit-community-palette="${index}">Edit palet ini</button>
       </article>`;
     }).join('');
   }
@@ -1441,6 +1471,14 @@
     Store.remove('uig_app_brief');
     state.brand = brief.name;
     syncControls(); renderMockup(true); saveDraft();
+    setFlowStep('palette');
+    const skeletonCard = '<div class="tw:grid tw:gap-4 tw:rounded-2xl tw:border tw:border-solid tw:border-white/10 tw:bg-[#321321] tw:p-4" aria-hidden="true"><span class="tw:h-5 tw:w-2/3 tw:animate-pulse tw:rounded tw:bg-white/10"></span><span class="tw:h-3 tw:w-1/2 tw:animate-pulse tw:rounded tw:bg-white/[.07]"></span><span class="tw:h-[126px] tw:animate-pulse tw:rounded-xl tw:bg-[linear-gradient(90deg,#432032,#5a293e,#432032)] tw:bg-[length:200%_100%]"></span></div>';
+    $('#recommendationList').setAttribute('aria-busy', 'true');
+    $('#builtInPaletteGallery').setAttribute('aria-busy', 'true');
+    $('#recommendationList').innerHTML = Array.from({ length: 3 }, () => skeletonCard).join('');
+    $('#builtInPaletteGallery').innerHTML = Array.from({ length: 3 }, () => skeletonCard).join('');
+    $('#recommendationNote').textContent = 'Sedang menyiapkan rekomendasi palet…';
+    $('#builtInPaletteNote').textContent = 'Memuat palet yang sesuai dengan gaya desain Anda…';
     const button = $('#recommendBtn');
     const originalMarkup = button.innerHTML;
     button.disabled = true;
@@ -1467,7 +1505,7 @@
         $('#recommendationNote').textContent = result.message || 'Kuota mockup sudah habis. Upgrade akun untuk melanjutkan.';
         toast(result.message || 'Kuota mockup sudah habis. Upgrade akun untuk melanjutkan.', 'error');
         openModal('#upgradeModal');
-        return;
+        throw new Error(result.message || 'Kuota mockup sudah habis.');
       }
       if (!response.ok) throw new Error(result.message || 'AI belum bisa membuat palet.');
       if (!Array.isArray(result.palettes) || result.palettes.length !== 3) throw new Error('Format palet dari AI tidak valid.');
@@ -1491,6 +1529,8 @@
     } finally {
       button.disabled = false;
       button.innerHTML = originalMarkup;
+      $('#recommendationList').removeAttribute('aria-busy');
+      $('#builtInPaletteGallery').removeAttribute('aria-busy');
     }
     selectedPalette = paletteChoices[0];
     renderBuiltInPalettes(brief.style);
@@ -1630,19 +1670,19 @@
     const category = $('#appCategory').selectedOptions[0].textContent;
     const style = $('#appStyle').selectedOptions[0].textContent;
     const list = items => items.length
-      ? `<div class="summary-tags tw:flex tw:flex-wrap tw:gap-2">${items.map(item => `<span class="tw:rounded-full tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-[#f8f8fc] tw:px-3 tw:py-2 tw:text-[13px] tw:leading-[1.35] tw:text-[#343447]">${escapeHtml(item)}</span>`).join('')}</div>`
+      ? `<div class="summary-tags tw:flex tw:flex-wrap tw:gap-2">${items.map(item => `<span class="tw:rounded-full tw:border tw:border-solid tw:border-[#9c536c] tw:bg-[#542039] tw:px-3 tw:py-2 tw:text-[13px] tw:leading-[1.35] tw:text-[#fff4f7]">${escapeHtml(item)}</span>`).join('')}</div>`
       : '<span class="summary-empty tw:text-sm tw:text-[var(--muted)]">Belum ada pilihan</span>';
     $('#designSummary').innerHTML = `
       <div class="design-summary-head tw:flex tw:items-center tw:justify-between tw:gap-3 tw:border-b tw:border-solid tw:border-[var(--line)] tw:py-3.5"><span class="summary-kicker tw:text-xs tw:font-extrabold tw:tracking-[.1em] tw:text-[var(--brand)]">RINGKASAN DESAIN</span></div>
       <div class="design-summary-grid tw:grid tw:grid-cols-2 tw:gap-3.5 tw:py-4 tw:pb-5 tw:max-[640px]:gap-2.5">
-        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-white tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#73768b]">Nama aplikasi</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#191927]">${escapeHtml(brief.name)}</strong></section>
-        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-white tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#73768b]">Kategori</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#191927]">${escapeHtml(category)}</strong></section>
-        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-white tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#73768b]">Gaya desain</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#191927]">${escapeHtml(style)}</strong></section>
-        ${templateKey && TEMPLATES[templateKey] ? `<section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-white tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#73768b]">Template acuan</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#191927]">${escapeHtml(TEMPLATES[templateKey].label)}</strong></section>` : ''}
-        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-white tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#73768b]">Struktur situs</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#191927]">${brief.site_structure === 'single_page' ? 'Satu halaman (scroll)' : 'Halaman terpisah'}</strong></section>
-        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-white tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#73768b]">Halaman yang dibutuhkan · ${brief.pages.length}</small>${list(brief.pages)}</section>
-        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-white tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#73768b]">Fitur yang dibutuhkan · ${brief.features.length}</small>${list(brief.features)}</section>
-        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[#e8e7f0] tw:bg-white tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#73768b]">Palet warna terpilih</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#191927]">${escapeHtml(palette.name)}</strong><div class="summary-palette tw:mt-3.5 tw:flex tw:gap-3.5 tw:max-[640px]:gap-2.5">${COLOR_ROLES.map(role => `<span class="tw:grid tw:justify-items-center tw:gap-1.5 tw:text-[11px] tw:text-[var(--muted)]" title="${role.label}: ${palette.colors[role.key]}"><i class="tw:size-[38px] tw:rounded-[11px] tw:border tw:border-solid tw:border-black/10" style="background:${palette.colors[role.key]}"></i><small>${role.label}</small></span>`).join('')}</div></section>
+        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-white/15 tw:bg-[#3b1427] tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#e3b8c7]">Nama aplikasi</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#fff4f7]">${escapeHtml(brief.name)}</strong></section>
+        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-white/15 tw:bg-[#3b1427] tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#e3b8c7]">Kategori</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#fff4f7]">${escapeHtml(category)}</strong></section>
+        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-white/15 tw:bg-[#3b1427] tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#e3b8c7]">Gaya desain</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#fff4f7]">${escapeHtml(style)}</strong></section>
+        ${templateKey && TEMPLATES[templateKey] ? `<section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-white/15 tw:bg-[#3b1427] tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#e3b8c7]">Template acuan</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#fff4f7]">${escapeHtml(TEMPLATES[templateKey].label)}</strong></section>` : ''}
+        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-white/15 tw:bg-[#3b1427] tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#e3b8c7]">Struktur situs</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#fff4f7]">${brief.site_structure === 'single_page' ? 'Satu halaman (scroll)' : 'Halaman terpisah'}</strong></section>
+        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-white/15 tw:bg-[#3b1427] tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#e3b8c7]">Halaman yang dibutuhkan · ${brief.pages.length}</small>${list(brief.pages)}</section>
+        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-white/15 tw:bg-[#3b1427] tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#e3b8c7]">Fitur yang dibutuhkan · ${brief.features.length}</small>${list(brief.features)}</section>
+        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-white/15 tw:bg-[#3b1427] tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#e3b8c7]">Palet warna terpilih</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#fff4f7]">${escapeHtml(palette.name)}</strong><div class="summary-palette tw:mt-3.5 tw:flex tw:gap-3.5 tw:max-[640px]:gap-2.5">${COLOR_ROLES.map(role => `<span class="tw:grid tw:justify-items-center tw:gap-1.5 tw:text-[11px] tw:text-[var(--muted)]" title="${role.label}: ${palette.colors[role.key]}"><i class="tw:size-[38px] tw:rounded-[11px] tw:border tw:border-solid tw:border-black/10" style="background:${palette.colors[role.key]}"></i><small>${role.label}</small></span>`).join('')}</div></section>
       </div>`;
     setFlowStep('design');
   });
@@ -1692,14 +1732,27 @@
       return;
     }
     button.textContent = 'AI sedang membuat halaman dan gambar…';
+    setFlowStep('mockup');
+    $('#mockupLoadingSkeleton').hidden = false;
     const progress = $('#mockupProgress');
     const elapsed = $('#mockupProgressElapsed');
+    const streamStatus = $('#mockupStreamStatus');
+    const streamLabel = $('#mockupStreamLabel');
+    const streamCount = $('#mockupStreamCount');
     $('#mockupProgressLabel').textContent = 'AI sedang menyusun halaman dan gambar';
     progress.hidden = false;
+    streamStatus.hidden = false;
+    $('#mockupRetryBtn').hidden = true;
+    streamLabel.textContent = 'Menghubungi AI…';
+    streamCount.textContent = '';
     const startedAt = Date.now();
     const updateElapsed = () => {
       const seconds = Math.floor((Date.now() - startedAt) / 1000);
-      elapsed.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+      const time = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+      elapsed.textContent = time;
+      $('#mockupSkeletonElapsed').textContent = time;
+      const streamElapsed = $('#mockupStreamElapsed');
+      if (streamElapsed) streamElapsed.textContent = time;
     };
     updateElapsed();
     clearInterval(mockupProgressTimer);
@@ -1708,7 +1761,7 @@
       const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
       const response = await fetch(button.dataset.aiEndpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf || '' },
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/x-ndjson, application/json', 'X-CSRF-TOKEN': csrf || '' },
         body: JSON.stringify({
           app_name: brief.name,
           category: brief.category,
@@ -1720,47 +1773,318 @@
           project_id: state.projectId || null,
         })
       });
-      const result = await response.json();
-      if (response.status === 429 && result.limit_reached) {
-        updateMockupQuota(result.used, result.limit);
-        openModal('#upgradeModal');
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 429 && result.limit_reached) {
+          updateMockupQuota(result.used, result.limit);
+          openModal('#upgradeModal');
+          setFlowStep('design');
+          return;
+        }
+        throw new Error(result.message || 'Mockup AI belum dapat dibuat.');
+      }
+      if (!response.body?.getReader) throw new Error('Browser tidak mendukung progres generate bertahap.');
+
+      const typeByCategory = { commerce: 'ecommerce', productivity: 'saas', education: 'landing', wellness: 'fitness', food: 'ecommerce', portfolio: 'portfolio', content: 'blog' };
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffered = '';
+      let streamError = null;
+      let streamCompleted = false;
+      const initializeStream = event => {
+        updateMockupQuota(event.used, event.limit);
+        state.brand = brief.name;
+        state.type = typeByCategory[brief.category] || 'landing';
+        state.templateReady = false;
+        state.templatePending = false;
+        state.projectId = event.project_id || state.projectId || null;
+        state.application = {
+          ...brief,
+          aiMockup: { pages: [], isGenerating: true, generationComplete: false },
+          generationMode: 'ai',
+        };
+        state.currentPage = brief.pages[0] || 'Home';
+        state.customPages = {};
+        state.customHtml = null;
+        applyPreset(selectedPalette);
+        state.colors = { ...palette.colors };
+        state.mode = Color.isDark(state.colors.background) ? 'dark' : 'light';
+        syncControls(); syncSwatches(); applyColors();
+        saveDraft();
+      };
+      const receivePage = (event, withImage) => {
+        const pages = state.application?.aiMockup?.pages || [];
+        const pageIndex = pages.findIndex(page => page.name === event.page?.name);
+        if (!event.page || pageIndex < 0 && pages.some(page => page.name === event.page.name)) return;
+        if (pageIndex >= 0) pages[pageIndex] = event.page;
+        else pages.push(event.page);
+        state.application.aiMockup.pages = pages;
+        state.application.aiMockup.progress = { completed: pages.length, total: brief.pages.length };
+        if (!pages.some(page => page.name === state.currentPage)) state.currentPage = pages[0]?.name || brief.pages[0];
+        $('#mockupLoadingSkeleton').hidden = pages.length > 0;
+        streamStatus.hidden = false;
+        streamLabel.textContent = withImage
+          ? `Visual halaman “${event.page.name}” siap`
+          : `Halaman “${event.page.name}” siap di pratinjau`;
+        streamCount.textContent = `${pages.length} / ${brief.pages.length} halaman`;
+        renderPageSwitcher();
+        renderMockup(true);
+        saveDraft();
+      };
+      const handleStreamEvent = event => {
+        if (event.type === 'start') initializeStream(event);
+        else if (event.type === 'page-start') {
+          streamStatus.hidden = false;
+          streamLabel.textContent = `Sedang membuat halaman “${event.name}”…`;
+          streamCount.textContent = `${event.index} / ${event.total} halaman`;
+        }
+        else if (event.type === 'page') receivePage(event, false);
+        else if (event.type === 'image') receivePage(event, true);
+        else if (event.type === 'images-start') {
+          streamStatus.hidden = false;
+          streamLabel.textContent = 'Semua halaman sudah tampil. AI sedang menyiapkan gambar…';
+          streamCount.textContent = `${event.total} visual`;
+        }
+        else if (event.type === 'error') {
+          streamError = event.message || 'Mockup AI belum dapat dibuat.';
+          if (Number.isFinite(Number(event.used))) updateMockupQuota(Number(event.used), event.limit ?? null);
+        }
+        else if (event.type === 'complete') {
+          streamCompleted = true;
+          updateMockupQuota(event.used, event.limit);
+        }
+      };
+      const consumeLines = chunk => {
+        buffered += chunk;
+        const lines = buffered.split('\n');
+        buffered = lines.pop() || '';
+        for (const line of lines) {
+          if (line.trim()) handleStreamEvent(JSON.parse(line));
+        }
+      };
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        consumeLines(decoder.decode(value, { stream: true }));
+      }
+      consumeLines(decoder.decode());
+      if (buffered.trim()) handleStreamEvent(JSON.parse(buffered));
+
+      if (streamError) {
+        const partialPages = state.application?.aiMockup?.pages || [];
+        if (partialPages.length) {
+          state.application.aiMockup.isGenerating = false;
+          state.application.aiMockup.generationComplete = false;
+          streamLabel.textContent = `${partialPages.length} dari ${brief.pages.length} halaman tersimpan sebagai draft. Generate belum selesai.`;
+          streamCount.textContent = `${partialPages.length} / ${brief.pages.length} halaman`;
+          $('#mockupRetryBtn').hidden = false;
+          renderPageSwitcher(); saveDraft(); setFlowStep('mockup');
+        } else {
+          streamStatus.hidden = true;
+          setFlowStep('design');
+        }
+        toast(streamError, 'error');
         return;
       }
-      if (!response.ok) throw new Error(result.message || 'Mockup AI belum dapat dibuat.');
-      if (!Array.isArray(result.mockup?.pages) || result.mockup.pages.length !== brief.pages.length) {
-        throw new Error('Struktur mockup dari AI tidak lengkap. Coba lagi.');
+      if (!streamCompleted) throw new Error('Koneksi generate terputus sebelum semua halaman selesai.');
+      if ((state.application?.aiMockup?.pages || []).length !== brief.pages.length) {
+        throw new Error('Sebagian halaman belum diterima. Hasilnya tersimpan sementara sebagai draft.');
       }
 
-      updateMockupQuota(result.used, result.limit);
-      const typeByCategory = { commerce: 'ecommerce', productivity: 'saas', education: 'landing', wellness: 'fitness', food: 'ecommerce', portfolio: 'portfolio', content: 'blog' };
-      state.brand = brief.name;
-      state.type = typeByCategory[brief.category] || 'landing';
-      state.templateReady = false;
-      state.templatePending = false;
-      state.projectId = result.project_id || state.projectId || null;
-      state.application = { ...brief, aiMockup: result.mockup, generationMode: 'ai' };
-      state.currentPage = brief.pages[0] || 'Home';
-      state.customPages = {};
-      state.customHtml = null;
-      applyPreset(selectedPalette);
-      state.colors = { ...palette.colors };
-      state.mode = Color.isDark(state.colors.background) ? 'dark' : 'light';
-      syncControls(); syncSwatches(); applyColors(); saveDraft();
-      renderMockup(true); saveDraft();
+      state.application.aiMockup.isGenerating = false;
+      state.application.aiMockup.generationComplete = true;
+      state.application.aiMockup.progress = { completed: brief.pages.length, total: brief.pages.length };
+      streamStatus.hidden = true;
+      $('#mockupRetryBtn').hidden = true;
+      $('#mockupLoadingSkeleton').hidden = true;
+      state.currentPage = brief.pages[0] || state.currentPage;
+      syncControls(); syncSwatches(); applyColors();
+      renderPageSwitcher(); renderMockup(true);
       Stats.bump('mockups', 1, { project_id: editingId || null, category: brief.category, style: brief.style });
-      toast('Mockup AI dibuat dari kebutuhan aplikasi Anda');
-      setFlowStep('mockup');
+      setFlowStep('finished');
+      saveDraft();
+      toast('Semua halaman mockup AI selesai dibuat');
     } catch (error) {
+      const partialPages = state.application?.aiMockup?.pages || [];
+      if (partialPages.length) {
+        state.application.aiMockup.isGenerating = false;
+        state.application.aiMockup.generationComplete = false;
+        streamLabel.textContent = `${partialPages.length} dari ${brief.pages.length} halaman tersimpan sebagai draft. Koneksi terputus.`;
+        $('#mockupRetryBtn').hidden = false;
+        renderPageSwitcher(); saveDraft(); setFlowStep('mockup');
+      } else setFlowStep('design');
       toast(error.message || 'Mockup AI belum dapat dibuat. Coba lagi.', 'error');
     } finally {
       clearInterval(mockupProgressTimer);
       mockupProgressTimer = null;
       progress.hidden = true;
+      if (!state.application?.aiMockup?.isGenerating) $('#mockupLoadingSkeleton').hidden = true;
       button.disabled = false;
       button.innerHTML = originalMarkup;
     }
   });
+  $('#mockupRetryBtn').addEventListener('click', () => {
+    $('#mockupRetryBtn').hidden = true;
+    setFlowStep('design');
+  });
+  $('#regenerateAiPageBtn').addEventListener('click', async event => {
+    const application = state.application;
+    const aiMockup = application?.aiMockup;
+    const targetPage = state.currentPage;
+    const pages = application?.pages || aiMockup?.pages?.map(page => page.name) || [];
+    if (!isAiGeneratedProject() || !aiMockup || aiMockup.isGenerating || aiMockup.isRegenerating) return;
+    if (!pages.includes(targetPage) || !aiMockup.pages?.some(page => page.name === targetPage)) {
+      toast('Pilih halaman yang sudah selesai dibuat terlebih dahulu.', 'error');
+      return;
+    }
+
+    const button = event.currentTarget;
+    const generateButton = $('#buildAppBtn');
+    const endpoint = generateButton?.dataset.aiEndpoint;
+    if (!endpoint) {
+      toast('Endpoint Generate AI belum tersedia.', 'error');
+      return;
+    }
+
+    const paletteColors = { ...PRESETS[0].colors, ...(state.colors || {}) };
+    const palette = {
+      name: state.selectedPalette?.name || 'Palet proyek',
+      colors: Object.fromEntries(['primary', 'secondary', 'accent', 'background', 'text'].map(key => [key, paletteColors[key]])),
+    };
+    const brief = {
+      app_name: application.name || application.app_name || state.brand || 'Proyek UIGenesis',
+      category: application.category || $('#appCategory').value,
+      style: application.style || $('#appStyle').value,
+      site_structure: application.site_structure || 'multi_page',
+      pages,
+      features: application.features || [],
+      palette,
+      project_id: state.projectId || null,
+      regenerate_page: targetPage,
+    };
+    aiMockup.isRegenerating = true;
+    button.disabled = true;
+    button.innerHTML = '<i data-icon="wand"></i>Membuat ulang halaman…';
+    hydrateIcons(button);
+
+    const status = $('#mockupStreamStatus');
+    const label = $('#mockupStreamLabel');
+    const count = $('#mockupStreamCount');
+    const elapsed = $('#mockupStreamElapsed');
+    status.hidden = false;
+    $('#mockupRetryBtn').hidden = true;
+    label.textContent = `AI sedang membuat ulang halaman “${targetPage}”…`;
+    count.textContent = '1 halaman';
+    const startedAt = Date.now();
+    const previousPage = aiMockup.pages.find(page => page.name === targetPage);
+    const updateElapsed = () => {
+      const seconds = Math.floor((Date.now() - startedAt) / 1000);
+      elapsed.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    };
+    updateElapsed();
+    const timer = setInterval(updateElapsed, 1000);
+    let streamError = null;
+    let streamCompleted = false;
+    let receivedPage = false;
+
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/x-ndjson, application/json', 'X-CSRF-TOKEN': csrfToken() },
+        body: JSON.stringify(brief),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 429 && result.limit_reached) {
+          updateMockupQuota(result.used, result.limit);
+          openModal('#upgradeModal');
+        }
+        throw new Error(result.message || 'Halaman belum dapat dibuat ulang.');
+      }
+      if (!response.body?.getReader) throw new Error('Browser tidak mendukung progres generate bertahap.');
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffered = '';
+      const handleEvent = event => {
+        if (event.type === 'start') {
+          updateMockupQuota(event.used, event.limit);
+          state.projectId = event.project_id || state.projectId;
+        } else if (event.type === 'page-start') {
+          label.textContent = `Sedang membuat ulang halaman “${event.name}”…`;
+          count.textContent = '1 halaman';
+        } else if (event.type === 'page') {
+          label.textContent = `Struktur halaman “${targetPage}” siap. AI sedang menyiapkan visual…`;
+        } else if (event.type === 'image' && event.page?.name === targetPage) {
+          const currentPages = [...(state.application?.aiMockup?.pages || [])];
+          const pageIndex = currentPages.findIndex(page => page.name === targetPage);
+          if (pageIndex < 0) throw new Error('Halaman proyek tidak ditemukan. Muat ulang proyek lalu coba lagi.');
+          currentPages[pageIndex] = event.page;
+          state.application.aiMockup.pages = currentPages;
+          state.currentPage = targetPage;
+          receivedPage = true;
+          label.textContent = `Halaman “${targetPage}” berhasil dibuat ulang.`;
+          count.textContent = 'Selesai';
+          renderPageSwitcher();
+          renderMockup(true);
+          saveDraft();
+        } else if (event.type === 'error') {
+          streamError = event.message || 'Halaman belum dapat dibuat ulang.';
+          if (Number.isFinite(Number(event.used))) updateMockupQuota(Number(event.used), event.limit ?? null);
+        } else if (event.type === 'complete') {
+          streamCompleted = true;
+          updateMockupQuota(event.used, event.limit);
+        }
+      };
+      const consumeLines = chunk => {
+        buffered += chunk;
+        const lines = buffered.split('\n');
+        buffered = lines.pop() || '';
+        for (const line of lines) if (line.trim()) handleEvent(JSON.parse(line));
+      };
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        consumeLines(decoder.decode(value, { stream: true }));
+      }
+      consumeLines(decoder.decode());
+      if (buffered.trim()) handleEvent(JSON.parse(buffered));
+      if (streamError) throw new Error(streamError);
+      if (!streamCompleted || !receivedPage) throw new Error('Generate ulang terputus sebelum halaman selesai. Versi sebelumnya masih tersimpan.');
+
+      status.hidden = true;
+      Stats.bump('mockups', 1, {
+        project_id: state.projectId || null,
+        category: application.category,
+        style: application.style,
+        regenerated_page: targetPage,
+      });
+      toast(`Halaman “${targetPage}” berhasil dibuat ulang.`);
+    } catch (error) {
+      if (receivedPage) {
+        const currentPages = [...(state.application?.aiMockup?.pages || [])];
+        const pageIndex = currentPages.findIndex(page => page.name === targetPage);
+        if (pageIndex >= 0) {
+          currentPages[pageIndex] = previousPage;
+          state.application.aiMockup.pages = currentPages;
+          renderMockup(true);
+          saveDraft();
+        }
+      }
+      label.textContent = error.message || 'Halaman belum dapat dibuat ulang.';
+      count.textContent = 'Versi sebelumnya tetap tersedia';
+      toast(error.message || 'Halaman belum dapat dibuat ulang. Coba lagi.', 'error');
+    } finally {
+      clearInterval(timer);
+      aiMockup.isRegenerating = false;
+      button.disabled = false;
+      button.innerHTML = '<i data-icon="wand"></i>Generate ulang halaman ini';
+      hydrateIcons(button);
+      saveDraft();
+    }
+  });
   function beginCanvasEdit() {
+    if (isAiGeneratedProject()) return;
     const frame = mockEl.querySelector('iframe[data-ai-code-page],iframe[data-bundled-template]');
     if (frame) {
       const enableFrameEdit = () => {
@@ -1779,6 +2103,17 @@
   }
   function finishCanvasEdit() {
     if (!mockEl) return;
+    if (isAiGeneratedProject()) {
+      const frame = mockEl.querySelector('iframe[data-ai-code-page]');
+      [mockEl, frame?.contentDocument?.body].filter(Boolean).forEach(root => {
+        root.querySelectorAll('[contenteditable="true"]').forEach(el => el.removeAttribute('contenteditable'));
+        root.querySelectorAll('[draggable], [data-canvas-draggable], [data-canvas-dragging], [data-canvas-drop-before]').forEach(el => {
+          ['draggable', 'data-canvas-draggable', 'data-canvas-dragging', 'data-canvas-drop-before'].forEach(attr => el.removeAttribute(attr));
+        });
+      });
+      selectCanvasElement(null, mockEl);
+      return;
+    }
     const frame = mockEl.querySelector('iframe[data-ai-code-page],iframe[data-bundled-template]');
     if (frame?.contentDocument?.body) {
       frame.contentDocument.querySelectorAll('[contenteditable="true"]').forEach(el => el.removeAttribute('contenteditable'));
@@ -1837,6 +2172,7 @@
     saveDraft();
   }
   $('#editMockupBtn').addEventListener('click', () => {
+    if (isAiGeneratedProject()) return;
     const flow = $('#generatorFlow');
     if (flow.classList.contains('stage-edit')) setFlowStep('finished');
     else setFlowStep('edit');
@@ -2006,12 +2342,14 @@
   function renderMockup(full) {
     if (full) {
       const page = state.currentPage || state.application?.pages?.[0] || TEMPLATES[state.type]?.pages?.[0] || 'Home';
-      const savedPage = state.customPages?.[page];
-      const hasSavedBundledEdit = state.templateReady && Boolean(TEMPLATES[state.type]?.bundle) && typeof savedPage === 'string' && savedPage.startsWith(bundledCanvasEditPrefix);
+      const savedPage = isAiGeneratedProject() ? null : state.customPages?.[page];
+      const savedHtml = isAiGeneratedProject() ? null : (!currentPrototypePages().length ? state.customHtml : null);
+      const hasSavedBundledEdit = state.templateReady && Boolean(TEMPLATES[state.type]?.bundle)
+        && typeof savedPage === 'string' && savedPage.startsWith(bundledCanvasEditPrefix);
       const generated = state.application && state.application.generationMode !== 'template' ? renderPrototypePage(state, page) : state.templateReady ? renderTemplatePage(state, page) : TEMPLATES[state.type].render(state.brand, state);
       if (selectedCanvasElement) selectCanvasElement(null, mockEl);
       mockEl.classList.toggle('mk-template-flat', Boolean(state.templateReady));
-      mockEl.innerHTML = (hasSavedBundledEdit ? generated : savedPage) || (!currentPrototypePages().length ? state.customHtml : null) || generated;
+      mockEl.innerHTML = (hasSavedBundledEdit ? generated : savedPage) || savedHtml || generated;
       const aiFrame = mockEl.querySelector('iframe[data-ai-code-page]');
       if (aiFrame) aiFrame.addEventListener('load', () => {
         const doc = aiFrame.contentDocument;
@@ -2110,6 +2448,7 @@
   /* ---------- 11. EKSPOR & BUKA MOCKUP ---------- */
   // Export / open
   $('#exportBtn').addEventListener('click', () => {
+    projectExportTarget = null;
     if (editingId) {
       openModal('#exportModal');
       return;
@@ -2243,7 +2582,10 @@
      ========================================================= */
   const sorted = () => Projects.all().sort((a, b) => b.updated - a.updated);
 
-  function swatchStrip(c) { return COLOR_ROLES.map(r => `<i class="tw:flex-1" style="background:${c[r.key]}"></i>`).join(''); }
+  function swatchStrip(c = {}) {
+    const fallback = { primary: '#456b78', secondary: '#a8c0bf', accent: '#d28d6e', background: '#f6f7f5', text: '#29373a' };
+    return COLOR_ROLES.map(r => `<i class="tw:flex-1" style="background:${c?.[r.key] || fallback[r.key]}"></i>`).join('');
+  }
 
   function renderOverview() {
     const list = sorted();
@@ -2289,7 +2631,9 @@
       const brief = draft.appBrief || {};
       const draftState = draft.state || {};
       const pages = Array.isArray(brief.pages) ? brief.pages : [];
-      const hasPrototype = Boolean(draftState.templateReady || draftState.application?.aiMockup?.pages?.length || draftState.customHtml || Object.keys(draftState.customPages || {}).length);
+      const aiMockup = draftState.application?.aiMockup;
+      const aiGenerationComplete = !aiMockup || (aiMockup.generationComplete !== false && !aiMockup.isGenerating);
+      const hasPrototype = Boolean(draftState.templateReady || (aiMockup?.pages?.length && aiGenerationComplete) || draftState.customHtml || Object.keys(draftState.customPages || {}).length);
       const categoryLabel = projectCategoryLabel({ application: { category: brief.category } });
       const templateName = TEMPLATES[draftState.selectedTemplateKey || draftState.application?.templateKey || draftState.type]?.label;
       const pageCount = pages.length || draftState.templatePages?.length || draftState.application?.pages?.length || draftState.application?.aiMockup?.pages?.length || 0;
@@ -2363,6 +2707,26 @@
     }
   });
 
+  async function makePortableMockupHtml(project) {
+    let html = buildMockupHtml({ ...project, brand: project.brand || project.name });
+    const urls = [...new Set([...html.matchAll(/(?:https?:\/\/[^"'\s)]+)?\/uploads\/uigenesis\/[^"'\s)]+/g)].map(match => match[0]))];
+    for (const url of urls) {
+      try {
+        const response = await fetch(url, { credentials: 'same-origin' });
+        if (!response.ok) continue;
+        const blob = await response.blob();
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+        html = html.replaceAll(url, dataUrl);
+      } catch (error) { console.warn('Gambar proyek tidak dapat disertakan dalam ekspor:', error); }
+    }
+    return html;
+  }
+
   const projectPreviewCache = new Map();
   function renderProjects() {
     renderDraftCard();
@@ -2371,10 +2735,21 @@
     const list = sorted().filter(p => (!f || p.type === f) && (!q || p.name.toLowerCase().includes(q)));
     $('#projGrid').innerHTML = list.length ? list.map(p => {
       const c = p.colors;
+      const generationMode = p.application?.generationMode || (p.templateReady ? 'template' : p.application?.aiMockup ? 'ai' : null);
+      const sourceBadge = generationMode === 'template'
+        ? '<span class="tw:inline-flex tw:items-center tw:rounded-full tw:border tw:border-solid tw:border-[#b8325b]/30 tw:bg-[#b8325b]/10 tw:px-2.5 tw:py-1 tw:text-[11px] tw:font-bold tw:text-[#8d2546]">Template</span>'
+        : generationMode === 'ai'
+          ? '<span class="tw:inline-flex tw:items-center tw:rounded-full tw:border tw:border-solid tw:border-[#6750a4]/25 tw:bg-[#6750a4]/10 tw:px-2.5 tw:py-1 tw:text-[11px] tw:font-bold tw:text-[#59418f]">Generate AI</span>'
+          : '<span class="tw:inline-flex tw:items-center tw:rounded-full tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--surface)] tw:px-2.5 tw:py-1 tw:text-[11px] tw:font-bold tw:text-[var(--muted)]">Proyek lama</span>';
       const previewKey = `${p.id}:${p.updated}`;
       let previewDoc = projectPreviewCache.get(previewKey);
       if (!previewDoc) {
-        previewDoc = buildMockupHtml({ ...p, brand: p.brand || p.name });
+        try {
+          previewDoc = buildMockupHtml({ ...p, brand: p.brand || p.name });
+        } catch (error) {
+          console.error(`Pratinjau proyek "${p.name || p.id}" gagal dirender:`, error);
+          previewDoc = `<!doctype html><html lang="id"><meta charset="utf-8"><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f3f4;color:#4b2634;font:600 16px system-ui,sans-serif"><p>Pratinjau belum tersedia</p></body></html>`;
+        }
         projectPreviewCache.set(previewKey, previewDoc);
       }
       return `<article class="proj-card tw:overflow-hidden tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--line)] tw:bg-white tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-lg">
@@ -2383,11 +2758,11 @@
         </div>
         <div class="proj-sw tw:flex tw:h-2">${swatchStrip(c)}</div>
         <div class="proj-body tw:grid tw:gap-2 tw:p-4">
-          <h4 class="proj-title tw:overflow-hidden tw:truncate tw:text-[15px] tw:font-bold" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h4>
+          <div class="tw:flex tw:min-w-0 tw:items-center tw:justify-between tw:gap-2"><h4 class="proj-title tw:min-w-0 tw:overflow-hidden tw:truncate tw:text-[15px] tw:font-bold" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h4>${sourceBadge}</div>
           <p class="tw:mb-2 tw:text-xs tw:text-[var(--muted)]">${escapeHtml(p.font)} · ${RADIUS[p.radius]?.label || ''} · ${p.mode === 'dark' ? 'Gelap' : 'Terang'} · ${timeAgo(p.updated)}</p>
           <div class="acts tw:flex tw:gap-2">
             <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-white/20 tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:text-[#2b1721] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:bg-[#fff8fa] hover:tw:border-[#f0a5ba] hover:tw:bg-white tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px] tw:flex-1" data-act="open" data-id="${p.id}">${icon('wand')}Buka</button>
-            <button class="tw:inline-grid tw:size-[38px] tw:shrink-0 tw:cursor-pointer tw:place-items-center tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:[&_svg]:size-[18px]" data-act="export" data-id="${p.id}" title="Ekspor HTML" aria-label="Ekspor HTML">${icon('download')}</button>
+            <button class="tw:inline-grid tw:size-[38px] tw:shrink-0 tw:cursor-pointer tw:place-items-center tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:[&_svg]:size-[18px]" data-act="export" data-id="${p.id}" title="Ekspor kode" aria-label="Ekspor kode">${icon('download')}</button>
             <button class="tw:inline-grid tw:size-[38px] tw:shrink-0 tw:cursor-pointer tw:place-items-center tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:[&_svg]:size-[18px]" data-act="delete" data-id="${p.id}" title="Hapus" aria-label="Hapus">${icon('trash')}</button>
           </div>
         </div>
@@ -2401,9 +2776,8 @@
     if (!p) return;
     if (b.dataset.act === 'open') loadProject(p.id);
     if (b.dataset.act === 'export') {
-      download(p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.html', buildMockupHtml({ ...p, brand: p.brand || p.name }));
-      Stats.bump('exports', 1, { project_id: p.id, file_name: p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.html', export_type: 'html' });
-      toast('Mockup HTML berhasil diunduh');
+      projectExportTarget = p;
+      openModal('#exportModal');
     }
     if (b.dataset.act === 'delete' && confirm(`Hapus proyek "${p.name}"?`)) {
       void (async () => {
@@ -2422,14 +2796,22 @@
 
   $('#exportFrameworkOptions').addEventListener('click', async event => {
     const button = event.target.closest('[data-framework]');
-    const projectId = state.projectId || editingId;
+    const targetProject = projectExportTarget;
+    const projectId = targetProject?.id || state.projectId || editingId;
     if (!button || !projectId || !endpoints.exportProject) return;
     const framework = button.dataset.framework;
+    const exportState = targetProject
+      ? { ...targetProject, brand: targetProject.brand || targetProject.name }
+      : { ...state, brand: state.brand || state.application?.name || 'UIGenesis' };
     const original = button.textContent;
     button.disabled = true;
     button.textContent = 'Menyiapkan ZIP…';
     try {
-      const response = await fetch(`${endpoints.exportProject}/${encodeURIComponent(projectId)}/export/${encodeURIComponent(framework)}`, { headers: { 'Accept': 'application/zip' } });
+      const response = await fetch(`${endpoints.exportProject}/${encodeURIComponent(projectId)}/export/${encodeURIComponent(framework)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/zip', 'X-CSRF-TOKEN': csrfToken() },
+        body: JSON.stringify({ exportHtml: buildMockupHtml(exportState) }),
+      });
       if (!response.ok) {
         const result = await response.json().catch(() => ({}));
         throw new Error(result.message || 'ZIP proyek gagal dibuat.');
@@ -2438,11 +2820,12 @@
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${(state.brand || 'uigenesis').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${framework}.zip`;
+      link.download = `${(targetProject?.name || state.brand || 'uigenesis').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${framework}.zip`;
       link.click();
       URL.revokeObjectURL(url);
       Stats.bump('exports', 1, { project_id: projectId, export_type: framework });
       closeModals();
+      projectExportTarget = null;
       toast('ZIP proyek berhasil diunduh');
     } catch (error) {
       toast(error.message || 'ZIP proyek gagal dibuat.', 'error');

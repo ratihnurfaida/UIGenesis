@@ -935,7 +935,9 @@ function renderAiPrototypePage(st, pageName, page) {
       return '<div class="ai-prototype-wrap"><iframe class="ai-generated-frame" data-ai-code-page="__single__" title="Prototype satu halaman" sandbox="allow-same-origin" srcdoc="'+safe(singleSource)+'"></iframe></div>';
     }
     const source = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safe(st.brand)} · ${safe(pageName)}</title><link rel="stylesheet" href="${safe(fontHref(fontName))}"><style>${variables}${baseSystemCss}${page.css}${responsiveFallback}</style></head><body>${page.html}</body></html>`;
-    const pages = st.application?.pages || [];
+    const pages = st.application?.aiMockup?.isGenerating
+      ? (st.application.aiMockup.pages || []).map(item => item.name)
+      : st.application?.pages || [];
     const navigation = pages.map(name => `<a href="#" data-prototype-page="${safe(name)}"${name === pageName ? ' aria-current="page"' : ''}>${safe(name)}</a>`).join('');
     return `<div class="ai-prototype-wrap"><nav class="ai-prototype-nav" aria-label="Navigasi halaman prototype">${navigation}</nav><iframe class="ai-generated-frame" data-ai-code-page="${safe(pageName)}" title="Prototype ${safe(pageName)}" sandbox="allow-same-origin" srcdoc="${safe(source)}"></iframe></div>`;
   }
@@ -960,7 +962,7 @@ function renderAiPrototypePage(st, pageName, page) {
     label: safe(item.label || page.eyebrow),
     number: String(index + 1).padStart(2, '0'),
   }));
-  const section = page.sections[0] || { title: page.title, description: '', items: [] };
+  const section = (Array.isArray(page.sections) ? page.sections : [])[0] || { title: page.title, description: '', items: [] };
   const layoutNames = ['editorial', 'bento', 'catalog', 'workspace', 'split'];
   const artNames = ['paper', 'collage', 'geometry', 'product_stage', 'interface'];
   const layout = layoutNames.includes(page.layout) ? page.layout : 'split';
@@ -1015,10 +1017,15 @@ function renderPrototypePage(st, pageName) {
 /* ---------- Full export ---------- */
 function buildMockupHtml(st) {
   const tpl = TEMPLATES[st.type] || TEMPLATES.landing;
-  const pageList = st.application?.pages || (st.templateReady ? st.templatePages || tpl.pages : []) || [];
+  const isTemplateProject = Boolean(st.templateReady || st.application?.generationMode === 'template');
+  const pageList = st.application?.pages || (isTemplateProject ? st.templatePages || tpl.pages : []) || [];
   const currentPage = st.currentPage || pageList[0] || 'Home';
-  const pageHtml = st.templateReady
-    ? `<nav class="mk-export-switcher" aria-label="Halaman situs">${pageList.map(page => `<button type="button" data-export-page="${esc(page)}" aria-pressed="${page === currentPage}">${esc(page)}</button>`).join('')}</nav>${pageList.map(page => `<section class="mk-export-page" data-export-page-content="${esc(page)}"${page === currentPage ? '' : ' hidden'}>${st.customPages?.[page] || renderTemplatePage(st, page)}</section>`).join('')}<script>document.addEventListener('click',function(event){var button=event.target.closest('[data-export-page]');if(!button)return;var name=button.getAttribute('data-export-page');document.querySelectorAll('[data-export-page-content]').forEach(function(page){page.hidden=page.getAttribute('data-export-page-content')!==name});document.querySelectorAll('.mk-export-switcher [data-export-page]').forEach(function(tab){tab.setAttribute('aria-pressed',String(tab===button))})});<\/script>`
+  const isMultiPageSite = Boolean(pageList.length && st.application?.site_structure !== 'single_page' && (isTemplateProject || st.application));
+  const pageSwitcher = `<nav class="mk-export-switcher" aria-label="Halaman situs">${pageList.map(page => `<button type="button" data-export-page="${esc(page)}" aria-pressed="${page === currentPage}">${esc(page)}</button>`).join('')}</nav>`;
+  const pageSections = pageList.map(page => `<section class="mk-export-page" data-export-page-content="${esc(page)}"${page === currentPage ? '' : ' hidden'}>${st.customPages?.[page] || (isTemplateProject ? renderTemplatePage(st, page) : renderPrototypePage(st, page))}</section>`).join('');
+  const pageNavigationScript = `<script>(function(){function show(name){var section=document.querySelector('[data-export-page-content="'+CSS.escape(name)+'"]');if(!section)return;document.querySelectorAll('[data-export-page-content]').forEach(function(page){page.hidden=page!==section});document.querySelectorAll('.mk-export-switcher [data-export-page]').forEach(function(tab){tab.setAttribute('aria-pressed',String(tab.getAttribute('data-export-page')===name))})}document.addEventListener('click',function(event){var tab=event.target.closest('[data-export-page]');if(tab){show(tab.getAttribute('data-export-page'));return}var link=event.target.closest('[data-proto-goto],[data-prototype-page]');if(link){var name=link.getAttribute('data-proto-goto')||link.getAttribute('data-prototype-page');if(name&&document.querySelector('[data-export-page-content="'+CSS.escape(name)+'"]')){event.preventDefault();show(name)}}});document.querySelectorAll('iframe[data-ai-code-page]').forEach(function(frame){frame.addEventListener('load',function(){try{var doc=frame.contentDocument;if(!doc)return;doc.addEventListener('click',function(event){var link=event.target.closest('[data-prototype-page],[data-proto-goto]');if(!link)return;var name=link.getAttribute('data-prototype-page')||link.getAttribute('data-proto-goto');if(name&&document.querySelector('[data-export-page-content="'+CSS.escape(name)+'"]')){event.preventDefault();show(name)}})}catch(error){}})})})();<\/script>`;
+  const pageHtml = isMultiPageSite
+    ? `${pageSwitcher}${pageSections}${pageNavigationScript}`
     : st.customPages?.[currentPage] || (!pageList.length ? st.customHtml : null)
       || (st.application ? renderPrototypePage(st, currentPage) : tpl.render(st.brand, st));
   return `<!doctype html>
@@ -1033,14 +1040,15 @@ function buildMockupHtml(st) {
 <style>
 html,body{margin:0;background:${st.colors.background}}
 ${MOCKUP_CSS}
-${st.templateReady ? '.mk-template-flat .mk-logo i,.mk-template-flat .mk-author i,.mk-template-flat .mk-port .hey i{background-image:none;background-color:var(--p)}.mk-template-flat .mk-edu-library-cta{background:var(--p-soft)}.mk-template-flat .mk-edu-cover>.mk-img{background-image:url(https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1800&q=85);filter:brightness(.56)}.mk-template-flat .mk-port h1 em{background:none;-webkit-text-fill-color:currentColor;color:var(--p)}' : ''}
+${isTemplateProject ? '.mk-template-flat .mk-logo i,.mk-template-flat .mk-author i,.mk-template-flat .mk-port .hey i{background-image:none;background-color:var(--p)}.mk-template-flat .mk-edu-library-cta{background:var(--p-soft)}.mk-template-flat .mk-edu-cover>.mk-img{background-image:url(https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1800&q=85);filter:brightness(.56)}.mk-template-flat .mk-port h1 em{background:none;-webkit-text-fill-color:currentColor;color:var(--p)}' : ''}
+${!isTemplateProject ? '.ai-prototype-nav{display:none!important}' : ''}
 .mk-export-switcher{position:sticky;top:0;z-index:100;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding:14px 18px;background:color-mix(in srgb,var(--bg) 92%,white);border-bottom:1px solid var(--border);backdrop-filter:blur(12px)}
 .mk-export-switcher button{border:1px solid var(--border);border-radius:999px;padding:9px 16px;background:var(--surface);color:var(--text);font:inherit;cursor:pointer}
 .mk-export-switcher button[aria-pressed="true"]{background:var(--p);border-color:var(--p);color:var(--on-p)}
 </style>
 </head>
 <body>
-<div class="mk${st.templateReady ? ' mk-template-flat' : ''}" style="${mockupVars(st)}">
+<div class="mk${isTemplateProject ? ' mk-template-flat' : ''}" style="${mockupVars(st)}">
 ${pageHtml}
 </div>
 </body>

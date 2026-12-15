@@ -73,7 +73,7 @@ class ProjectController
             'project_id' => ['nullable', 'string', 'regex:/^PRJ-[0-9]{6,}$/'],
             'brand' => ['required', 'string', 'max:80'],
             'logo' => ['nullable', 'string', 'max:550000'],
-            'type' => ['required', 'in:landing,ecommerce,saas,portfolio,blog,dashboard,cafe,course,academy,classroom,library,travel,beauty,architecture,restaurant,wellness,event,hotel,fitness,saltbox,aurelia_finch,discover,lexa,mend,showcase,hollr,velora,sehatprima,lantera,maribertemu,smacendikia'],
+            'type' => ['required', 'in:landing,ecommerce,saas,portfolio,blog,dashboard,cafe,course,academy,classroom,library,travel,kindergarten,beauty,architecture,restaurant,wellness,event,hotel,fitness,saltbox,aurelia_finch,discover,lexa,mend,showcase,hollr,velora,sehatprima,lantera,maribertemu,smacendikia'],
             'font' => ['required', 'string', 'max:80'],
             'radius' => ['required', 'in:sharp,soft,rounded'],
             'mode' => ['required', 'in:light,dark'],
@@ -113,6 +113,16 @@ class ProjectController
         $userId = $this->userId($request);
         $now = now();
         $app = $payload['application'] ?? [];
+        $aiMockup = $app['aiMockup'] ?? [];
+        $plannedPageCount = is_array($app['pages'] ?? null) ? count($app['pages']) : 0;
+        $generatedPageCount = is_array($aiMockup['pages'] ?? null) ? count($aiMockup['pages']) : 0;
+        $generationIncomplete = ($app['generationMode'] ?? null) === 'ai'
+            && (($aiMockup['isGenerating'] ?? false)
+                || (array_key_exists('generationComplete', $aiMockup) && !$aiMockup['generationComplete'])
+                || (!empty($aiMockup['generationComplete']) && $generatedPageCount < $plannedPageCount));
+        if ($generationIncomplete) {
+            throw ValidationException::withMessages(['application' => 'Tunggu sampai semua halaman selesai dibuat sebelum menyimpan proyek.']);
+        }
         $categoryCode = $app['category'] ?? 'commerce';
         $styleCode = $app['style'] ?? 'modern';
         $typeCode = $payload['type'];

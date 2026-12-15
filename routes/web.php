@@ -36,6 +36,7 @@ Route::middleware('auth.session')->group(function (): void {
     Route::post('/palettes', StorePaletteController::class)->name('palettes.store');
     Route::post('/projects', [ProjectController::class, 'store'])->name('projects.store');
     Route::get('/projects/{project}/export/{framework}', ProjectExportController::class)->where('project', 'PRJ-[0-9]{6,}')->where('framework', 'html|react|next|laravel')->name('projects.export');
+    Route::post('/projects/{project}/export/{framework}', [ProjectExportController::class, 'exportCurrent'])->where('project', 'PRJ-[0-9]{6,}')->where('framework', 'html|react|next|laravel')->name('projects.export-current');
     Route::put('/projects/{project}', [ProjectController::class, 'update'])->where('project', 'PRJ-[0-9]{6,}')->name('projects.update');
     Route::delete('/projects/{project}', [ProjectController::class, 'destroy'])->where('project', 'PRJ-[0-9]{6,}')->name('projects.destroy');
     Route::delete('/projects', [ProjectController::class, 'destroyAll'])->name('projects.destroy-all');
