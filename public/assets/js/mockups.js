@@ -691,7 +691,7 @@ const TEMPLATES = {
     label: 'Pendopo Rasa — Kuliner Nusantara', icon: 'utensils', url: 'pendoporasa', bundle: 'pendoporasa-preview',
     colors: { primary: '#8f4028', secondary: '#f2e5d4', accent: '#c17b3b', background: '#faf6f0', text: '#382820' },
     pages: ['Beranda', 'Tentang', 'Menu', 'Pesan Online', 'Reservasi', 'Masuk', 'Tim Koki', 'Ulasan', 'Kontak'],
-    pageFiles: { Beranda: 'dist/index.html?route=%2F', Tentang: 'dist/index.html?route=%2Ftentang', Menu: 'dist/index.html?route=%2Fmenu', 'Pesan Online': 'dist/index.html?route=%2Fpesan-online', Reservasi: 'dist/index.html?route=%2Freservasi', Masuk: 'dist/index.html?route=%2Fmasuk', 'Tim Koki': 'dist/index.html?route=%2Ftim-koki', Ulasan: 'dist/index.html?route=%2Fulasan', Kontak: 'dist/index.html?route=%2Fkontak' },
+    pageFiles: { Beranda: 'dist/index.html', Tentang: 'dist/index.html?route=%2Ftentang', Menu: 'dist/index.html?route=%2Fmenu', 'Pesan Online': 'dist/index.html?route=%2Fpesan-online', Reservasi: 'dist/index.html?route=%2Freservasi', Masuk: 'dist/index.html?route=%2Fmasuk', 'Tim Koki': 'dist/index.html?route=%2Ftim-koki', Ulasan: 'dist/index.html?route=%2Fulasan', Kontak: 'dist/index.html?route=%2Fkontak' },
     render: (brand, st = {}) => renderBundledTemplateFrame('pendoporasa', 'Beranda', brand)
   },
   hollr: {
@@ -780,7 +780,7 @@ function renderBundledTemplateFrame(bundle, pageName, brand) {
   const template = TEMPLATES[bundle] || Object.values(TEMPLATES).find(item => item.bundle === bundle);
   const file = template?.pageFiles?.[pageName] || template?.pageFiles?.Home || 'index.html';
   const title = `${template?.label || 'Template website'} — ${pageName}`;
-  return `<iframe class="mk-bundled-template" data-bundled-template="${esc(bundle)}" title="${esc(title)}" src="/assets/template-sites/${esc(bundle)}/${esc(file)}" loading="lazy" style="display:block;width:100%;height:1100px;border:0;background:${template?.colors?.background || (bundle === 'fitness' ? '#0a0b0c' : '#f8f3ea')}"></iframe>`;
+  return `<iframe class="mk-bundled-template" data-bundled-template="${esc(bundle)}" title="${esc(title)}" src="/assets/template-sites/${esc(bundle)}/${esc(file)}" loading="${bundle === 'pendoporasa-preview' ? 'eager' : 'lazy'}" style="display:block;width:100%;height:1100px;border:0;background:${template?.colors?.background || (bundle === 'fitness' ? '#0a0b0c' : '#f8f3ea')}"></iframe>`;
 }
 
 function makeVariedTemplate(config) {

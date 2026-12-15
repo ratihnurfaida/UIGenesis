@@ -187,17 +187,17 @@
         <a href="#pilihan" class="tw:inline-flex tw:items-center tw:gap-2 tw:rounded-full tw:border tw:border-white/15 tw:px-4 tw:py-2 tw:text-[13px] tw:font-semibold tw:text-white/80 tw:transition hover:tw:border-white/30 hover:tw:bg-white/[.06] hover:tw:text-white">Jelajahi template <span aria-hidden="true">→</span></a>
       </div>
       <div class="template-gallery tw:grid tw:grid-cols-3 tw:gap-5 max-[960px]:tw:grid-cols-2 max-[640px]:tw:grid-cols-1">
-        <button type="button" class="template-example" data-flow-card="template" data-template-preview="ecommerce" aria-label="Jelajahi template E-Commerce">
-          <span class="template-preview"><iframe title="Pratinjau template E-Commerce" loading="lazy" sandbox="allow-same-origin"></iframe><span class="template-preview-label">E-COMMERCE</span></span>
+        <button type="button" class="template-example" data-flow-card="template" data-template-preview="velora" aria-label="Jelajahi template E-Commerce">
+          <span class="template-preview"><iframe title="Pratinjau template E-Commerce" loading="lazy"></iframe><span class="template-preview-label">E-COMMERCE</span></span>
           <span class="template-example-footer"><span><b>E-Commerce</b><small>Toko online</small></span><span class="template-example-arrow" aria-hidden="true">↗</span></span>
         </button>
-        <button type="button" class="template-example" data-flow-card="template" data-template-preview="blog" aria-label="Jelajahi template Blog">
-          <span class="template-preview"><iframe title="Pratinjau template Blog" loading="lazy" sandbox="allow-same-origin"></iframe><span class="template-preview-label">BLOG &amp; EDITORIAL</span></span>
-          <span class="template-example-footer"><span><b>Blog</b><small>Artikel &amp; editorial</small></span><span class="template-example-arrow" aria-hidden="true">↗</span></span>
+        <button type="button" class="template-example" data-flow-card="template" data-template-preview="sehatprima" aria-label="Jelajahi template Klinik dan Kesehatan">
+          <span class="template-preview"><iframe title="Pratinjau template Klinik dan Kesehatan" loading="lazy"></iframe><span class="template-preview-label">KLINIK &amp; KESEHATAN</span></span>
+          <span class="template-example-footer"><span><b>Klinik &amp; Kesehatan</b><small>Layanan kesehatan</small></span><span class="template-example-arrow" aria-hidden="true">↗</span></span>
         </button>
-        <button type="button" class="template-example" data-flow-card="template" data-template-preview="saas" aria-label="Jelajahi template Dashboard App">
-          <span class="template-preview"><iframe title="Pratinjau template Dashboard App" loading="lazy" sandbox="allow-same-origin"></iframe><span class="template-preview-label">APLIKASI</span></span>
-          <span class="template-example-footer"><span><b>Dashboard App</b><small>Produk digital</small></span><span class="template-example-arrow" aria-hidden="true">↗</span></span>
+        <button type="button" class="template-example" data-flow-card="template" data-template-preview="maribertemu" aria-label="Jelajahi template Portofolio">
+          <span class="template-preview"><iframe title="Pratinjau template Portofolio" loading="lazy"></iframe><span class="template-preview-label">PORTOFOLIO</span></span>
+          <span class="template-example-footer"><span><b>Portofolio</b><small>Arsitektur &amp; interior</small></span><span class="template-example-arrow" aria-hidden="true">↗</span></span>
         </button>
       </div>
     </div>
@@ -280,15 +280,26 @@
   grid.innerHTML=PRESETS.map((p,i)=>`<button type="button" class="pal" data-i="${i}" aria-label="Gunakan palet ${p.name}"><span class="sw">${COLOR_ROLES.map(r=>`<i style="background:${p.colors[r.key]}" title="${r.label} ${p.colors[r.key]}"></i>`).join('')}</span><span class="meta"><b>${p.name}</b><span>Coba →</span></span></button>`).join('');
   grid.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;Store.set('uig_pending_palette',{colors:PRESETS[b.dataset.i].colors});location.href=dest;});
 
-  const previewBrands = { ecommerce: 'Rona Studio', blog: 'Ruang Cerita', saas: 'Arunika' };
+  const rotatingPreviewKeys = new Set(['velora', 'maribertemu']);
   document.querySelectorAll('[data-template-preview]').forEach(frameHost => {
     const key = frameHost.dataset.templatePreview;
     const template = TEMPLATES[key];
     const frame = frameHost.querySelector('iframe');
-    if (!template || !frame) return;
-    const previewState = { type: key, mode: 'light', colors: { ...PRESETS[0].colors }, font: 'Inter', radius: 'soft', logo: null };
-    const page = template.render(previewBrands[key], previewState);
-    frame.srcdoc = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="${fontHref(previewState.font)}"><style>${MOCKUP_CSS}</style><style>html,body{margin:0;min-height:100%;overflow:hidden}body{width:100%}</style></head><body><div class="mk" style="${mockupVars(previewState)}">${page}</div></body></html>`;
+    if (!template?.bundle || !frame) return;
+    const pageFiles = [...new Set(Object.values(template.pageFiles || {}))];
+    const pages = rotatingPreviewKeys.has(key) && pageFiles.length > 1
+      ? pageFiles.map(file => key === 'velora' ? file.replace(/index\.html$/, '') : file)
+      : [pageFiles[0] || 'index.html'];
+    let pageIndex = 0;
+    frame.loading = 'eager';
+    const showPage = () => { frame.src = `/assets/template-sites/${template.bundle}/${pages[pageIndex]}`; };
+    showPage();
+    if (pages.length > 1) {
+      window.setInterval(() => {
+        pageIndex = (pageIndex + 1) % pages.length;
+        showPage();
+      }, 3500);
+    }
   });
 
   // Kartu pilihan: sekali klik langsung lanjut

@@ -266,6 +266,16 @@
     window.scrollTo({ top: 0 });
   }
   window.addEventListener('hashchange', route);
+  document.querySelectorAll('a[href="#generator"]').forEach(link => {
+    link.addEventListener('click', event => {
+      if (location.hash === '#generator' && $('#view-generator').classList.contains('active')) return;
+      event.preventDefault();
+      const targetUrl = new URL(location.href);
+      targetUrl.hash = 'generator';
+      history.replaceState(history.state, '', targetUrl);
+      route();
+    });
+  });
 
   /* ---------- 04. NAVIGASI SIDEBAR MOBILE ---------- */
   const sidebar = $('#sidebar'), overlay = $('#overlay'), appShell = $('.app'), menuButton = $('#menuBtn');
@@ -665,10 +675,12 @@
   };
   $('#templateChoiceGrid').innerHTML = Object.entries(TEMPLATES).map(([key, template], index) => `
     <article class="template-choice-card" data-template-key="${escapeHtml(key)}" data-template-category="${escapeHtml(templateCategories[key] || 'Bisnis')}">
-      <div class="template-choice-preview" aria-label="Pratinjau situs ${escapeHtml(template.label)}"><div class="template-browser-bar"><i></i><i></i><i></i><span>${escapeHtml((template.url || 'contoh').split('/')[0])}.id</span></div><div class="template-preview-viewport"></div><div class="template-preview-actions"><button type="button" data-view-template="${escapeHtml(key)}">Lihat</button><button type="button" data-use-template="${escapeHtml(key)}" data-template-preset="${index % PRESETS.length}">Gunakan</button></div></div>
-      <div class="template-choice-copy"><div class="template-choice-title"><strong>${escapeHtml(template.label)}</strong><span>${escapeHtml(templateCategories[key] || 'Bisnis')}</span></div><button type="button" class="template-info-button" data-info-template="${escapeHtml(key)}" aria-expanded="false">Info</button><div class="template-info-inline" data-template-info-panel hidden><strong>Cocok untuk</strong><p>${escapeHtml(templateGoodFor[key] || 'Usaha atau organisasi yang membutuhkan situs web yang mudah disesuaikan.')}</p><strong>Deskripsi</strong><p>${escapeHtml(templateDescriptions[key] || 'Tampilan situs yang siap disesuaikan dengan kebutuhan Anda.')}</p></div></div>
+      <div class="template-choice-preview" aria-label="Pratinjau situs ${escapeHtml(template.label)}"><div class="template-browser-bar"><i></i><i></i><i></i><span>${escapeHtml((template.url || 'contoh').split('/')[0])}.id</span></div><div class="template-preview-viewport"></div><div class="template-preview-actions"><button type="button" data-view-template="${escapeHtml(key)}">Lihat</button><button type="button" data-use-template="${escapeHtml(key)}" data-template-preset="${index % PRESETS.length}">Gunakan</button></div><div class="template-info-inline" data-template-info-panel hidden><strong>Cocok untuk</strong><p>${escapeHtml(templateGoodFor[key] || 'Usaha atau organisasi yang membutuhkan situs web yang mudah disesuaikan.')}</p><strong>Deskripsi</strong><p>${escapeHtml(templateDescriptions[key] || 'Tampilan situs yang siap disesuaikan dengan kebutuhan Anda.')}</p></div></div>
+      <div class="template-choice-copy"><div class="template-choice-title"><strong>${escapeHtml(template.label)}</strong><span>${escapeHtml(templateCategories[key] || 'Bisnis')}</span></div><button type="button" class="template-info-button" data-info-template="${escapeHtml(key)}" aria-expanded="false">Info</button></div>
     </article>`).join('');
-  $$('#templateChoiceGrid .template-choice-card').forEach((card, index) => {
+  const renderTemplateChoicePreview = (card, index) => {
+    if (card.dataset.previewRendered === 'true') return;
+    card.dataset.previewRendered = 'true';
     const key = card.dataset.templateKey;
     const template = TEMPLATES[key];
     const previewState = defaultState();
@@ -686,7 +698,7 @@
     };
     const previewFrame = preview.querySelector('iframe[data-bundled-template]');
     if (previewFrame) {
-      previewFrame.loading = 'eager';
+      previewFrame.loading = previewFrame.dataset.bundledTemplate === 'pendoporasa-preview' ? 'eager' : 'lazy';
       previewFrame.addEventListener('load', () => {
         const doc = previewFrame.contentDocument;
         if (!doc) return;
@@ -699,6 +711,20 @@
     }
     new ResizeObserver(updatePreviewScroll).observe(preview);
     requestAnimationFrame(updatePreviewScroll);
+  };
+  const templatePreviewObserver = 'IntersectionObserver' in window
+    ? new IntersectionObserver(entries => entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        const card = entry.target.closest('.template-choice-card');
+        const index = [...$('#templateChoiceGrid').children].indexOf(card);
+        if (card && index >= 0) renderTemplateChoicePreview(card, index);
+        templatePreviewObserver.unobserve(entry.target);
+      }), { rootMargin: '500px 0px' })
+    : null;
+  $$('#templateChoiceGrid .template-choice-card').forEach((card, index) => {
+    const preview = card.querySelector('.template-preview-viewport');
+    if (templatePreviewObserver) templatePreviewObserver.observe(preview);
+    else renderTemplateChoicePreview(card, index);
   });
   let activeTemplateFilter = 'Semua';
   const filterTemplates = () => {
@@ -731,7 +757,6 @@
     const choice = event.target.closest('[data-generation-mode]');
     if (!choice) return;
     generatorMode = choice.dataset.generationMode;
-    setSidebarCollapsed(true);
     state.templatePending = false;
     if (generatorMode === 'template') $('#templateBrandInput').value = $('#appNameInput').value.trim();
     setFlowStep('form');
@@ -740,7 +765,6 @@
   const pendingGenerationMode = Store.get('uig_pending_generation_mode', null);
   if (location.hash === '#generator' && ['template', 'ai'].includes(pendingGenerationMode)) {
     Store.remove('uig_pending_generation_mode');
-    $('#methodSection [data-generation-mode="' + pendingGenerationMode + '"]')?.click();
   }
   $('#backToMethodBtn').addEventListener('click', () => { generatorMode = null; setFlowStep('form'); });
   $('#backToMethodFromBriefBtn').addEventListener('click', () => {
@@ -2454,4 +2478,7 @@
   updateCount();
   Store.remove('uig_stats');
   route();
+  if (location.hash === '#generator' && ['template', 'ai'].includes(pendingGenerationMode)) {
+    $('#methodSection [data-generation-mode="' + pendingGenerationMode + '"]')?.click();
+  }
 })();

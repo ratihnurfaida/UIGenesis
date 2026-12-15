@@ -54,7 +54,7 @@
     <div class="side-promo tw:w-full tw:min-w-0 tw:box-border tw:rounded-2xl tw:border tw:border-solid tw:border-[#f6cdd8]/30 tw:bg-[linear-gradient(135deg,rgba(214,51,106,.38),rgba(116,20,47,.6))] tw:p-[18px] tw:text-white tw:shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_24px_40px_-24px_rgba(0,0,0,.7)]">
       <b class="tw:mb-1 tw:block tw:font-[family-name:Space_Grotesk,Inter,sans-serif] tw:text-[15px] tw:text-white">{{ ucfirst($usage['plan']) }}{{ $usage['plan'] === 'free' ? '' : ' aktif' }}</b>
       <p class="tw:mb-3 tw:text-xs tw:text-white/70" id="sidebarQuotaText">@if($usage['limit'] === null) Nikmati mockup tanpa batas dan semua template.@else Paket gratis: {{ max(0, $usage['limit'] - $usage['used']) }} dari {{ $usage['limit'] }} mockup tersisa.@endif</p>
-      <button class="tw:inline-flex tw:box-border tw:w-full tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-white/15 tw:bg-white/10 tw:px-3 tw:py-[7px] tw:text-[13px] tw:font-bold tw:text-white tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:border-[#f6cdd8]/50 hover:tw:bg-white/[.18] tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0" id="sidebarUpgradeBtn" type="button" aria-haspopup="dialog" aria-controls="upgradeModal">Lihat Paket</button>
+      <button class="tw:mx-auto tw:mt-2 tw:flex tw:box-border tw:w-[82%] tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-white/15 tw:bg-white/10 tw:px-3 tw:py-2 tw:text-[13px] tw:font-bold tw:text-white tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:border-[#f6cdd8]/50 hover:tw:bg-white/[.18] tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0" id="sidebarUpgradeBtn" type="button" aria-haspopup="dialog" aria-controls="upgradeModal">Lihat Paket</button>
     </div>
 
     <details class="side-user tw:relative tw:w-full tw:min-w-0 tw:box-border tw:rounded-[14px] tw:border tw:border-solid tw:border-white/15 tw:bg-white/[.07] tw:p-2.5 tw:shadow-[inset_0_1px_0_rgba(255,255,255,.14)]">
@@ -471,7 +471,7 @@
       </section>
     </div>
     <p class="muted tw:mt-4 tw:text-white/60" id="planPurchaseNotice" role="status" hidden>Pembelian belum tersedia. Pembayaran belum terhubung ke aplikasi.</p>
-    <div class="modal-foot"><button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-white/15 tw:bg-white/[.07] tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:text-white tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:border-[#f6cdd8]/50 hover:tw:bg-white/[.12] tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0" data-close>Tutup</button></div>
+    <div class="modal-foot tw:mt-4"><button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[10px] tw:border tw:border-solid tw:border-white/15 tw:bg-white/[.07] tw:px-4 tw:py-2 tw:text-[13px] tw:font-bold tw:text-white tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:border-[#f6cdd8]/50 hover:tw:bg-white/[.12] tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0" data-close>Tutup</button></div>
   </div>
 </div>
 
