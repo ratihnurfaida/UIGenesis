@@ -522,6 +522,15 @@ body.app-theme .stage-edit [data-canvas-drop-before=true] { @apply tw:shadow-[in
 body.app-theme .device { @apply tw:min-w-0; }
 body.app-theme .device[data-device=tablet] { @apply tw:w-[768px] tw:max-w-full; }
 body.app-theme .device[data-device=mobile] { @apply tw:w-[390px] tw:max-w-full tw:rounded-[28px] tw:border-8 tw:border-[#12121a]; }
+body.app-theme .device[data-device=tablet] { width: min(680px, calc(100% - 24px)); max-height: min(820px, calc(100vh - 280px)); justify-self: center; }
+body.app-theme .device[data-device=mobile] { position: relative; isolation: isolate; width: min(360px, calc(100% - 24px)); height: min(740px, calc(100vh - 280px)); max-height: none; justify-self: center; overflow: hidden; border: 6px solid #17171b; border-radius: 48px; background: #111114; box-shadow: 0 20px 50px rgba(0,0,0,.38), inset 0 0 0 1px rgba(255,255,255,.2); }
+body.app-theme .device[data-device=mobile]::after { position: absolute; z-index: 5; bottom: 9px; left: 50%; width: 104px; height: 4px; border-radius: 999px; background: #fff; content: ""; transform: translateX(-50%); pointer-events: none; }
+body.app-theme .device[data-device=mobile] .device-bar { position: relative; z-index: 2; height: 48px; min-height: 48px; box-sizing: border-box; justify-content: center; border: 0; background: #111114; padding: 0 18px; }
+body.app-theme .device[data-device=mobile] .device-bar .url { position: relative; z-index: 1; display: block; width: 54px; max-width: 54px; height: 18px; box-sizing: border-box; overflow: hidden; border: 0; border-radius: 999px; background: #050506; padding: 0; font-size: 0; }
+body.app-theme .device[data-device=mobile] .device-bar .url::after { position: absolute; top: 5px; right: 6px; width: 5px; height: 5px; border-radius: 50%; background: #22252a; content: ""; }
+body.app-theme .device[data-device=mobile] .device-bar::before { position: absolute; top: 16px; left: 22px; color: #fff; content: "9:41"; font: 600 11px/1 system-ui, sans-serif; }
+body.app-theme .device[data-device=mobile] .device-bar::after { position: absolute; top: 14px; right: 22px; color: #fff; content: "●  ▮"; font: 10px/1 system-ui, sans-serif; letter-spacing: 1px; }
+body.app-theme .device[data-device=mobile] .device-screen { min-height: 0; padding-bottom: 20px; }
 body.app-theme .device-bar { @apply tw:flex tw:flex-none tw:items-center tw:gap-1.5 tw:border-b tw:border-[var(--line)] tw:bg-[#f4f4f8] tw:px-3.5 tw:py-2.5; }
 body.app-theme .device-bar i { @apply tw:size-2.5 tw:rounded-full; }
 body.app-theme .device-bar i:nth-child(1) { @apply tw:bg-[#ff6159]; }
