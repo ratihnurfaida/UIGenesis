@@ -784,6 +784,35 @@
     $('#templateBrandInput').value = state.brand || '';
     setFlowStep('form');
   });
+  $('#editTemplateSettingsBtn').addEventListener('click', () => {
+    if (!state.templateReady) return;
+    generatorMode = 'template';
+    state.templatePending = true;
+    $('#appNameInput').value = state.brand || '';
+    const application = state.application || {};
+    appBrief = { ...application, name: state.brand, generationMode: 'template', templateKey: state.selectedTemplateKey || state.type };
+    renderCategoryOptions(application.category || $('#appCategory').value, state.templatePages || application.pages || [], application.features || []);
+    setFlowStep('form');
+    saveDraft();
+  });
+  $('#editTemplatePaletteBtn').addEventListener('click', () => {
+    if (!state.templateReady) return;
+    const application = state.application || {};
+    generatorMode = 'template';
+    $('#appCategory').value = application.category || $('#appCategory').value || 'commerce';
+    $('#appStyle').value = application.style || $('#appStyle').value || 'modern';
+    appBrief = { ...application, name: state.brand, generationMode: 'template', templateKey: state.selectedTemplateKey || state.type };
+    aiPaletteChoices = [];
+    paletteChoices = stylePalettes[$('#appStyle').value] || stylePalettes.modern;
+    selectedPalette = paletteChoices[0];
+    selectedPaletteSource = 'community';
+    $('#recommendationList').innerHTML = '';
+    $('#recommendationNote').textContent = 'Pilih palet untuk memperbarui warna template. Halaman dan hasil edit tetap disimpan.';
+    renderBuiltInPalettes($('#appStyle').value);
+    syncPaletteSelection();
+    $('#prepareDesignBtn').disabled = false;
+    setFlowStep('palette');
+  });
   $('#templateChoiceGrid').addEventListener('click', event => {
     const infoButton = event.target.closest('[data-info-template]');
     if (infoButton) {
@@ -917,13 +946,15 @@
   });
   $('#featureOptions').addEventListener('change', saveDraft);
   function setFlowStep(step) {
+    const wasEditing = $('#generatorFlow').classList.contains('stage-edit');
     $('#generatorFlow').className = `gen stage-${step}`;
     const panel = $('.gen-panel');
     if (panel) panel.scrollTop = 0;
-    $('#viewSub').textContent = generatorMode === 'template'
-      ? (step === 'form' ? 'Sesuaikan nama dan kebutuhan dasar. Tata letak mengikuti template pilihanmu.' : ['mockup', 'edit', 'finished'].includes(step) ? 'Template siap disesuaikan langsung di pratinjau.' : 'Pilih warna dan tinjau template sebelum digunakan.')
-      : GENERATOR_STEP_COPY[step] || VIEWS.generator[1];
     const formStep = step === 'form';
+    const templateConfigStep = formStep && generatorMode === 'template' && Boolean(state.templatePending);
+    $('#viewSub').textContent = generatorMode === 'template'
+      ? (step === 'form' ? (templateConfigStep ? 'Beri nama template, lalu lanjutkan ke pratinjau.' : 'Sesuaikan nama dan kebutuhan dasar. Tata letak mengikuti template pilihanmu.') : ['mockup', 'edit', 'finished'].includes(step) ? 'Template siap disesuaikan langsung di pratinjau.' : 'Pilih warna dan tinjau template sebelum digunakan.')
+      : GENERATOR_STEP_COPY[step] || VIEWS.generator[1];
     const previewStep = ['mockup', 'edit', 'finished'].includes(step);
     $('#menuBtn').hidden = !$('#view-generator').classList.contains('active');
     if (previewStep) setSidebarCollapsed(true);
@@ -932,18 +963,26 @@
     $('#flowSteps').hidden = choosingMethod;
     quotaEl.hidden = choosingMethod || generatorMode === 'template' || state.templateReady || state.templatePending;
     $('#methodSection').hidden = !choosingMethod;
-    const templateConfigStep = formStep && generatorMode === 'template' && Boolean(state.templatePending);
     $('#templateSection').hidden = !formStep || generatorMode !== 'template' || templateConfigStep;
     $('#briefSection').hidden = !formStep || (generatorMode !== 'ai' && !templateConfigStep);
-    $('#briefTitle').textContent = templateConfigStep ? 'Kebutuhan untuk template pilihan' : 'Formulir Kebutuhan Aplikasi';
+    $('#briefTitle').textContent = templateConfigStep ? 'Beri nama template' : 'Formulir Kebutuhan Aplikasi';
     $('#backToMethodFromBriefBtn').textContent = templateConfigStep ? '← Kembali ke pilihan template' : '← Kembali ke pilihan desain';
-    $('#recommendBtn').innerHTML = templateConfigStep ? 'Lanjut Pilih Palet' : defaultRecommendMarkup;
+    $('#recommendBtn').innerHTML = templateConfigStep ? 'Lihat Pratinjau' : defaultRecommendMarkup;
+    [...$('#briefSection').children].forEach(child => {
+      const keep = child.id === 'briefTitle' || child.id === 'backToMethodFromBriefBtn' || child.id === 'recommendBtn'
+        || Boolean(child.querySelector?.('#appNameInput'));
+      if (templateConfigStep) child.hidden = !keep;
+      else if (child.dataset.templateNameOnly === 'hidden') { child.hidden = false; delete child.dataset.templateNameOnly; }
+      if (templateConfigStep && !keep) child.dataset.templateNameOnly = 'hidden';
+    });
     $('#buildAppBtn').textContent = generatorMode === 'template' ? 'Terapkan Template' : 'Generate Desain';
     $('#recommendationSection').hidden = step !== 'palette';
     $('#designSection').hidden = step !== 'design';
     $('#editControls').hidden = true;
     $('#mockupSection').hidden = !['mockup', 'edit', 'finished'].includes(step);
     $('#chooseAnotherTemplateBtn').hidden = !['mockup', 'edit'].includes(step) || !state.templateReady;
+    $('#editTemplateSettingsBtn').hidden = !['mockup', 'edit', 'finished'].includes(step) || !state.templateReady;
+    $('#editTemplatePaletteBtn').hidden = !['mockup', 'edit', 'finished'].includes(step) || !state.templateReady;
     $('#editMockupBtn').hidden = !['mockup', 'edit', 'finished'].includes(step);
     $('#editMockupBtn').textContent = step === 'edit' ? 'Selesai Edit' : step === 'finished' ? 'Edit Lagi' : 'Edit di Mockup';
     $('#editMockupBtn').className = `tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px] ${step === 'edit' ? 'tw:bg-[var(--brand)] tw:text-white tw:shadow-[0_8px_20px_-8px_rgba(109,74,255,.7)] hover:tw:bg-[#5a37f0] finish-edit-cta' : 'tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe]'}`;
@@ -956,7 +995,7 @@
     $('#exportBtn').hidden = step !== 'finished';
     $('#openBtn').hidden = true;
     $('#saveBtn').hidden = step !== 'finished';
-    if (step === 'edit') beginCanvasEdit(); else finishCanvasEdit();
+    if (step === 'edit') beginCanvasEdit(); else if (wasEditing) finishCanvasEdit();
     const order = ['form', 'palette', 'design', 'mockup', 'edit', 'finished'];
     $$('[data-flow]').forEach(el => {
       const i = order.indexOf(el.dataset.flow), current = order.indexOf(step);
@@ -1052,6 +1091,7 @@
   }
   let selectedCanvasElement = null, selectedCanvasTextElement = null, selectedCanvasRoot = null;
   let canvasPointerDrag = null, suppressCanvasClick = false;
+  const bundledCanvasEditPrefix = '<!-- UIGenesis bundled template edit v1 -->';
   const canvasCardSelector = '.mk-card,.mk-prod,.mk-post,.mk-work,article,[data-card],[class~="card"],[class*="-card"],[class*="Card"],.ug-grid-2>*,.ug-grid-3>*,.mk-g2>*,.mk-g3>*';
   const canvasMovableSelector = 'h1,h2,h3,h4,h5,h6,p,a,button,img,.mk-img,[class*="image"],[class*="Image"],span,strong,b,li';
   const canvasTextInput = $('#canvasTextInput'), canvasCssInput = $('#canvasCssInput'), canvasHtmlInput = $('#canvasHtmlInput');
@@ -1071,7 +1111,7 @@
     canvasHtmlInput.value = element?.outerHTML || '';
     const imageField = $('#canvasImageSourceField');
     const isImageElement = element?.tagName === 'IMG';
-    const isPhotoBlock = element?.classList?.contains('mk-img');
+    const isPhotoBlock = Boolean(element && [...element.classList].some(className => /^(mk-img|.*image.*)$/i.test(className)));
     imageField.hidden = !isImageElement && !isPhotoBlock;
     if (isImageElement) $('#canvasImageSourceInput').value = element.getAttribute('src') || '';
     else if (isPhotoBlock) $('#canvasImageSourceInput').value = element.ownerDocument.defaultView.getComputedStyle(element).backgroundImage.match(/url\(["']?(.*?)["']?\)/)?.[1] || '';
@@ -1236,7 +1276,7 @@
   $('#canvasImageSourceInput').addEventListener('input', event => {
     if (!selectedCanvasElement) return;
     if (selectedCanvasElement.tagName === 'IMG') selectedCanvasElement.src = event.target.value;
-    else if (selectedCanvasElement.classList.contains('mk-img')) selectedCanvasElement.style.backgroundImage = event.target.value ? `url("${event.target.value.replace(/["\\]/g, '')}")` : '';
+    else if (selectedCanvasElement.matches('.mk-img,[class*="image"],[class*="Image"]')) selectedCanvasElement.style.backgroundImage = event.target.value ? `url("${event.target.value.replace(/["\\]/g, '')}")` : '';
     canvasHtmlInput.value = selectedCanvasElement.outerHTML; persistCanvasPage();
   });
   $('#canvasImageFileInput').addEventListener('change', event => {
@@ -1465,10 +1505,6 @@
     setFlowStep('palette');
   }
   $('#recommendBtn').addEventListener('click', async () => {
-    if (!$('#appCategory').value || !$('#appStyle').value || !$$('#pageOptions input:checked').length) {
-      toast('Pilih kategori, gaya desain, dan minimal satu halaman terlebih dahulu.', 'error');
-      return;
-    }
     if (state.templatePending && generatorMode === 'template') {
       const brief = briefValues();
       if (!brief.name.trim()) {
@@ -1476,16 +1512,27 @@
         $('#appNameInput').focus();
         return;
       }
-      state.brand = brief.name;
-      state.templatePages = [...brief.pages];
-      state.currentPage = state.templatePages[0] || 'Home';
-      state.templateReady = false;
-      state.application = null;
-      state.customPages = {};
-      state.customHtml = null;
-      appBrief = { ...brief, generationMode: 'template', templateKey: state.type };
-      syncControls(); syncSwatches();
-      await showRecommendations();
+      const templateKey = state.selectedTemplateKey || state.type;
+      const wasReady = state.templateReady;
+      state.brand = brief.name.trim();
+      state.templatePages = [...(TEMPLATES[templateKey]?.pages || state.templatePages || ['Home'])];
+      state.currentPage = state.templatePages.includes(state.currentPage) ? state.currentPage : state.templatePages[0];
+      state.templateReady = true;
+      state.templatePending = false;
+      state.selectedTemplateKey = templateKey;
+      state.application = { ...(state.application || appBrief), ...brief, name: state.brand, pages: [...state.templatePages], generationMode: 'template', templateKey };
+      if (!wasReady) { state.customPages = {}; state.customHtml = null; }
+      appBrief = { ...state.application };
+      generatorMode = 'template';
+      syncControls(); syncSwatches(); applyColors();
+      renderMockup(true); saveDraft();
+      Stats.bump('mockups', 1, { project_id: editingId || null, category: brief.category, style: brief.style, source: 'template' });
+      setFlowStep('mockup');
+      toast(`${TEMPLATES[templateKey].label} siap. Kamu bisa mengedit halaman dan mengganti palet kapan saja.`);
+      return;
+    }
+    if (!$('#appCategory').value || !$('#appStyle').value || !$$('#pageOptions input:checked').length) {
+      toast('Pilih kategori, gaya desain, dan minimal satu halaman terlebih dahulu.', 'error');
       return;
     }
     await showRecommendations();
@@ -1619,13 +1666,16 @@
       }
       try {
         state.brand = brief.name;
-        state.templatePages = [...brief.pages];
-        state.currentPage = brief.pages[0] || state.templatePages[0] || 'Home';
+        state.templatePages = state.templateReady
+          ? [...(state.templatePages || TEMPLATES[templateKey]?.pages || brief.pages)]
+          : [...brief.pages];
+        state.currentPage = state.templateReady && state.templatePages.includes(state.currentPage)
+          ? state.currentPage
+          : (state.templatePages[0] || 'Home');
         state.templateReady = true;
         state.templatePending = false;
-        state.application = { ...brief, generationMode: 'template', templateKey };
-        state.customPages = {};
-        state.customHtml = null;
+        state.application = { ...(state.application || {}), ...brief, pages: [...state.templatePages], generationMode: 'template', templateKey };
+        if (!state.customPages) state.customPages = {};
         state.colors = { ...palette.colors };
         state.mode = Color.isDark(state.colors.background) ? 'dark' : 'light';
         syncControls(); syncSwatches(); applyColors(); saveDraft();
@@ -1711,9 +1761,10 @@
     }
   });
   function beginCanvasEdit() {
-    const frame = mockEl.querySelector('iframe[data-ai-code-page]');
+    const frame = mockEl.querySelector('iframe[data-ai-code-page],iframe[data-bundled-template]');
     if (frame) {
       const enableFrameEdit = () => {
+        if (!$('#generatorFlow').classList.contains('stage-edit')) return;
         const doc = frame.contentDocument;
         if (!doc?.body) return;
         prepareCanvasEditing(doc.body);
@@ -1728,7 +1779,7 @@
   }
   function finishCanvasEdit() {
     if (!mockEl) return;
-    const frame = mockEl.querySelector('iframe[data-ai-code-page]');
+    const frame = mockEl.querySelector('iframe[data-ai-code-page],iframe[data-bundled-template]');
     if (frame?.contentDocument?.body) {
       frame.contentDocument.querySelectorAll('[contenteditable="true"]').forEach(el => el.removeAttribute('contenteditable'));
       frame.contentDocument.querySelectorAll('[draggable], [data-canvas-draggable], [data-canvas-dragging], [data-canvas-drop-before]').forEach(el => {
@@ -1736,6 +1787,10 @@
       });
       selectCanvasElement(null, mockEl);
       persistCanvasPage(true);
+      return;
+    }
+    if (state.templateReady && mockEl.querySelector('iframe[data-bundled-template]')) {
+      selectCanvasElement(null, mockEl);
       return;
     }
     mockEl.querySelectorAll('[contenteditable="true"]').forEach(el => el.removeAttribute('contenteditable'));
@@ -1759,6 +1814,13 @@
       }
       const page = state.application.aiMockup.pages.find(item => item.name === state.currentPage);
       if (page) page.html = cleanCanvasMarkup(frame.contentDocument.body);
+      saveDraft();
+      return;
+    }
+    const bundledFrame = mockEl.querySelector('iframe[data-bundled-template]');
+    if (state.templateReady && bundledFrame?.contentDocument?.body) {
+      state.customPages = state.customPages || {};
+      state.customPages[state.currentPage] = bundledCanvasEditPrefix + cleanCanvasMarkup(bundledFrame.contentDocument.body);
       saveDraft();
       return;
     }
@@ -1895,9 +1957,30 @@
       const variables = { '--primary': state.colors.primary, '--secondary': state.colors.secondary, '--accent': state.colors.accent, '--background': state.colors.background, '--text': state.colors.text };
       Object.entries(variables).forEach(([name, value]) => generatedRoot.style.setProperty(name, value));
     }
+    const bundledFrame = mockEl.querySelector('iframe[data-bundled-template]');
+    if (bundledFrame?.contentDocument) applyBundledTemplatePalette(bundledFrame);
     $('#mockFont').href = fontHref(state.font);
     fitPreview();
     renderContrast();
+  }
+
+  function applyBundledTemplatePalette(frame) {
+    const doc = frame?.contentDocument;
+    if (!doc?.head) return;
+    const base = TEMPLATES[state.type]?.colors || {};
+    const changed = COLOR_ROLES.some(role => state.colors?.[role.key] && base[role.key]
+      && state.colors[role.key].toLowerCase() !== base[role.key].toLowerCase());
+    let style = doc.getElementById('uigenesis-template-palette');
+    if (!changed) { style?.remove(); return; }
+    if (!style) { style = doc.createElement('style'); style.id = 'uigenesis-template-palette'; doc.head.append(style); }
+    const colors = state.colors;
+    style.textContent = `
+      :root{--primary:${colors.primary};--secondary:${colors.secondary};--accent:${colors.accent};--background:${colors.background};--text:${colors.text}}
+      body{background-color:${colors.background}!important;color:${colors.text}!important}
+      a:not([class*="button"]):not([class*="btn"]){color:${colors.primary}!important}
+      button[class*="button"],button[class*="btn"],a[class*="button"],a[class*="btn"],input[type="submit"]{background-color:${colors.primary}!important;border-color:${colors.primary}!important;color:${Color.on(colors.primary)}!important}
+      ::selection{background:${colors.accent};color:${Color.on(colors.accent)}}
+    `;
   }
 
   // Render desktop/tablet at their real width, then zoom down to fit the frame
@@ -1924,10 +2007,11 @@
     if (full) {
       const page = state.currentPage || state.application?.pages?.[0] || TEMPLATES[state.type]?.pages?.[0] || 'Home';
       const savedPage = state.customPages?.[page];
+      const hasSavedBundledEdit = state.templateReady && Boolean(TEMPLATES[state.type]?.bundle) && typeof savedPage === 'string' && savedPage.startsWith(bundledCanvasEditPrefix);
       const generated = state.application && state.application.generationMode !== 'template' ? renderPrototypePage(state, page) : state.templateReady ? renderTemplatePage(state, page) : TEMPLATES[state.type].render(state.brand, state);
       if (selectedCanvasElement) selectCanvasElement(null, mockEl);
       mockEl.classList.toggle('mk-template-flat', Boolean(state.templateReady));
-      mockEl.innerHTML = savedPage || (!currentPrototypePages().length ? state.customHtml : null) || generated;
+      mockEl.innerHTML = (hasSavedBundledEdit ? generated : savedPage) || (!currentPrototypePages().length ? state.customHtml : null) || generated;
       const aiFrame = mockEl.querySelector('iframe[data-ai-code-page]');
       if (aiFrame) aiFrame.addEventListener('load', () => {
         const doc = aiFrame.contentDocument;
@@ -1966,6 +2050,12 @@
       if (bundledFrame) bundledFrame.addEventListener('load', () => {
         const doc = bundledFrame.contentDocument;
         if (!doc) return;
+        applyBundledTemplatePalette(bundledFrame);
+        const savedMarkup = state.customPages?.[page];
+        if (hasSavedBundledEdit && typeof savedMarkup === 'string') {
+          doc.body.innerHTML = savedMarkup.slice(bundledCanvasEditPrefix.length);
+          if ($('#generatorFlow').classList.contains('stage-edit')) prepareCanvasEditing(doc.body);
+        }
         requestAnimationFrame(() => requestAnimationFrame(() => {
           const height = Math.max(doc.documentElement?.scrollHeight || 0, doc.body?.scrollHeight || 0);
           if (height) bundledFrame.style.height = `${height}px`;

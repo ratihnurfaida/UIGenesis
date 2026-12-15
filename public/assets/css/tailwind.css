@@ -134,9 +134,6 @@
   .tw\:-mt-1 {
     margin-top: calc(var(--tw-spacing) * -1);
   }
-  .tw\:mt-0 {
-    margin-top: 0px;
-  }
   .tw\:mt-0\.5 {
     margin-top: calc(var(--tw-spacing) * 0.5);
   }
@@ -301,9 +298,6 @@
   }
   .tw\:h-\[72px\] {
     height: 72px;
-  }
-  .tw\:h-\[130px\] {
-    height: 130px;
   }
   .tw\:h-\[170px\] {
     height: 170px;
@@ -514,9 +508,6 @@
   }
   .tw\:gap-6 {
     gap: calc(var(--tw-spacing) * 6);
-  }
-  .tw\:gap-10 {
-    gap: calc(var(--tw-spacing) * 10);
   }
   .tw\:gap-\[3px\] {
     gap: 3px;
@@ -880,9 +871,6 @@
   }
   .tw\:p-8 {
     padding: calc(var(--tw-spacing) * 8);
-  }
-  .tw\:p-10 {
-    padding: calc(var(--tw-spacing) * 10);
   }
   .tw\:p-\[13px\] {
     padding: 13px;
@@ -1471,17 +1459,8 @@
     }
   }
   @media (width < 900px) {
-    .tw\:max-\[900px\]\:h-\[80px\] {
-      height: 80px;
-    }
     .tw\:max-\[900px\]\:grid-cols-1 {
       grid-template-columns: repeat(1, minmax(0, 1fr));
-    }
-    .tw\:max-\[900px\]\:gap-6 {
-      gap: calc(var(--tw-spacing) * 6);
-    }
-    .tw\:max-\[900px\]\:p-6 {
-      padding: calc(var(--tw-spacing) * 6);
     }
   }
   @media (width < 640px) {
@@ -1566,24 +1545,6 @@
   .tw\:\[\&_button\.active\]\:text-white button.active {
     color: var(--tw-color-white);
   }
-  .tw\:\[\&_h2\]\:mt-7 h2 {
-    margin-top: calc(var(--tw-spacing) * 7);
-  }
-  .tw\:\[\&_h2\]\:mb-3 h2 {
-    margin-bottom: calc(var(--tw-spacing) * 3);
-  }
-  .tw\:\[\&_h2\]\:text-\[34px\] h2 {
-    font-size: 34px;
-  }
-  .tw\:\[\&_h2\]\:leading-\[1\.1\] h2 {
-    --tw-leading: 1.1;
-    line-height: 1.1;
-  }
-  @media (width < 900px) {
-    .tw\:max-\[900px\]\:\[\&_h2\]\:text-\[26px\] h2 {
-      font-size: 26px;
-    }
-  }
   .tw\:\[\&_h4\]\:flex h4 {
     display: flex;
   }
@@ -1628,9 +1589,6 @@
   }
   .tw\:\[\&_option\]\:text-white option {
     color: var(--tw-color-white);
-  }
-  .tw\:\[\&_p\]\:max-w-\[400px\] p {
-    max-width: 400px;
   }
   .tw\:\[\&_small\]\:mt-1 small {
     margin-top: var(--tw-spacing);
@@ -1826,15 +1784,6 @@
   .tw\:\[\&\>\.selected\]\:border-\[\#f6cdd8\] > .selected {
     border-color: #f6cdd8;
   }
-  .tw\:\[\&\>i\]\:flex-1 > i {
-    flex: 1;
-  }
-  .tw\:\[\&\>input\]\:pr-11\! > input {
-    padding-right: calc(var(--tw-spacing) * 11) !important;
-  }
-  .tw\:\[\&\>input\]\:pl-\[42px\]\! > input {
-    padding-left: 42px !important;
-  }
   .tw\:\[\&\>span\]\:bg-\[linear-gradient\(90deg\,\#d6336a\,\#f0a5ba\)\] > span {
     background-image: linear-gradient(90deg,#d6336a,#f0a5ba);
   }
@@ -1851,25 +1800,9 @@
       color: color-mix(in oklab, var(--tw-color-white) 85%, transparent);
     }
   }
-  .tw\:\[\&\>svg\]\:pointer-events-none > svg {
-    pointer-events: none;
-  }
-  .tw\:\[\&\>svg\]\:absolute > svg {
-    position: absolute;
-  }
-  .tw\:\[\&\>svg\]\:top-1\/2 > svg {
-    top: calc(1 / 2 * 100%);
-  }
-  .tw\:\[\&\>svg\]\:left-3\.5 > svg {
-    left: calc(var(--tw-spacing) * 3.5);
-  }
   .tw\:\[\&\>svg\]\:size-\[18px\] > svg {
     width: 18px;
     height: 18px;
-  }
-  .tw\:\[\&\>svg\]\:-translate-y-1\/2 > svg {
-    --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);
-    translate: var(--tw-translate-x) var(--tw-translate-y);
   }
   .active > .tw\:\[\.active\>\&\]\:border-transparent {
     border-color: transparent;
