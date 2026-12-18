@@ -43,140 +43,342 @@
 
   /* ---------- 01. DATA DRAFT & STATE ---------- */
   const defaultState = () => ({
-    projectId: null, brand: 'Nusantara', logo: null, type: 'landing', font: 'Inter', radius: 'rounded',
+    projectId: null, brand: 'Nusantara', logo: null, type: 'velora', font: 'Inter', radius: 'rounded',
     mode: 'light', harmony: 'analogous', colors: { ...PRESETS[0].colors }, locks: {}, templateReady: false
   });
+  // Map legacy generic types to available bundles when opening old projects.
+  const legacyTemplateTypes = {
+    landing: 'smacendikia', ecommerce: 'velora', saas: 'hollr',
+    portfolio: 'maribertemu', blog: 'lantera', cafe: 'pendoporasa',
+    restaurant: 'pendoporasa', beauty: 'velora', course: 'discover',
+    academy: 'smacendikia', classroom: 'kindergarten', library: 'discover',
+    architecture: 'maribertemu', wellness: 'fitness'
+  };
+  function validTemplateType(type) {
+    if (Object.hasOwn(TEMPLATES, type)) return type;
+    const mapped = legacyTemplateTypes[type];
+    return mapped && Object.hasOwn(TEMPLATES, mapped) ? mapped : 'velora';
+  }
   let state = defaultState();
   let activeDraft = null;
   let activeDraftId = null;
+  let activeRecord = null;
   let draftEntries = Array.isArray(window.UIGENESIS_DRAFTS) ? window.UIGENESIS_DRAFTS : [];
-  let draftContext = 0;
-  const draftIdsByContext = new Map([[draftContext, null]]);
-  const pendingDraftSaves = new Map();
-  const draftRecoveryKey = `uig_draft_${window.UIGENESIS_USER_ID}`;
-  const recoveredDraft = Store.get(draftRecoveryKey, null) || Store.get('uig_draft', null);
-  const recoveredDraftId = recoveredDraft && typeof recoveredDraft === 'object'
-    ? (Number(recoveredDraft.draft_id) || -Date.now()) : null;
-  const localDraftIdsByContext = new Map([[draftContext, recoveredDraftId && recoveredDraftId < 0 ? recoveredDraftId : null]]);
-  if (recoveredDraft && typeof recoveredDraft === 'object') {
-    const recoveredEntry = { ...recoveredDraft, draft_id: recoveredDraftId, local_recovery: true };
-    draftEntries = [recoveredEntry, ...draftEntries.filter(item => Number(item.draft_id) !== recoveredDraftId)];
-    Store.set(draftRecoveryKey, recoveredEntry);
-    Store.remove('uig_draft');
-  }
+  let lastDraftFingerprint = null;
+  let openedProjectFingerprint = null;
+  let suppressDraftCapture = false;
   let savedFlowStep = null;
+  let paletteChoices = [], aiPaletteChoices = [], selectedPalette = null, selectedPaletteSource = 'recommendation';
+  let communityPaletteOverrides = {};
   state.locks = state.locks || {};
   state.logo = state.logo || null;
   let editingId = null;
-  if (editingId && !/^PRJ-[0-9]{6,}$/.test(String(editingId))) editingId = null;
-  if (state.paletteId && !/^PAL-[0-9]{6,}$/.test(String(state.paletteId))) state.paletteId = null;
   const savedDefaultDevice = Store.get('uig_default_device', 'desktop');
   let device = ['desktop', 'tablet', 'mobile'].includes(savedDefaultDevice) ? savedDefaultDevice : 'desktop';
   let codeFmt = 'css';
-
-  let draftSaveTimer = null;
-  let draftSaveQueue = Promise.resolve();
-  const setDraftSaveStatus = (message, stateName = 'saved') => {
+  const { DraftSync, DraftError, canonical, clone, uuid, sameRecovery, copyPayload } = UIGDraftSync;
+  const draftBase = endpoints.draftBase;
+  const draftStorage = {
+    get length() { return localStorage.length; },
+    key: i => localStorage.key(i), getItem: key => localStorage.getItem(key),
+    setItem: (key, value) => localStorage.setItem(key, value), removeItem: key => localStorage.removeItem(key)
+  };
+  async function draftRequest(method, path, body, base = draftBase) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(base + path, {
+        method, credentials: 'same-origin', signal: controller.signal,
+        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) })
+      });
+      if (response.redirected || response.status === 401 || response.status === 419 ||
+          !response.headers.get('content-type')?.includes('application/json')) {
+        throw new DraftError('session', 'Sesi berakhir. Masuk kembali untuk menyinkronkan draft.');
+      }
+      const data = await response.json();
+      if (response.status === 409) {
+        const type = /request_id/i.test(data.message || '') ? 'request' :
+          /proyek sudah memiliki/i.test(data.message || '') ? 'linked' : 'revision';
+        throw new DraftError('conflict', data.message || 'Konflik penyimpanan.', { ...data, type });
+      }
+      if (!response.ok) throw new DraftError('http', data.message || 'Penyimpanan gagal.', { status: response.status });
+      return data;
+    } catch (error) {
+      if (error instanceof DraftError) throw error;
+      throw new DraftError('network', 'Koneksi gagal atau permintaan melewati batas waktu.');
+    } finally { clearTimeout(timer); }
+  }
+  function setDraftSaveStatus(message, stateName = 'saved') {
     const status = $('#draftSaveStatus');
     if (!status) return;
     status.hidden = !message;
     status.textContent = message;
     status.dataset.state = stateName;
-  };
-
-  const persistQueuedDrafts = () => {
-    draftSaveQueue = draftSaveQueue.then(async () => {
-      while (pendingDraftSaves.size) {
-        const [context, job] = pendingDraftSaves.entries().next().value;
-        pendingDraftSaves.delete(context);
-        const targetDraftId = draftIdsByContext.get(context) || null;
-        try {
-          const response = await fetch(endpoints.draft, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
-            body: JSON.stringify({ draft_id: targetDraftId, payload: job.payload }),
-          });
-          const result = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(result.message || 'Draft belum berhasil disinkronkan.');
-          const savedId = Number(result.draft_id);
-          draftIdsByContext.set(context, savedId);
-          if (context === draftContext) activeDraftId = savedId;
-          const entry = { draft_id: savedId, ...job.payload, local_recovery: false };
-          draftEntries = [...draftEntries.filter(item => Number(item.draft_id) !== savedId && !(context === draftContext && item.local_recovery)), entry];
-          localDraftIdsByContext.set(context, null);
-          renderDraftCard();
-          if (context === draftContext) {
-            Store.remove(draftRecoveryKey);
-            Store.remove('uig_draft');
-            setDraftSaveStatus('');
+    const review = $('#draftReviewBtn');
+    if (review) review.hidden = stateName !== 'conflict';
+  }
+  function updateDraftEntry(record) {
+    if (record.closed) return;
+    if (record.waitingForContent || record.copyVerified) {
+      draftEntries = draftEntries.filter(item => item._localId !== record.localId);
+      if (record.copyVerified && record.draftId) {
+        // A local recovery may have replaced the server card in the workspace.
+        void draftRequest('GET', '/' + record.draftId).then(({ draft }) => {
+          if (!draftEntries.some(item => String(item.draft_id) === String(draft.draft_id))) {
+            draftEntries.unshift({ ...draft.payload, draft_id: draft.draft_id, project_id: draft.project_id,
+              revision: draft.revision, created_at: draft.created_at, updated_at: draft.updated_at });
+            renderDraftCard();
           }
-        } catch (error) {
-          const recoveredId = targetDraftId || localDraftIdsByContext.get(context) || -Date.now();
-          localDraftIdsByContext.set(context, recoveredId < 0 ? recoveredId : null);
-          const recoveryEntry = { draft_id: recoveredId, ...job.payload, local_recovery: true };
-          draftEntries = [...draftEntries.filter(item => Number(item.draft_id) !== recoveredId), recoveryEntry];
-          renderDraftCard();
-          Store.set(draftRecoveryKey, recoveryEntry);
-          if (context === draftContext) setDraftSaveStatus('Belum tersinkron. Perubahan disimpan sementara di browser.', 'error');
-          console.error('Draft autosave failed:', error);
-        }
+        }).catch(() => { /* The original journal remains available. */ });
       }
-    }).catch(error => console.error('Draft save queue failed:', error));
-    return draftSaveQueue;
-  };
-
-  const saveDraft = () => {
-    const briefName = $('#appNameInput')?.value.trim() || '';
-    const briefCategory = $('#appCategory')?.value || '';
-    const briefStyle = $('#appStyle')?.value || '';
-    const flowStep = $('#generatorFlow')?.className.match(/stage-([a-z]+)/)?.[1] || savedFlowStep || 'form';
-    const hasUserContent = Boolean(briefName || briefCategory || briefStyle
-      || $$('#featureOptions input:checked').length
-      || $$('#pageOptions input:checked').some(item => item.value !== 'Home')
-      || generatorMode || state.templatePending || state.templateReady || state.selectedTemplateKey
-      || state.paletteId || state.selectedPalette || state.application || state.customHtml
-      || Object.keys(state.customPages || {}).length
-      || ['palette', 'design', 'mockup', 'edit', 'finished'].includes(flowStep));
-    if (!hasUserContent || flowStep === 'export') return;
-    activeDraft = {
-      state,
-      editingId,
-      flowStep,
-      appBrief: {
-        name: briefName,
-        category: briefCategory,
-        style: briefStyle,
-        site_structure: $('#siteStructure')?.value || 'multi_page',
-        generationMode: generatorMode,
-        templateKey: state.selectedTemplateKey || null,
-        pages: $$('#pageOptions input:checked').map(item => item.value),
-        features: $$('#featureOptions input:checked').map(item => item.value),
-      },
-    };
-    const draftPayload = JSON.parse(JSON.stringify(activeDraft));
-    const contextAtSave = draftContext;
-    const currentLocalId = localDraftIdsByContext.get(contextAtSave);
-    const recoveryId = draftIdsByContext.get(contextAtSave) || activeDraftId || currentLocalId || -Date.now();
-    if (recoveryId < 0) localDraftIdsByContext.set(contextAtSave, recoveryId);
-    Store.set(draftRecoveryKey, { ...draftPayload, draft_id: recoveryId, local_recovery: true });
-    setDraftSaveStatus('Menyimpan draft…', 'saving');
-    clearTimeout(draftSaveTimer);
-    draftSaveTimer = setTimeout(() => {
-      pendingDraftSaves.set(contextAtSave, { payload: draftPayload });
-      void persistQueuedDrafts();
-    }, 450);
-  };
-
-  const flushDraftSave = async () => {
-    if (draftSaveTimer) {
-      clearTimeout(draftSaveTimer);
-      draftSaveTimer = null;
-      if (activeDraft) pendingDraftSaves.set(draftContext, { payload: JSON.parse(JSON.stringify(activeDraft)) });
+      renderDraftCard();
+      return;
     }
-    await persistQueuedDrafts();
-    return activeDraftId;
-  };
-
+    const id = (!record.recoveryOnly && record.draftId) || ('local:' + record.localId);
+    const entry = { ...clone(record.payload || {}), draft_id: id, project_id: record.projectId,
+      revision: record.revision, _localId: record.localId, local_recovery: Boolean(record.dirty || record.manual || record.conflict),
+      updated_at: new Date().toISOString() };
+    draftEntries = draftEntries.filter(item => String(item.draft_id) !== String(id) && item._localId !== record.localId);
+    if (record.draftId || entry.local_recovery) draftEntries.unshift(entry);
+    if (activeRecord === record) activeDraftId = record.draftId;
+    renderDraftCard();
+  }
+  const draftSync = new DraftSync({
+    account: String(window.UIGENESIS_USER_ID), storage: draftStorage, locks: navigator.locks,
+    request: draftRequest, online: () => navigator.onLine,
+    onStatus(record, status, error) {
+      if (record && record !== activeRecord) return;
+      const messages = { saving: 'Menyimpan perubahan...', saved: 'Draft tersimpan otomatis',
+        offline: 'Offline — tersimpan di perangkat', error: 'Gagal menyimpan',
+        'storage-error': 'Gagal menyimpan di perangkat. Periksa kapasitas atau izin penyimpanan.',
+        conflict: 'Konflik penyimpanan — perlu ditinjau' };
+      setDraftSaveStatus(messages[status] || '', status);
+      if (status === 'error' && error?.kind === 'session') setDraftSaveStatus(error.message, 'error');
+      if (record?.storageFailed && status !== 'saved') setDraftSaveStatus(messages['storage-error'], 'error');
+    },
+    onChange: updateDraftEntry
+  });
+  function captureDraft() {
+    const flowStep = $('#generatorFlow')?.className.match(/stage-([a-z]+)/)?.[1] || savedFlowStep || 'form';
+    return clone({
+      state, editingId,
+      flowStep,
+      ...(['palette', 'design'].includes(flowStep) ? { paletteUi: {
+        choices: paletteChoices, aiChoices: aiPaletteChoices, selected: selectedPalette,
+        source: selectedPaletteSource, overrides: communityPaletteOverrides
+      } } : {}),
+      appBrief: {
+        name: $('#appNameInput')?.value.trim() || '', category: $('#appCategory')?.value || '',
+        style: $('#appStyle')?.value || '', site_structure: $('#siteStructure')?.value || 'multi_page',
+        generationMode: generatorMode, templateKey: state.selectedTemplateKey || null,
+        pages: $$('#pageOptions input:checked').map(item => item.value),
+        features: $$('#featureOptions input:checked').map(item => item.value)
+      }
+    });
+  }
+  function designFingerprint(payload) {
+    const { flowStep, paletteUi, ...design } = payload;
+    return canonical(design);
+  }
+  function markDraftBaseline() {
+    const payload = captureDraft();
+    lastDraftFingerprint = canonical(payload);
+    openedProjectFingerprint = editingId ? designFingerprint(payload) : null;
+  }
+  function openProjectControls(callback) {
+    if (activeRecord || !editingId) { callback(); return; }
+    suppressDraftCapture = true;
+    try { callback(); } finally { suppressDraftCapture = false; markDraftBaseline(); }
+  }
+  let creationBaseline = null;
+  function requirementFingerprint(brief) {
+    const { category, style, site_structure, pages, features } = brief;
+    return canonical({ category, style, site_structure, pages, features });
+  }
+  function configureSelection(callback) {
+    if ((activeRecord && !activeRecord.waitingForContent) || editingId) { callback(); return; }
+    const previous = suppressDraftCapture;
+    suppressDraftCapture = true;
+    try { callback(); } finally {
+      creationBaseline = requirementFingerprint(captureDraft().appBrief);
+      suppressDraftCapture = previous;
+    }
+  }
+  function saveDraft(paletteChanged = false) {
+    if (suppressDraftCapture) return;
+    const payload = captureDraft();
+    const step = payload.flowStep;
+    const hasContent = Boolean(payload.appBrief.name ||
+      (creationBaseline && requirementFingerprint(payload.appBrief) !== creationBaseline) ||
+      paletteChanged === true || state.templateReady || state.customHtml ||
+      Object.keys(state.customPages || {}).length || state.application?.aiMockup);
+    if (activeRecord && !activeRecord.draftId && !activeRecord.create && !activeRecord.running) {
+      activeRecord.waitingForContent = !hasContent;
+      if (activeRecord.waitingForContent) {
+        draftSync.change(activeRecord, payload, null);
+        draftSync.persist(activeRecord);
+        clearTimeout(activeRecord.timer);
+        setDraftSaveStatus('');
+        return;
+      }
+      if (activeRecord.dirty) draftSync.schedule(activeRecord);
+    }
+    if (step === 'export' || (!activeRecord && !hasContent)) return;
+    if (paletteChanged !== true && !activeRecord && editingId && openedProjectFingerprint === designFingerprint(payload)) return;
+    const fingerprint = canonical(payload);
+    if (fingerprint === lastDraftFingerprint) return;
+    lastDraftFingerprint = fingerprint;
+    if (!activeRecord) activeRecord = draftSync.attach(null);
+    activeDraft = payload;
+    draftSync.change(activeRecord, payload, state.projectId || editingId || null);
+  }
+  async function flushDraftSave() {
+    if (!activeRecord) return null;
+    const record = activeRecord;
+    await draftSync.flush(record);
+    if (record !== activeRecord) throw new Error('Draft aktif telah berubah.');
+    return record;
+  }
+  let reviewedDraft = null;
+  $('#draftReviewBtn').addEventListener('click', () => {
+    void (async () => {
+      const record = activeRecord;
+      if (!record?.conflict) return;
+      reviewedDraft = { record, remote: null };
+      const conflict = record.conflict;
+      const id = conflict.draft_id || record.draftId;
+      if (id) {
+        try { reviewedDraft.remote = (await draftRequest('GET', '/' + id)).draft; }
+        catch (error) { toast(error.message, 'error'); }
+      }
+      if (record !== activeRecord) return;
+      const labels = { revision: 'Revision draft berbeda dari versi yang akan disimpan.', local: 'Ada pemulihan lokal lain untuk draft ini.',
+        legacy: 'Pemulihan lama belum memiliki referensi server yang dapat diverifikasi.',
+        recovery: 'Versi lokal dan server memiliki isi berbeda.', unverified: 'Versi lokal dan server belum dapat dibandingkan.',
+        linked: 'Proyek sudah memiliki draft perubahan.', request: 'ID permintaan telah digunakan untuk isi lain.', missing: 'Draft tidak ditemukan di server.' };
+      $('#draftConflictDescription').textContent = (labels[conflict.type] || 'Penyimpanan memerlukan peninjauan.') +
+        ' Tinjau versi server atau simpan perubahan ini sebagai draft terpisah.';
+      const summarize = payload => {
+        if (!payload) return 'Belum tersedia';
+        const brief = payload.appBrief || {};
+        return ['Nama: ' + (brief.name || payload.state?.brand || 'Tanpa nama'),
+          'Metode: ' + (brief.generationMode || '—'), 'Halaman: ' + ((brief.pages || []).join(', ') || '—'),
+          'Tahap: ' + (payload.flowStep || '—')].join('\n');
+      };
+      $('#draftConflictPreview').textContent = 'Versi server\n' + summarize(reviewedDraft.remote?.payload)
+        + '\n\nPerubahan lokal\n' + summarize(record.payload);
+      $('#draftConflictDetails').textContent = reviewedDraft.remote ? JSON.stringify(reviewedDraft.remote.payload, null, 2).slice(0, 16000) : '';
+      $('#draftUseServer').disabled = !reviewedDraft.remote;
+      $('#draftConflictDialog').showModal();
+    })();
+  });
+  $('#draftConflictClose').addEventListener('click', () => $('#draftConflictDialog').close());
+  $('#draftUseServer').addEventListener('click', () => {
+    const review = reviewedDraft;
+    if (!review?.remote || review.record !== activeRecord || !confirm('Gunakan versi server? Pemulihan lokal tetap disimpan untuk ditinjau.')) return;
+    const recovery = review.record;
+    const wasRecoveryOnly = recovery.recoveryOnly;
+    recovery.recoveryOnly = true;
+    if (!draftSync.persist(recovery)) {
+      recovery.recoveryOnly = wasRecoveryOnly;
+      toast('Pemulihan lokal gagal disimpan.', 'error'); return;
+    }
+    $('#draftConflictDialog').close();
+    const remote = review.remote;
+    updateDraftEntry(recovery);
+    if (!draftEntries.some(item => String(item.draft_id) === String(remote.draft_id))) {
+      draftEntries.unshift({ ...remote.payload, draft_id: remote.draft_id, project_id: remote.project_id,
+        revision: remote.revision, created_at: remote.created_at, updated_at: remote.updated_at });
+    }
+    void resumeWorkspaceDraft({ ...remote.payload, draft_id: remote.draft_id, project_id: remote.project_id, revision: remote.revision }, 'continue');
+  });
+  $('#draftKeepCopy').addEventListener('click', () => {
+    const old = reviewedDraft?.record;
+    if (!old || old !== activeRecord) return;
+    const payload = copyPayload(old.payload);
+    // Keep the original recovery until the copy can be verified on the server.
+    const wasRecoveryOnly = old.recoveryOnly;
+    old.recoveryOnly = true;
+    if (!draftSync.persist(old)) {
+      old.recoveryOnly = wasRecoveryOnly;
+      toast('Pemulihan lokal gagal disimpan.', 'error'); return;
+    }
+    const copy = draftSync.keepCopy(old);
+    draftSync.change(copy, payload, null);
+    if (copy.storageFailed) { draftSync.retire(copy); toast('Salinan lokal gagal disimpan.', 'error'); return; }
+    activeRecord = copy; activeDraftId = null; activeDraft = payload;
+    editingId = null; state.projectId = null;
+    $('#appNameInput').value = payload.appBrief.name;
+    lastDraftFingerprint = canonical(captureDraft());
+    $('#draftConflictDialog').close();
+    setDraftSaveStatus('Menyimpan perubahan...', 'saving');
+  });
+  function resetDraftContext() {
+    activeRecord = null; activeDraft = null; activeDraftId = null; lastDraftFingerprint = null; openedProjectFingerprint = null;
+    setDraftSaveStatus('');
+  }
+  void draftSync.restore().then(async values => {
+    for (const value of values) {
+      if (!draftSync.owned.has(value.localId) && navigator.locks) continue;
+      const id = (!value.recoveryOnly && value.draftId) || ('local:' + value.localId);
+      const entry = { ...value.payload, draft_id: id, project_id: value.projectId, revision: value.revision,
+        _localId: value.localId, local_recovery: true, updated_at: new Date().toISOString() };
+      draftEntries = draftEntries.filter(item => String(item.draft_id) !== String(id));
+      draftEntries.unshift(entry);
+    }
+    // Keep the original legacy recovery. Record its digest only after import
+    // or a verified match so it cannot be imported repeatedly.
+    const legacyKey = 'uig_draft_' + window.UIGENESIS_USER_ID;
+    const legacy = Store.get(legacyKey, null);
+    if (legacy && typeof legacy === 'object') {
+      try {
+        const bytes = new TextEncoder().encode(JSON.stringify(legacy));
+        const digest = await crypto.subtle.digest('SHA-256', bytes);
+        const token = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+        const marker = legacyKey + ':imported-v1';
+        if (localStorage.getItem(marker) !== token) {
+          const { draft_id, local_recovery, project_id, revision, created_at, updated_at, _localId, ...payload } = legacy;
+          const server = (window.UIGENESIS_DRAFTS || []).find(d => Number(d.draft_id) > 0 && Number(d.draft_id) === Number(draft_id));
+          let remote = null;
+          if (server && navigator.onLine) {
+            try { remote = (await draftRequest('GET', '/' + server.draft_id)).draft; } catch (_) { /* Preserve for review. */ }
+          }
+          const localProject = project_id || payload.state?.projectId || payload.editingId || null;
+          if (sameRecovery({ payload, projectId: localProject }, remote)) {
+            localStorage.setItem(marker, token);
+          } else {
+            const already = [...draftSync.records.values()].find(r => r.recoveryOnly && canonical(r.payload) === canonical(payload));
+            const record = already || draftSync.attach(null);
+            if (!already) {
+              record.draftId = Number(draft_id) > 0 ? Number(draft_id) : null;
+              record.projectId = localProject;
+              record.revision = revision || server?.revision || null;
+              record.payload = clone(payload); record.seq = 1; record.dirty = true; record.recoveryOnly = true;
+              record.conflict = { type: remote ? 'recovery' : server ? 'unverified' : 'legacy',
+                draft_id: record.draftId, revision: record.revision };
+            }
+            if (draftSync.persist(record)) {
+              updateDraftEntry(record); localStorage.setItem(marker, token);
+            }
+          }
+        }
+      } catch (error) {
+        // Leave the original untouched if storage or the digest is unavailable.
+        console.warn('Pemulihan lama belum dapat diperiksa.', error.name);
+      }
+    }
+    renderDraftCard();
+  });
+  window.addEventListener('online', () => draftSync.reconnect());
+  window.addEventListener('offline', () => {
+    if (activeRecord?.dirty) setDraftSaveStatus(activeRecord.storageFailed ? 'Gagal menyimpan di perangkat.' : 'Offline — tersimpan di perangkat', activeRecord.storageFailed ? 'error' : 'offline');
+  });
+  window.addEventListener('beforeunload', event => {
+    if ([...draftSync.records.values()].some(record => record.dirty && record.storageFailed)) {
+      event.preventDefault(); event.returnValue = '';
+    }
+  });
   // Palette sent from landing page
   const pending = Store.get('uig_pending_palette', null);
   if (pending && pending.colors) {
@@ -194,7 +396,7 @@
     $('#userName').textContent = u.name;
     $('#userEmail').textContent = u.email;
     $('#userAvatar').textContent = (u.name || 'U').trim().charAt(0).toUpperCase();
-    $('#welcomeText').textContent = `Halo, ${u.name.split(' ')[0]}!`;
+    $('#welcomeText').textContent = `Selamat datang, ${u.name}.`;
   }
   renderUser();
 
@@ -202,7 +404,7 @@
   const VIEWS = {
     overview: ['Ringkasan', 'Pantau aktivitas desain Anda.'],
     generator: ['Buat desain', 'Pilih template siap pakai atau mulai dengan AI.'],
-    projects: ['Proyek Saya', 'Semua desain yang telah Anda simpan.'],
+    projects: ['Proyek Saya', 'Kelola seluruh proyek dan draft desain Anda.'],
     settings: ['Pengaturan', 'Kelola profil dan data akun demo.']
   };
   const GENERATOR_STEP_COPY = {
@@ -218,14 +420,16 @@
   let openExportAfterSave = false;
   let projectExportTarget = null;
   let resumeDraftAfterRoute = false;
+  let resumeRequestSequence = 0;
   function route() {
+    resumeRequestSequence++;
     const requestedView = (location.hash || '#overview').slice(1);
     if (requestedView === 'prototype') { location.hash = '#generator'; return; }
     const v = requestedView;
     const view = VIEWS[v] ? v : 'overview';
     // Keep the sidebar control available throughout the generator flow. The
     // sidebar can remain collapsed after leaving a mockup preview.
-    $('#menuBtn').hidden = view !== 'generator';
+    $('#menuBtn').hidden = false;
     $$('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + view));
     $('.main').classList.toggle('generator-theme', view === 'generator');
     $$('#sideNav a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
@@ -237,6 +441,7 @@
     if (view === 'overview') renderOverview();
     if (view === 'projects') renderProjects();
     if (view === 'generator') {
+      const openingWorkspace = resumeDraftAfterRoute || openRequestedProject;
       if (!resumeDraftAfterRoute && !openRequestedProject && !preservePendingPalette) startNewDesign();
       preservePendingPalette = false;
       let requestedStep = ['form', 'palette', 'framework', 'design', 'mockup', 'edit', 'finished', 'export'].includes(savedFlowStep) ? savedFlowStep : 'form';
@@ -253,6 +458,7 @@
       const resumeStep = resumeDraftAfterRoute
         ? (['mockup', 'edit', 'finished', 'export'].includes(requestedStep) && !hasPrototype ? 'form' : requestedStep)
         : 'form';
+      suppressDraftCapture = openingWorkspace;
       setFlowStep(openRequestedProject ? 'edit' : resumeStep);
       const hasIncompleteAiDraft = Boolean(state.application?.generationMode === 'ai'
         && state.application?.aiMockup?.generationComplete === false
@@ -262,6 +468,8 @@
       openRequestedProject = false;
       resumeDraftAfterRoute = false;
       renderMockup(true);
+      suppressDraftCapture = false;
+      if (openingWorkspace) markDraftBaseline();
       if (openDraftSaveAfterRoute) {
         openDraftSaveAfterRoute = false;
         $('#saveBtn').click();
@@ -273,7 +481,10 @@
   window.addEventListener('hashchange', route);
   document.querySelectorAll('a[href="#generator"]').forEach(link => {
     link.addEventListener('click', event => {
-      if (location.hash === '#generator' && $('#view-generator').classList.contains('active')) return;
+      if (location.hash === '#generator' && $('#view-generator').classList.contains('active')) {
+        closeSidebar();
+        return;
+      }
       event.preventDefault();
       const targetUrl = new URL(location.href);
       targetUrl.hash = 'generator';
@@ -285,7 +496,10 @@
   /* ---------- 04. NAVIGASI SIDEBAR MOBILE ---------- */
   const sidebar = $('#sidebar'), overlay = $('#overlay'), appShell = $('.app'), menuButton = $('#menuBtn');
   function closeSidebar() {
+    const wasOpen = sidebar.classList.contains('open');
     sidebar.classList.remove('open'); overlay.classList.remove('open');
+    sidebar.inert = window.innerWidth <= 960 || appShell.classList.contains('sidebar-collapsed');
+    if (wasOpen) menuButton.focus();
     const expanded = window.innerWidth <= 960 ? false : !appShell.classList.contains('sidebar-collapsed');
     menuButton.setAttribute('aria-expanded', String(expanded));
     menuButton.setAttribute('aria-label', window.innerWidth <= 960 ? 'Buka menu' : expanded ? 'Sembunyikan sidebar' : 'Tampilkan sidebar');
@@ -293,6 +507,7 @@
   function setSidebarCollapsed(collapsed) {
     if (window.innerWidth <= 960) { if (collapsed) closeSidebar(); return; }
     appShell.classList.toggle('sidebar-collapsed', collapsed);
+    sidebar.inert = collapsed;
     menuButton.setAttribute('aria-expanded', String(!collapsed));
     menuButton.setAttribute('aria-label', collapsed ? 'Tampilkan sidebar' : 'Sembunyikan sidebar');
   }
@@ -300,6 +515,9 @@
     if (window.innerWidth <= 960) {
       const opening = !sidebar.classList.contains('open');
       sidebar.classList.toggle('open', opening); overlay.classList.toggle('open', opening);
+      sidebar.inert = !opening;
+      if (opening) $('#closeDrawer').focus();
+      else menuButton.focus();
       menuButton.setAttribute('aria-expanded', String(opening));
       menuButton.setAttribute('aria-label', opening ? 'Tutup menu' : 'Buka menu');
     } else setSidebarCollapsed(!appShell.classList.contains('sidebar-collapsed'));
@@ -308,11 +526,23 @@
     if (window.innerWidth > 960) closeSidebar();
     else {
       appShell.classList.remove('sidebar-collapsed');
+      closeSidebar();
       menuButton.setAttribute('aria-label', 'Buka menu');
       menuButton.setAttribute('aria-expanded', 'false');
     }
   });
   overlay.addEventListener('click', closeSidebar);
+  $('#closeDrawer').addEventListener('click', closeSidebar);
+  document.addEventListener('keydown', event => {
+    if (!sidebar.classList.contains('open')) return;
+    if (event.key === 'Escape') { event.preventDefault(); closeSidebar(); return; }
+    if (event.key !== 'Tab') return;
+    const items = [...sidebar.querySelectorAll('a[href], button:not([disabled]), summary')]
+      .filter(el => el.getClientRects().length && !el.closest('[hidden]'));
+    if (!items.length) return;
+    if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); items.at(-1).focus(); }
+    else if (!event.shiftKey && document.activeElement === items.at(-1)) { event.preventDefault(); items[0].focus(); }
+  });
 
   /* ---------- 05. MODAL & SHORTCUT GLOBAL ---------- */
   function openModal(id) { $(id).classList.add('open'); }
@@ -454,11 +684,15 @@
 
   // Presets
   const presetHtml = PRESETS.map((p, i) => `
-    <button class="preset tw:cursor-pointer tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-white tw:p-1 tw:transition hover:tw:-translate-y-0.5 hover:tw:border-[#c9c9da]" data-preset="${i}" title="${p.name}">
+    <button class="preset tw:cursor-pointer tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-white tw:p-1 tw:transition hover:tw:-translate-y-0.5 hover:tw:border-[var(--primary)]" data-preset="${i}" title="${p.name}">
       <div class="tw:flex tw:h-[26px] tw:overflow-hidden tw:rounded-[7px] tw:[&_i]:flex-1">${COLOR_ROLES.map(r => `<i style="background:${p.colors[r.key]}"></i>`).join('')}</div><span class="tw:mt-[3px] tw:block tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:text-center tw:text-[10px] tw:font-bold tw:text-[var(--muted)]">${p.name}</span>
     </button>`).join('');
   $('#presetList').innerHTML = presetHtml;
-  $('#quickPresets').innerHTML = presetHtml;
+  $('#quickPresets').innerHTML = PRESETS.map((p, i) => `
+    <button type="button" class="workspace-palette" data-preset="${i}" title="Gunakan palet ${escapeHtml(p.name)}">
+      <span class="workspace-palette-colors">${COLOR_ROLES.map(r => `<i style="background:${p.colors[r.key]}"></i>`).join('')}</span>
+      <span>${escapeHtml(p.name)}</span>
+    </button>`).join('');
   function applyPreset(i) {
     const p = PRESETS[i];
     state.colors = { ...p.colors };
@@ -472,7 +706,14 @@
   });
   $('#quickPresets').addEventListener('click', e => {
     const b = e.target.closest('[data-preset]');
-    if (b) { applyPreset(+b.dataset.preset); location.hash = '#generator'; }
+    if (!b) return;
+    startNewDesign();
+    applyPreset(+b.dataset.preset);
+    preservePendingPalette = true;
+    const url = new URL(location.href);
+    url.hash = 'generator';
+    history.replaceState(history.state, '', url);
+    route();
   });
 
   /* ---------- 07. FORMULIR KEBUTUHAN & ALUR GENERATE ----------
@@ -764,7 +1005,7 @@
     generatorMode = choice.dataset.generationMode;
     state.templatePending = false;
     if (generatorMode === 'template') $('#templateBrandInput').value = $('#appNameInput').value.trim();
-    setFlowStep('form');
+    configureSelection(() => setFlowStep('form'));
     saveDraft();
   });
   const pendingGenerationMode = Store.get('uig_pending_generation_mode', null);
@@ -787,7 +1028,7 @@
     if (!state.templateReady) return;
     generatorMode = 'template';
     $('#templateBrandInput').value = state.brand || '';
-    setFlowStep('form');
+    openProjectControls(() => setFlowStep('form'));
   });
   $('#editTemplateSettingsBtn').addEventListener('click', () => {
     if (!state.templateReady) return;
@@ -797,8 +1038,7 @@
     const application = state.application || {};
     appBrief = { ...application, name: state.brand, generationMode: 'template', templateKey: state.selectedTemplateKey || state.type };
     renderCategoryOptions(application.category || $('#appCategory').value, state.templatePages || application.pages || [], application.features || []);
-    setFlowStep('form');
-    saveDraft();
+    openProjectControls(() => { setFlowStep('form'); saveDraft(); });
   });
   $('#editTemplatePaletteBtn').addEventListener('click', () => {
     if (!state.templateReady) return;
@@ -816,7 +1056,7 @@
     renderBuiltInPalettes($('#appStyle').value);
     syncPaletteSelection();
     $('#prepareDesignBtn').disabled = false;
-    setFlowStep('palette');
+    openProjectControls(() => setFlowStep('palette'));
   });
   $('#templateChoiceGrid').addEventListener('click', event => {
     const infoButton = event.target.closest('[data-info-template]');
@@ -867,7 +1107,7 @@
     renderCategoryOptions(category, state.templatePages, []);
     appBrief = { name: state.brand, category, style, generationMode: 'template', templateKey: type, pages: [...state.templatePages], features: [] };
     syncLogoPreview(); syncControls(); syncSwatches();
-    setFlowStep('form');
+    configureSelection(() => setFlowStep('form'));
     saveDraft();
     toast(`${TEMPLATES[type].label} dipilih. Lengkapi kebutuhan aplikasinya.`);
   });
@@ -963,10 +1203,10 @@
     const formStep = step === 'form';
     const templateConfigStep = formStep && generatorMode === 'template' && Boolean(state.templatePending);
     $('#viewSub').textContent = generatorMode === 'template'
-      ? (step === 'form' ? (templateConfigStep ? 'Beri nama template, lalu lanjutkan ke pratinjau.' : 'Sesuaikan nama dan kebutuhan dasar. Tata letak mengikuti template pilihanmu.') : ['mockup', 'edit', 'finished'].includes(step) ? 'Template siap disesuaikan langsung di pratinjau.' : 'Pilih warna dan tinjau template sebelum digunakan.')
+      ? (step === 'form' ? (templateConfigStep ? 'Beri nama template, lalu lanjutkan ke pratinjau.' : 'Sesuaikan nama dan kebutuhan dasar. Tata letak mengikuti template pilihan Anda.') : ['mockup', 'edit', 'finished'].includes(step) ? 'Template siap disesuaikan langsung di pratinjau.' : 'Pilih warna dan tinjau template sebelum digunakan.')
       : GENERATOR_STEP_COPY[step] || VIEWS.generator[1];
     const previewStep = ['mockup', 'edit', 'finished'].includes(step);
-    $('#menuBtn').hidden = !$('#view-generator').classList.contains('active');
+    $('#menuBtn').hidden = false;
     if (previewStep) setSidebarCollapsed(true);
     const choosingMethod = formStep && !generatorMode;
     $('.main').classList.toggle('generator-intro', choosingMethod);
@@ -985,7 +1225,7 @@
       else if (child.dataset.templateNameOnly === 'hidden') { child.hidden = false; delete child.dataset.templateNameOnly; }
       if (templateConfigStep && !keep) child.dataset.templateNameOnly = 'hidden';
     });
-    $('#buildAppBtn').textContent = generatorMode === 'template' ? 'Terapkan Template' : 'Generate Desain';
+    $('#buildAppBtn').textContent = generatorMode === 'template' ? 'Terapkan Template' : 'Buat desain';
     $('#recommendationSection').hidden = step !== 'palette';
     $('#designSection').hidden = step !== 'design';
     $('#editControls').hidden = true;
@@ -1000,7 +1240,7 @@
       || !hasCurrentAiPage || Boolean(aiMockup?.isGenerating || aiMockup?.isRegenerating);
     $('#editMockupBtn').hidden = isAiGeneratedProject() || !['mockup', 'edit', 'finished'].includes(step);
     $('#editMockupBtn').textContent = step === 'edit' ? 'Selesai Edit' : step === 'finished' ? 'Edit Lagi' : 'Edit di Mockup';
-    $('#editMockupBtn').className = `tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px] ${step === 'edit' ? 'tw:border-transparent tw:bg-[var(--brand)] tw:text-white tw:shadow-[0_8px_20px_-8px_rgba(109,74,255,.7)] hover:tw:bg-[#5a37f0] finish-edit-cta' : 'tw:border-white/15 tw:bg-[#4a1b30] tw:text-[#fff4f7] hover:tw:border-[#f6cdd8]/50 hover:tw:bg-[#61223b]'}`;
+    $('#editMockupBtn').className = `tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px] ${step === 'edit' ? 'tw:border-transparent tw:bg-[var(--brand)] tw:text-[var(--text-primary)] tw:shadow-sm hover:tw:bg-[var(--primary-hover)] finish-edit-cta' : 'tw:border-[var(--border)] tw:bg-[var(--primary-soft)] tw:text-[var(--text-primary)] hover:tw:border-[var(--primary)] hover:tw:bg-[var(--primary-soft)]'}`;
     $('#canvasColorTool').hidden = step !== 'edit';
     $('#canvasEditHint').hidden = step !== 'edit';
     $('#canvasEditHint').textContent = step === 'edit' ? 'Pilih teks, gambar, atau kartu di pratinjau. Kartu bisa diseret.' : '';
@@ -1020,9 +1260,9 @@
       el.classList.toggle('done', done);
       el.classList.toggle('tw:text-[var(--brand)]', active);
       el.querySelector('b')?.classList.toggle('tw:bg-[var(--brand)]', active);
-      el.querySelector('b')?.classList.toggle('tw:text-white', active);
+      el.querySelector('b')?.classList.toggle('tw:text-[var(--text-primary)]', active);
       el.querySelector('b')?.classList.toggle('tw:bg-[rgba(202,181,244,.5)]', done);
-      el.querySelector('b')?.classList.toggle('tw:text-[#6041c8]', done);
+      el.querySelector('b')?.classList.toggle('tw:text-[var(--primary)]', done);
     });
     saveDraft();
   }
@@ -1156,7 +1396,10 @@
     clone.querySelectorAll('[contenteditable], [draggable], [data-canvas-draggable], [data-canvas-dragging], [data-canvas-drop-before]').forEach(el => {
       ['contenteditable', 'draggable', 'data-canvas-draggable', 'data-canvas-dragging', 'data-canvas-drop-before'].forEach(attr => el.removeAttribute(attr));
     });
-    clone.querySelectorAll('.canvas-selected-element').forEach(el => el.classList.remove('canvas-selected-element'));
+    clone.querySelectorAll('.canvas-selected-element').forEach(el => {
+      el.classList.remove('canvas-selected-element');
+      if (!el.getAttribute('class')) el.removeAttribute('class');
+    });
     return clone.innerHTML;
   }
   function alignmentGuideLayer(root) {
@@ -1218,6 +1461,7 @@
     }));
     return parsed.body.firstElementChild ? targetDocument.importNode(parsed.body.firstElementChild, true) : null;
   }
+  const canvasBaselines = new WeakMap();
   function prepareCanvasEditing(root) {
     root.querySelectorAll(canvasTextSelector).forEach(el => {
       const canEditNestedHeading = el.matches('h1,h2,h3,h4,h5,h6,p');
@@ -1227,6 +1471,7 @@
       el.draggable = false;
       el.dataset.canvasDraggable = 'true';
     });
+    if (!canvasBaselines.has(root)) canvasBaselines.set(root, cleanCanvasMarkup(root));
     if (root.__uigenesisCanvasEditor) return;
     const documentRef = root.ownerDocument;
     if (documentRef?.head && !documentRef.getElementById('uigenesisCanvasEditStyles')) {
@@ -1282,7 +1527,8 @@
     root.addEventListener('pointerup', endCanvasPointerDrag, true);
     root.addEventListener('pointercancel', endCanvasPointerDrag, true);
     root.addEventListener('input', () => {
-      if (selectedCanvasElement && root.contains(selectedCanvasElement)) { updateCanvasInspector(selectedCanvasElement); persistCanvasPage(); }
+      if (selectedCanvasElement && root.contains(selectedCanvasElement)) updateCanvasInspector(selectedCanvasElement);
+      persistCanvasPage();
     });
     root.__uigenesisCanvasEditor = true;
   }
@@ -1343,7 +1589,6 @@
     prepareCanvasEditing(root); selectCanvasElement(replacement, root); persistCanvasPage();
   });
   $('#clearCanvasSelectionBtn').addEventListener('click', () => selectCanvasElement(null, mockEl));
-  let paletteChoices = [], aiPaletteChoices = [], selectedPalette = null, selectedPaletteSource = 'recommendation';
   const categoryPalettes = {
     commerce: [2, 1, 5, 0], productivity: [0, 7, 6, 2], education: [4, 0, 3, 2], wellness: [3, 2, 0, 1],
     food: [1, 3, 5, 4], portfolio: [7, 4, 0, 6], content: [4, 5, 0, 3]
@@ -1396,7 +1641,7 @@
       return `<i class="tw:grid tw:h-[72px] tw:min-w-0 tw:content-end tw:gap-[3px] tw:p-1.5 tw:text-[var(--swatch-ink)] tw:not-italic tw:[&_small]:overflow-hidden tw:[&_small]:text-ellipsis tw:[&_small]:whitespace-nowrap tw:[&_small]:text-[8px] tw:[&_b]:overflow-hidden tw:[&_b]:text-ellipsis tw:[&_b]:whitespace-nowrap tw:[&_b]:text-[8px]" style="--swatch:${color};--swatch-ink:${ink};background:var(--swatch)"><small>${role.label}</small><b>${color}</b></i>`;
     }).join('')}</span>`;
   }
-  let communityPaletteOverrides = {}, communityPaletteDraft = null, communityPaletteEditIndex = null, communityActiveRole = 'primary';
+  let communityPaletteDraft = null, communityPaletteEditIndex = null, communityActiveRole = 'primary';
   function getSelectedPalette() {
     const style = $('#appStyle').value;
     const key = paletteOverrideKey(style, selectedPalette);
@@ -1418,7 +1663,7 @@
           <span class="recommendation-heading tw:flex tw:items-center tw:justify-between tw:gap-2 tw:[&_b]:text-sm tw:[&_small]:mt-1 tw:[&_small]:block tw:[&_small]:text-[11px] tw:[&_small]:text-[var(--muted)]"><span><b>${escapeHtml(palette.name)}</b><small>${sourceName}</small></span><span class="recommendation-choice tw:flex-none tw:rounded-full tw:bg-[var(--surface)] tw:px-2 tw:py-1.5 tw:text-[10px] tw:font-bold tw:text-[var(--muted)]">Pilih palet</span></span>
           ${paletteSwatches(palette)}
         </button>
-        <button type="button" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[10px] tw:border tw:border-solid tw:border-white/15 tw:bg-[#4a1b30] tw:px-3 tw:py-[7px] tw:text-[13px] tw:font-bold tw:text-[#fff4f7] tw:cursor-pointer tw:whitespace-nowrap tw:transition hover:tw:border-[#f6cdd8]/50 hover:tw:bg-[#61223b] community-palette-edit tw:justify-self-start" data-edit-community-palette="${index}">Edit palet ini</button>
+        <button type="button" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--primary-soft)] tw:px-3 tw:py-[7px] tw:text-[13px] tw:font-bold tw:text-[var(--text-primary)] tw:cursor-pointer tw:whitespace-nowrap tw:transition hover:tw:border-[var(--primary)] hover:tw:bg-[var(--primary-soft)] community-palette-edit tw:justify-self-start" data-edit-community-palette="${index}">Edit palet ini</button>
       </article>`;
     }).join('');
   }
@@ -1433,8 +1678,8 @@
     editor.innerHTML = `
       <div class="community-editor-head tw:mb-4 tw:flex tw:items-start tw:justify-between tw:gap-3"><div><span class="summary-kicker tw:text-[10px] tw:font-extrabold tw:tracking-[.12em] tw:text-[var(--brand)]">EDIT PALET UIGENESIS</span><h5 class="tw:my-1 tw:text-base">Sesuaikan ${escapeHtml(palette.name)}</h5><p class="muted tw:m-0">Pilih kelompok warna yang ingin diganti, lalu pilih warna penggantinya.</p></div><span class="palette-source-badge tw:flex-none tw:rounded-full tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:px-2.5 tw:py-[7px] tw:text-[10px] tw:font-bold tw:text-[var(--muted)]">Kustom</span></div>
       <div class="palette-role-grid tw:grid tw:grid-cols-5 tw:gap-2 tw:max-[640px]:grid-cols-2">${COLOR_ROLES.map(item => `<button type="button" class="palette-role-choice tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:cursor-pointer tw:rounded-[11px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-white tw:p-2.5 tw:text-left tw:text-[var(--ink)] ${item.key === role.key ? 'active' : ''}" data-palette-role="${item.key}" aria-pressed="${item.key === role.key}"><i class="tw:size-[30px] tw:shrink-0 tw:rounded-lg tw:border tw:border-solid tw:border-black/10" style="background:${palette.colors[item.key]}"></i><span class="tw:grid tw:min-w-0 tw:gap-[3px]"><b class="tw:text-[11px]">${item.label}</b><small class="tw:text-[9px] tw:text-[var(--muted)]">${palette.colors[item.key].toUpperCase()}</small></span>${item.key === role.key ? '<strong class="tw:ml-auto tw:text-[9px] tw:text-[var(--brand)]">Dipilih</strong>' : ''}</button>`).join('')}</div>
-      <div class="palette-color-pool tw:mt-3.5 tw:rounded-xl tw:bg-[#f7f7fb] tw:p-3.5"><div class="palette-color-pool-head tw:mb-2.5 tw:flex tw:items-center tw:justify-between tw:gap-2.5"><b class="tw:text-xs">Warna pengganti untuk ${role.label}</b><span class="muted">Pilih salah satu warna</span></div><div class="palette-color-options tw:flex tw:flex-wrap tw:gap-2">${options.map(option => `<button type="button" class="palette-color-option tw:grid tw:grid-cols-[22px_auto] tw:items-center tw:gap-[7px] tw:cursor-pointer tw:rounded-[9px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-white tw:px-2 tw:py-1.5 tw:text-[var(--ink)] ${option.color.toLowerCase() === palette.colors[role.key].toLowerCase() ? 'active' : ''}" data-palette-color="${option.color}" title="${escapeHtml(option.name)} — ${option.color}" aria-label="Gunakan ${option.color} dari palet ${escapeHtml(option.name)}"><i class="tw:size-[22px] tw:rounded-md tw:border tw:border-solid tw:border-black/10" style="background:${option.color}"></i><span class="tw:text-[10px] tw:font-bold">${option.color.toUpperCase()}</span></button>`).join('')}</div></div>
-      <div class="community-editor-actions tw:mt-3.5 tw:flex tw:justify-end tw:gap-2"><button type="button" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[#cfcfe0] hover:tw:bg-[#fbfbfe]" data-community-edit-cancel>Batal</button><button type="button" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:bg-[var(--brand)] tw:text-white tw:shadow-[0_8px_20px_-8px_rgba(109,74,255,.7)] hover:tw:bg-[#5a37f0]" data-community-edit-save>Selesai, gunakan palet</button></div>`;
+      <div class="palette-color-pool tw:mt-3.5 tw:rounded-xl tw:bg-[var(--background)] tw:p-3.5"><div class="palette-color-pool-head tw:mb-2.5 tw:flex tw:items-center tw:justify-between tw:gap-2.5"><b class="tw:text-xs">Warna pengganti untuk ${role.label}</b><span class="muted">Pilih salah satu warna</span></div><div class="palette-color-options tw:flex tw:flex-wrap tw:gap-2">${options.map(option => `<button type="button" class="palette-color-option tw:grid tw:grid-cols-[22px_auto] tw:items-center tw:gap-[7px] tw:cursor-pointer tw:rounded-[9px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-white tw:px-2 tw:py-1.5 tw:text-[var(--ink)] ${option.color.toLowerCase() === palette.colors[role.key].toLowerCase() ? 'active' : ''}" data-palette-color="${option.color}" title="${escapeHtml(option.name)} — ${option.color}" aria-label="Gunakan ${option.color} dari palet ${escapeHtml(option.name)}"><i class="tw:size-[22px] tw:rounded-md tw:border tw:border-solid tw:border-black/10" style="background:${option.color}"></i><span class="tw:text-[10px] tw:font-bold">${option.color.toUpperCase()}</span></button>`).join('')}</div></div>
+      <div class="community-editor-actions tw:mt-3.5 tw:flex tw:justify-end tw:gap-2"><button type="button" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[var(--primary)] hover:tw:bg-[var(--primary-soft)]" data-community-edit-cancel>Batal</button><button type="button" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:bg-[var(--brand)] tw:text-[var(--text-primary)] tw:shadow-sm hover:tw:bg-[var(--primary-hover)]" data-community-edit-save>Selesai, gunakan palet</button></div>`;
   }
   function openCommunityPaletteEditor(index) {
     const style = $('#appStyle').value;
@@ -1472,7 +1717,7 @@
     state.brand = brief.name;
     syncControls(); renderMockup(true); saveDraft();
     setFlowStep('palette');
-    const skeletonCard = '<div class="tw:grid tw:gap-4 tw:rounded-2xl tw:border tw:border-solid tw:border-white/10 tw:bg-[#321321] tw:p-4" aria-hidden="true"><span class="tw:h-5 tw:w-2/3 tw:animate-pulse tw:rounded tw:bg-white/10"></span><span class="tw:h-3 tw:w-1/2 tw:animate-pulse tw:rounded tw:bg-white/[.07]"></span><span class="tw:h-[126px] tw:animate-pulse tw:rounded-xl tw:bg-[linear-gradient(90deg,#432032,#5a293e,#432032)] tw:bg-[length:200%_100%]"></span></div>';
+    const skeletonCard = '<div class="tw:grid tw:gap-4 tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:p-4" aria-hidden="true"><span class="tw:h-5 tw:w-2/3 tw:animate-pulse tw:rounded tw:bg-[var(--border)]"></span><span class="tw:h-3 tw:w-1/2 tw:animate-pulse tw:rounded tw:bg-[var(--border)]"></span><span class="tw:h-[126px] tw:animate-pulse tw:rounded-xl tw:bg-[var(--background)]"></span></div>';
     $('#recommendationList').setAttribute('aria-busy', 'true');
     $('#builtInPaletteGallery').setAttribute('aria-busy', 'true');
     $('#recommendationList').innerHTML = Array.from({ length: 3 }, () => skeletonCard).join('');
@@ -1533,16 +1778,45 @@
       $('#builtInPaletteGallery').removeAttribute('aria-busy');
     }
     selectedPalette = paletteChoices[0];
+    renderPaletteChoices(brief);
+    saveDraft();
+  }
+  function renderPaletteChoices(brief) {
     renderBuiltInPalettes(brief.style);
     $('#recommendationList').innerHTML = paletteChoices.map((index, i) => {
       const p = selectedPaletteSource === 'ai' ? aiPaletteChoices[index] : paletteForStyle(brief.style, index);
-      return `<button type="button" class="recommendation-card tw:grid tw:w-full tw:min-w-0 tw:content-start tw:gap-4 tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:p-4 tw:text-left tw:text-[var(--ink)] tw:cursor-pointer tw:transition ${i === 0 ? 'active' : ''}" data-recommendation="${index}" aria-pressed="${i === 0}">
-        <span class="recommendation-heading tw:flex tw:items-center tw:justify-between tw:gap-2 tw:[&_b]:text-sm tw:[&_small]:mt-1 tw:[&_small]:block tw:[&_small]:text-[11px] tw:[&_small]:text-[var(--muted)]"><span><b>${p.name}</b><small>${i === 0 ? 'Rekomendasi utama' : 'Pilihan alternatif'}</small></span><span class="recommendation-choice tw:flex-none tw:rounded-full tw:bg-[var(--surface)] tw:px-2 tw:py-1.5 tw:text-[10px] tw:font-bold tw:text-[var(--muted)]">${i === 0 ? '✓ Dipilih' : 'Pilih palet'}</span></span>
+      const active = ['ai', 'recommendation'].includes(selectedPaletteSource) && index === selectedPalette;
+      return `<button type="button" class="recommendation-card tw:grid tw:w-full tw:min-w-0 tw:content-start tw:gap-4 tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:p-4 tw:text-left tw:text-[var(--ink)] tw:cursor-pointer tw:transition ${active ? 'active' : ''}" data-recommendation="${index}" aria-pressed="${active}">
+        <span class="recommendation-heading tw:flex tw:items-center tw:justify-between tw:gap-2 tw:[&_b]:text-sm tw:[&_small]:mt-1 tw:[&_small]:block tw:[&_small]:text-[11px] tw:[&_small]:text-[var(--muted)]"><span><b>${p.name}</b><small>${active ? 'Rekomendasi utama' : 'Pilihan alternatif'}</small></span><span class="recommendation-choice tw:flex-none tw:rounded-full tw:bg-[var(--surface)] tw:px-2 tw:py-1.5 tw:text-[10px] tw:font-bold tw:text-[var(--muted)]">${active ? '✓ Dipilih' : 'Pilih palet'}</span></span>
         ${paletteSwatches(p)}
       </button>`;
     }).join('');
+    syncPaletteSelection();
     $('#prepareDesignBtn').disabled = false;
-    setFlowStep('palette');
+  }
+  function restorePaletteUi(payload) {
+    const ui = payload.paletteUi;
+    const brief = briefValues();
+    paletteChoices = Array.isArray(ui?.choices) ? [...ui.choices] : [];
+    aiPaletteChoices = Array.isArray(ui?.aiChoices) ? clone(ui.aiChoices) : [];
+    communityPaletteOverrides = ui?.overrides ? clone(ui.overrides) : {};
+    selectedPaletteSource = ui?.source || 'recommendation';
+    selectedPalette = ui?.selected ?? null;
+    if (!['palette', 'design'].includes(payload.flowStep)) return;
+    if (!paletteChoices.length) {
+      paletteChoices = [...(stylePalettes[brief.style] || stylePalettes.modern)];
+      selectedPalette = paletteChoices[0];
+      selectedPaletteSource = 'recommendation';
+      if (payload.state?.selectedPalette?.colors) {
+        communityPaletteOverrides[paletteOverrideKey(brief.style, selectedPalette)] = clone(payload.state.selectedPalette);
+        selectedPaletteSource = 'community';
+      }
+    }
+    renderPaletteChoices(brief);
+    $('#recommendationNote').textContent = 'Pilihan palet dari draft dipulihkan.';
+    if (payload.flowStep === 'design' && getSelectedPalette()) {
+      renderDesignSummary(brief, getSelectedPalette(), payload.state?.selectedTemplateKey || payload.appBrief?.templateKey);
+    }
   }
   $('#recommendBtn').addEventListener('click', async () => {
     if (state.templatePending && generatorMode === 'template') {
@@ -1568,7 +1842,7 @@
       renderMockup(true); saveDraft();
       Stats.bump('mockups', 1, { project_id: editingId || null, category: brief.category, style: brief.style, source: 'template' });
       setFlowStep('mockup');
-      toast(`${TEMPLATES[templateKey].label} siap. Kamu bisa mengedit halaman dan mengganti palet kapan saja.`);
+      toast(`${TEMPLATES[templateKey].label} siap. Anda dapat mengedit halaman dan mengganti palet kapan saja.`);
       return;
     }
     if (!$('#appCategory').value || !$('#appStyle').value || !$$('#pageOptions input:checked').length) {
@@ -1584,6 +1858,7 @@
     selectedPalette = +card.dataset.recommendation;
     selectedPaletteSource = aiPaletteChoices.length ? 'ai' : 'recommendation';
     syncPaletteSelection();
+    saveDraft(true);
   });
   $('#builtInPaletteGallery').addEventListener('click', e => {
     const editButton = e.target.closest('[data-edit-community-palette]');
@@ -1596,6 +1871,7 @@
     selectedPalette = +card.dataset.communityPalette;
     selectedPaletteSource = 'community';
     syncPaletteSelection();
+    saveDraft(true);
   });
   $('#communityPaletteEditor').addEventListener('click', e => {
     const roleButton = e.target.closest('[data-palette-role]');
@@ -1629,6 +1905,7 @@
       $('#communityPaletteEditor').innerHTML = '';
       renderBuiltInPalettes($('#appStyle').value);
       syncPaletteSelection();
+      saveDraft(true);
       toast('Palet kustom siap digunakan');
     }
   });
@@ -1666,26 +1943,28 @@
       button.disabled = false;
       button.textContent = originalText;
     }
-    const type = { commerce: 'ecommerce', productivity: 'saas', education: 'landing', wellness: 'fitness', food: 'ecommerce', portfolio: 'portfolio', content: 'blog' }[brief.category];
+    renderDesignSummary(brief, palette, templateKey);
+    setFlowStep('design');
+  });
+  function renderDesignSummary(brief, palette, templateKey) {
     const category = $('#appCategory').selectedOptions[0].textContent;
     const style = $('#appStyle').selectedOptions[0].textContent;
     const list = items => items.length
-      ? `<div class="summary-tags tw:flex tw:flex-wrap tw:gap-2">${items.map(item => `<span class="tw:rounded-full tw:border tw:border-solid tw:border-[#9c536c] tw:bg-[#542039] tw:px-3 tw:py-2 tw:text-[13px] tw:leading-[1.35] tw:text-[#fff4f7]">${escapeHtml(item)}</span>`).join('')}</div>`
+      ? `<div class="summary-tags tw:flex tw:flex-wrap tw:gap-2">${items.map(item => `<span class="tw:rounded-full tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--primary-soft)] tw:px-3 tw:py-2 tw:text-[13px] tw:leading-[1.35] tw:text-[var(--text-primary)]">${escapeHtml(item)}</span>`).join('')}</div>`
       : '<span class="summary-empty tw:text-sm tw:text-[var(--muted)]">Belum ada pilihan</span>';
     $('#designSummary').innerHTML = `
       <div class="design-summary-head tw:flex tw:items-center tw:justify-between tw:gap-3 tw:border-b tw:border-solid tw:border-[var(--line)] tw:py-3.5"><span class="summary-kicker tw:text-xs tw:font-extrabold tw:tracking-[.1em] tw:text-[var(--brand)]">RINGKASAN DESAIN</span></div>
       <div class="design-summary-grid tw:grid tw:grid-cols-2 tw:gap-3.5 tw:py-4 tw:pb-5 tw:max-[640px]:gap-2.5">
-        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-white/15 tw:bg-[#3b1427] tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#e3b8c7]">Nama aplikasi</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#fff4f7]">${escapeHtml(brief.name)}</strong></section>
-        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-white/15 tw:bg-[#3b1427] tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#e3b8c7]">Kategori</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#fff4f7]">${escapeHtml(category)}</strong></section>
-        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-white/15 tw:bg-[#3b1427] tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#e3b8c7]">Gaya desain</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#fff4f7]">${escapeHtml(style)}</strong></section>
-        ${templateKey && TEMPLATES[templateKey] ? `<section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-white/15 tw:bg-[#3b1427] tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#e3b8c7]">Template acuan</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#fff4f7]">${escapeHtml(TEMPLATES[templateKey].label)}</strong></section>` : ''}
-        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-white/15 tw:bg-[#3b1427] tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#e3b8c7]">Struktur situs</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#fff4f7]">${brief.site_structure === 'single_page' ? 'Satu halaman (scroll)' : 'Halaman terpisah'}</strong></section>
-        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-white/15 tw:bg-[#3b1427] tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#e3b8c7]">Halaman yang dibutuhkan · ${brief.pages.length}</small>${list(brief.pages)}</section>
-        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-white/15 tw:bg-[#3b1427] tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#e3b8c7]">Fitur yang dibutuhkan · ${brief.features.length}</small>${list(brief.features)}</section>
-        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-white/15 tw:bg-[#3b1427] tw:px-5 tw:py-[18px] tw:shadow-[0_4px_14px_rgba(32,27,70,.035)]"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[#e3b8c7]">Palet warna terpilih</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[#fff4f7]">${escapeHtml(palette.name)}</strong><div class="summary-palette tw:mt-3.5 tw:flex tw:gap-3.5 tw:max-[640px]:gap-2.5">${COLOR_ROLES.map(role => `<span class="tw:grid tw:justify-items-center tw:gap-1.5 tw:text-[11px] tw:text-[var(--muted)]" title="${role.label}: ${palette.colors[role.key]}"><i class="tw:size-[38px] tw:rounded-[11px] tw:border tw:border-solid tw:border-black/10" style="background:${palette.colors[role.key]}"></i><small>${role.label}</small></span>`).join('')}</div></section>
+        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Nama aplikasi</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[var(--text-primary)]">${escapeHtml(brief.name)}</strong></section>
+        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Kategori</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[var(--text-primary)]">${escapeHtml(category)}</strong></section>
+        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Gaya desain</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[var(--text-primary)]">${escapeHtml(style)}</strong></section>
+        ${templateKey && TEMPLATES[templateKey] ? `<section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Template acuan</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[var(--text-primary)]">${escapeHtml(TEMPLATES[templateKey].label)}</strong></section>` : ''}
+        <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Struktur situs</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[var(--text-primary)]">${brief.site_structure === 'single_page' ? 'Satu halaman (scroll)' : 'Halaman terpisah'}</strong></section>
+        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Halaman yang dibutuhkan · ${brief.pages.length}</small>${list(brief.pages)}</section>
+        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Fitur yang dibutuhkan · ${brief.features.length}</small>${list(brief.features)}</section>
+        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Palet warna terpilih</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[var(--text-primary)]">${escapeHtml(palette.name)}</strong><div class="summary-palette tw:mt-3.5 tw:flex tw:gap-3.5 tw:max-[640px]:gap-2.5">${COLOR_ROLES.map(role => `<span class="tw:grid tw:justify-items-center tw:gap-1.5 tw:text-[11px] tw:text-[var(--muted)]" title="${role.label}: ${palette.colors[role.key]}"><i class="tw:size-[38px] tw:rounded-[11px] tw:border tw:border-solid tw:border-black/10" style="background:${palette.colors[role.key]}"></i><small>${role.label}</small></span>`).join('')}</div></section>
       </div>`;
-    setFlowStep('design');
-  });
+  }
   $('#backToPaletteBtn').addEventListener('click', () => setFlowStep('palette'));
   let mockupProgressTimer = null;
   $('#buildAppBtn').addEventListener('click', async () => {
@@ -1785,7 +2064,7 @@
       }
       if (!response.body?.getReader) throw new Error('Browser tidak mendukung progres generate bertahap.');
 
-      const typeByCategory = { commerce: 'ecommerce', productivity: 'saas', education: 'landing', wellness: 'fitness', food: 'ecommerce', portfolio: 'portfolio', content: 'blog' };
+      const typeByCategory = { commerce: 'velora', productivity: 'hollr', education: 'smacendikia', wellness: 'fitness', food: 'pendoporasa', portfolio: 'maribertemu', content: 'lantera' };
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffered = '';
@@ -1794,7 +2073,7 @@
       const initializeStream = event => {
         updateMockupQuota(event.used, event.limit);
         state.brand = brief.name;
-        state.type = typeByCategory[brief.category] || 'landing';
+        state.type = validTemplateType(typeByCategory[brief.category]);
         state.templateReady = false;
         state.templatePending = false;
         state.projectId = event.project_id || state.projectId || null;
@@ -1875,7 +2154,7 @@
         if (partialPages.length) {
           state.application.aiMockup.isGenerating = false;
           state.application.aiMockup.generationComplete = false;
-          streamLabel.textContent = `${partialPages.length} dari ${brief.pages.length} halaman tersimpan sebagai draft. Generate belum selesai.`;
+          streamLabel.textContent = `${partialPages.length} dari ${brief.pages.length} halaman tersimpan sebagai draft. Pembuatan belum selesai.`;
           streamCount.textContent = `${partialPages.length} / ${brief.pages.length} halaman`;
           $('#mockupRetryBtn').hidden = false;
           renderPageSwitcher(); saveDraft(); setFlowStep('mockup');
@@ -1942,7 +2221,7 @@
     const generateButton = $('#buildAppBtn');
     const endpoint = generateButton?.dataset.aiEndpoint;
     if (!endpoint) {
-      toast('Endpoint Generate AI belum tersedia.', 'error');
+      toast('Layanan pembuatan AI belum tersedia.', 'error');
       return;
     }
 
@@ -2050,7 +2329,7 @@
       consumeLines(decoder.decode());
       if (buffered.trim()) handleEvent(JSON.parse(buffered));
       if (streamError) throw new Error(streamError);
-      if (!streamCompleted || !receivedPage) throw new Error('Generate ulang terputus sebelum halaman selesai. Versi sebelumnya masih tersimpan.');
+      if (!streamCompleted || !receivedPage) throw new Error('Pembuatan ulang terputus sebelum halaman selesai. Versi sebelumnya masih tersimpan.');
 
       status.hidden = true;
       Stats.bump('mockups', 1, {
@@ -2078,7 +2357,7 @@
       clearInterval(timer);
       aiMockup.isRegenerating = false;
       button.disabled = false;
-      button.innerHTML = '<i data-icon="wand"></i>Generate ulang halaman ini';
+      button.innerHTML = '<i data-icon="wand"></i>Buat ulang halaman ini';
       hydrateIcons(button);
       saveDraft();
     }
@@ -2093,7 +2372,8 @@
         if (!doc?.body) return;
         prepareCanvasEditing(doc.body);
       };
-      if (frame.contentDocument?.readyState === 'complete') enableFrameEdit();
+      const doc = frame.contentDocument;
+      if (doc?.readyState === 'complete' && doc.URL !== 'about:blank' && doc.body?.children.length) enableFrameEdit();
       else frame.addEventListener('load', enableFrameEdit, { once: true });
       $('#canvasColorInput').value = state.colors.primary;
       return;
@@ -2115,13 +2395,17 @@
       return;
     }
     const frame = mockEl.querySelector('iframe[data-ai-code-page],iframe[data-bundled-template]');
+    const root = frame?.contentDocument?.body || mockEl;
+    const baseline = canvasBaselines.get(root);
+    const changed = baseline !== undefined && cleanCanvasMarkup(root) !== baseline;
+    canvasBaselines.delete(root);
     if (frame?.contentDocument?.body) {
       frame.contentDocument.querySelectorAll('[contenteditable="true"]').forEach(el => el.removeAttribute('contenteditable'));
       frame.contentDocument.querySelectorAll('[draggable], [data-canvas-draggable], [data-canvas-dragging], [data-canvas-drop-before]').forEach(el => {
         ['draggable', 'data-canvas-draggable', 'data-canvas-dragging', 'data-canvas-drop-before'].forEach(attr => el.removeAttribute(attr));
       });
       selectCanvasElement(null, mockEl);
-      persistCanvasPage(true);
+      if (changed) persistCanvasPage(true);
       return;
     }
     if (state.templateReady && mockEl.querySelector('iframe[data-bundled-template]')) {
@@ -2133,7 +2417,7 @@
       ['draggable', 'data-canvas-draggable', 'data-canvas-dragging', 'data-canvas-drop-before'].forEach(attr => el.removeAttribute(attr));
     });
     selectCanvasElement(null, mockEl);
-    if (state && mockEl.innerHTML) persistCanvasPage(true);
+    if (changed && state && mockEl.innerHTML) persistCanvasPage(true);
   }
   function persistCanvasPage(force = false) {
     if (!force && !$('#generatorFlow').classList.contains('stage-edit')) return;
@@ -2277,7 +2561,7 @@
 
   function syncControls() {
     $$('#typeGrid .type-btn').forEach(b => b.classList.toggle('active', b.dataset.type === state.type));
-    $('#typeLabel').textContent = TEMPLATES[state.type].label;
+    $('#typeLabel').textContent = TEMPLATES[validTemplateType(state.type)].label;
     $$('#modeSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
     $$('#radiusSeg button').forEach(b => b.classList.toggle('active', b.dataset.radius === state.radius));
     $('#harmonySelect').value = state.harmony;
@@ -2341,12 +2625,13 @@
 
   function renderMockup(full) {
     if (full) {
+      canvasBaselines.delete(mockEl);
       const page = state.currentPage || state.application?.pages?.[0] || TEMPLATES[state.type]?.pages?.[0] || 'Home';
       const savedPage = isAiGeneratedProject() ? null : state.customPages?.[page];
       const savedHtml = isAiGeneratedProject() ? null : (!currentPrototypePages().length ? state.customHtml : null);
       const hasSavedBundledEdit = state.templateReady && Boolean(TEMPLATES[state.type]?.bundle)
         && typeof savedPage === 'string' && savedPage.startsWith(bundledCanvasEditPrefix);
-      const generated = state.application && state.application.generationMode !== 'template' ? renderPrototypePage(state, page) : state.templateReady ? renderTemplatePage(state, page) : TEMPLATES[state.type].render(state.brand, state);
+      const generated = state.application && state.application.generationMode !== 'template' ? renderPrototypePage(state, page) : state.templateReady ? renderTemplatePage(state, page) : TEMPLATES[validTemplateType(state.type)].render(state.brand, state);
       if (selectedCanvasElement) selectCanvasElement(null, mockEl);
       mockEl.classList.toggle('mk-template-flat', Boolean(state.templateReady));
       mockEl.innerHTML = (hasSavedBundledEdit ? generated : savedPage) || savedHtml || generated;
@@ -2392,8 +2677,8 @@
         const savedMarkup = state.customPages?.[page];
         if (hasSavedBundledEdit && typeof savedMarkup === 'string') {
           doc.body.innerHTML = savedMarkup.slice(bundledCanvasEditPrefix.length);
-          if ($('#generatorFlow').classList.contains('stage-edit')) prepareCanvasEditing(doc.body);
         }
+        if ($('#generatorFlow').classList.contains('stage-edit')) prepareCanvasEditing(doc.body);
         requestAnimationFrame(() => requestAnimationFrame(() => {
           const height = Math.max(doc.documentElement?.scrollHeight || 0, doc.body?.scrollHeight || 0);
           if (height) bundledFrame.style.height = `${height}px`;
@@ -2404,7 +2689,7 @@
       }
       if ($('#generatorFlow').classList.contains('stage-edit')) beginCanvasEdit();
       const slug = state.brand.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'brand';
-      $('#deviceUrl').textContent = state.application || state.templateReady ? `${slug}.id/${page.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : `${slug}.id/${TEMPLATES[state.type].url}`;
+      $('#deviceUrl').textContent = state.application || state.templateReady ? `${slug}.id/${page.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : `${slug}.id/${TEMPLATES[validTemplateType(state.type)].url}`;
       renderPageSwitcher();
     }
     applyColors();
@@ -2467,100 +2752,136 @@
   // Save
   $('#saveBtn').addEventListener('click', () => {
     const existing = editingId && Projects.get(editingId);
-    $('#saveName').value = existing ? existing.name : `${state.brand} — ${TEMPLATES[state.type].label}`;
+    $('#saveName').value = existing ? existing.name : `${state.brand} — ${TEMPLATES[validTemplateType(state.type)].label}`;
     $('#saveAsNew').checked = false;
     $('#saveAsNewWrap').style.display = existing ? 'flex' : 'none';
     $('#saveTitle').textContent = existing ? 'Perbarui Proyek' : 'Simpan Proyek';
     openModal('#saveModal');
     setTimeout(() => $('#saveName').select(), 50);
   });
+  let manualSaveBusy = false;
   $('#saveForm').addEventListener('submit', e => {
     e.preventDefault();
-    void (async () => {
-    await flushDraftSave();
-    const existing = editingId && !$('#saveAsNew').checked ? Projects.get(editingId) : null;
-    const payload = {
-      draft_id: activeDraftId || null,
-      project_id: (!editingId || !$('#saveAsNew').checked) ? (state.projectId || null) : null,
-      name: $('#saveName').value.trim() || state.brand,
-      brand: state.brand, logo: state.logo || null, type: state.type, font: state.font, radius: state.radius,
-      mode: state.mode, harmony: state.harmony, colors: { ...state.colors }, application: state.application || null, customHtml: state.customHtml || null,
-      currentPage: state.currentPage || null, customPages: state.customPages || {}, templateReady: Boolean(state.templateReady), templatePages: state.templatePages || [], paletteId: state.paletteId || null,
-      created: existing ? existing.created : Date.now()
-    };
+    if (manualSaveBusy) return;
+    manualSaveBusy = true;
     const button = $('#saveForm button[type="submit"]');
     const originalText = button.textContent;
-    button.disabled = true;
-    button.textContent = 'Menyimpan…';
-    try {
-      const isUpdate = !!existing;
-      const response = await fetch(isUpdate ? `${endpoints.projectBase}/${existing.id}` : endpoints.projects, {
-        method: isUpdate ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
-        body: JSON.stringify(payload),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.message || 'Proyek gagal disimpan ke database.');
-      const p = result.project;
-      Projects.upsert(p);
-      editingId = p.id;
-      state.projectId = p.id;
-      state.paletteId = p.paletteId || state.paletteId || null;
-      if (activeDraft || activeDraftId) {
-        const savedDraftId = activeDraftId;
-        draftEntries = draftEntries.filter(item => item.local_recovery
-          ? false : !savedDraftId || Number(item.draft_id) !== Number(savedDraftId));
-        activeDraft = null; activeDraftId = null;
-        draftIdsByContext.set(draftContext, null);
-        localDraftIdsByContext.set(draftContext, null);
-        Store.remove(draftRecoveryKey);
-        Store.remove('uig_draft');
-        setDraftSaveStatus('', 'saved');
+    const flow = $('#generatorFlow');
+    button.disabled = true; button.textContent = 'Menyimpan...'; flow.inert = true;
+    void (async () => {
+      let record = activeRecord;
+      try {
+        const asNew = $('#saveAsNew').checked;
+        if (!record) {
+          if (editingId && !asNew) throw new Error('Belum ada perubahan untuk disimpan.');
+          record = draftSync.attach(null); activeRecord = record;
+          draftSync.change(record, captureDraft(), state.projectId || null);
+        }
+        if (!record.manual) {
+          await flushDraftSave();
+          const existing = editingId && !asNew ? Projects.get(editingId) : null;
+          const payload = {
+            request_id: uuid(), draft_id: asNew ? null : record.draftId,
+            revision: asNew ? null : record.revision,
+            project_id: asNew ? null : (state.projectId || record.projectId || null),
+            name: $('#saveName').value.trim() || state.brand,
+            brand: state.brand, logo: state.logo || null, type: state.type, font: state.font, radius: state.radius,
+            mode: state.mode, harmony: state.harmony, colors: { ...state.colors }, application: state.application || null,
+            customHtml: state.customHtml || null, currentPage: state.currentPage || null, customPages: state.customPages || {},
+            templateReady: Boolean(state.templateReady), templatePages: state.templatePages || [], paletteId: state.paletteId || null,
+            created: existing ? existing.created : Date.now()
+          };
+          record.manual = { body: clone(payload), project: existing?.id || null, seq: record.seq, asNew };
+          draftSync.persist(record);
+        }
+        const manual = record.manual;
+        const result = await draftRequest(manual.project ? 'PUT' : 'POST', manual.project ? '/' + manual.project : '',
+          manual.body, endpoints.projectBase);
+        const p = result.project;
+        Projects.upsert(p);
+        const stillActive = activeRecord === record;
+        const changed = record.seq !== manual.seq;
+        record.manual = null;
+        if (manual.asNew && record.draftId) {
+          // The original linked draft belongs to the original project.
+          draftSync.persist(record);
+        } else if (changed) {
+          record.draftId = null; record.revision = null; record.projectId = p.id;
+          record.create = null; record.pending = null; record.conflict = null;
+          if (record.payload?.state) record.payload.state.projectId = p.id;
+          if (record.payload) record.payload.editingId = p.id;
+          record.dirty = true; draftSync.persist(record); draftSync.schedule(record);
+        } else {
+          draftSync.retire(record);
+          draftEntries = draftEntries.filter(item => item._localId !== record.localId &&
+            (!record.draftId || String(item.draft_id) !== String(record.draftId)));
+        }
+        if (stillActive) {
+          if (!changed || !manual.asNew) {
+            editingId = p.id; state.projectId = p.id; state.paletteId = p.paletteId || state.paletteId || null;
+          }
+          if (!changed) { resetDraftContext(); }
+          else if (!manual.asNew) { activeDraftId = null; lastDraftFingerprint = canonical(record.payload); }
+          closeModals(); updateCount(); renderProjects();
+          toast(manual.project ? 'Proyek diperbarui' : 'Proyek berhasil disimpan');
+          if (!changed) {
+            suppressDraftCapture = true;
+            try { setFlowStep('finished'); } finally { suppressDraftCapture = false; }
+            markDraftBaseline();
+          }
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          if (openExportAfterSave) { openExportAfterSave = false; openModal('#exportModal'); }
+        }
+      } catch (error) {
+        if (record?.manual && (error.kind === 'http' || error.kind === 'conflict')) {
+          record.manual = null;
+          if (error.kind === 'conflict') record.conflict = { ...error.data, type: error.data.type || 'revision' };
+          draftSync.persist(record);
+        }
+        if (record?.conflict && record === activeRecord) setDraftSaveStatus('Konflik penyimpanan — perlu ditinjau', 'conflict');
+        else if (record?.manual && record === activeRecord) setDraftSaveStatus('Penyimpanan proyek perlu dikonfirmasi.', 'error');
+        toast(error.message || 'Proyek gagal disimpan.', 'error');
+      } finally {
+        flow.inert = false; button.disabled = false; button.textContent = originalText; manualSaveBusy = false;
       }
-      closeModals(); updateCount(); renderProjects();
-      toast(isUpdate ? 'Proyek diperbarui' : 'Proyek berhasil disimpan ke database');
-      setFlowStep('finished');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      if (openExportAfterSave) {
-        openExportAfterSave = false;
-        openModal('#exportModal');
-      }
-    } catch (error) {
-      toast(error.message || 'Proyek gagal disimpan ke database.', 'error');
-    } finally {
-      button.disabled = false;
-      button.textContent = originalText;
-    }
     })();
   });
-
   function loadProject(id) {
     const p = Projects.get(id);
     if (!p) return;
-    draftContext++;
-    draftIdsByContext.set(draftContext, null);
-    localDraftIdsByContext.set(draftContext, null);
-    activeDraft = null;
-    activeDraftId = null;
-    state = { projectId: p.id, brand: p.brand || p.name, logo: p.logo || null, type: p.type, font: p.font, radius: p.radius, mode: p.mode, harmony: p.harmony || 'analogous', colors: { ...p.colors }, application: p.application || null, templateReady: Boolean(p.templateReady || p.application?.generationMode === 'template' || (!p.application && TEMPLATES[p.type]?.pages?.length)), templatePages: p.templatePages || p.application?.pages || [], paletteId: p.paletteId || null, currentPage: p.currentPage || p.application?.pages?.[0] || p.templatePages?.[0] || TEMPLATES[p.type]?.pages?.[0] || 'Home', customPages: p.customPages || {}, customHtml: p.customHtml || null, locks: {} };
+    const linked = draftEntries.find(d => String(d.project_id || d.editingId || d.state?.projectId || '') === String(id));
+    if (linked) { void resumeWorkspaceDraft(linked, 'continue'); return; }
+    if ($('#generatorFlow').classList.contains('stage-edit')) finishCanvasEdit();
+    resetDraftContext();
+    state = { projectId: p.id, brand: p.brand || p.name, logo: p.logo || null, type: validTemplateType(p.type), font: p.font, radius: p.radius, mode: p.mode, harmony: p.harmony || 'analogous', colors: { ...p.colors }, application: p.application || null, templateReady: Boolean(p.templateReady || p.application?.generationMode === 'template' || (!p.application && TEMPLATES[p.type]?.pages?.length)), templatePages: p.templatePages || p.application?.pages || [], paletteId: p.paletteId || null, currentPage: p.currentPage || p.application?.pages?.[0] || p.templatePages?.[0] || TEMPLATES[p.type]?.pages?.[0] || 'Home', customPages: p.customPages || {}, customHtml: p.customHtml || null, locks: {} };
     syncLogoPreview();
     editingId = p.id;
-    saveDraft(); syncControls(); syncSwatches();
+    appBrief = p.application || {};
+    generatorMode = appBrief.generationMode || (state.templateReady ? 'template' : null);
+    $('#appNameInput').value = p.name || '';
+    $('#appCategory').value = appBrief.category || '';
+    $('#appStyle').value = appBrief.style || '';
+    $('#siteStructure').value = appBrief.site_structure || 'multi_page';
+    renderCategoryOptions(appBrief.category || '', appBrief.pages || [], appBrief.features || []);
+    syncControls(); syncSwatches();
     openRequestedProject = location.hash !== '#generator';
+    suppressDraftCapture = true;
     setFlowStep('edit');
+    suppressDraftCapture = false;
+    markDraftBaseline();
     location.hash = '#generator';
     toast(`Membuka "${p.name}"`);
   }
 
   function startNewDesign() {
-    draftContext++;
-    draftIdsByContext.set(draftContext, null);
-    localDraftIdsByContext.set(draftContext, null);
     if ($('#generatorFlow').classList.contains('stage-edit')) finishCanvasEdit();
+    resetDraftContext();
     state = defaultState(); editingId = null;
     syncLogoPreview();
-    activeDraft = null; activeDraftId = null; savedFlowStep = null;
+    savedFlowStep = null;
     appBrief = {};
+    paletteChoices = []; aiPaletteChoices = []; selectedPalette = null;
+    selectedPaletteSource = 'recommendation'; communityPaletteOverrides = {};
     $('#appNameInput').value = '';
     $('#appCategory').value = '';
     $('#appStyle').value = '';
@@ -2571,102 +2892,178 @@
     customPageChoices = [];
     renderCategoryOptions('', [], []);
     Store.remove('uig_app_brief');
-    setFlowStep('form');
-    Store.remove('uig_draft');
-    syncControls(); syncSwatches();
+    configureSelection(() => {
+      setFlowStep('form');
+      syncControls(); syncSwatches();
+    });
   }
-  $('#newProjBtn').addEventListener('click', startNewDesign);
-
-  /* =========================================================
-     13. RINGKASAN DASHBOARD
-     ========================================================= */
   const sorted = () => Projects.all().sort((a, b) => b.updated - a.updated);
 
-  function swatchStrip(c = {}) {
-    const fallback = { primary: '#456b78', secondary: '#a8c0bf', accent: '#d28d6e', background: '#f6f7f5', text: '#29373a' };
-    return COLOR_ROLES.map(r => `<i class="tw:flex-1" style="background:${c?.[r.key] || fallback[r.key]}"></i>`).join('');
+  function workspaceTime(value) {
+    if (typeof value === 'number') return value > 0 ? value : 0;
+    const parsed = value ? Date.parse(value) : NaN;
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  function workspaceMode(project, draft) {
+    // A saved project's origin stays fixed even when its draft is edited differently.
+    const source = project || draft?.state || {};
+    const explicit = project ? source.application?.generationMode
+      : draft?.appBrief?.generationMode || source.application?.generationMode;
+    if (explicit) return ['template', 'ai'].includes(explicit) ? explicit : 'unknown';
+    if (source.application?.aiMockup && !source.templateReady) return 'ai';
+    if (source.templateReady === true && !source.application?.aiMockup) return 'template';
+    return 'unknown';
+  }
+
+  const draftProjectId = draft => draft?.project_id || draft?.editingId || draft?.state?.projectId || null;
+  const matchesWorkspaceStatus = (item, status) => status === 'all' ||
+    (status === 'draft' ? item.status === 'draft' || item.status === 'changes' : item.status === status);
+
+  function workspaceItems() {
+    const projects = Projects.all();
+    const linked = new Map();
+    const standalone = [];
+    for (const draft of draftEntries) {
+      const id = draftProjectId(draft);
+      if (id && projects.some(p => String(p.id) === String(id))) {
+        const key = String(id);
+        if (!linked.has(key)) linked.set(key, draft);
+        else if (String(linked.get(key).draft_id) !== String(draft.draft_id)) standalone.push(draft);
+      }
+      else standalone.push(draft);
+    }
+    const items = projects.map(project => {
+      const draft = linked.get(String(project.id));
+      return {
+        project, draft, status: draft ? 'changes' : 'saved',
+        mode: workspaceMode(project, draft),
+        name: project.name || draft?.appBrief?.name || draft?.state?.brand || 'Proyek',
+        updated: Math.max(workspaceTime(project.updated), workspaceTime(draft?.updated_at)),
+        created: workspaceTime(project.created),
+      };
+    });
+    for (const draft of standalone) {
+      const state = draft.state || {};
+      const name = draft.appBrief?.name || (state.brand && state.brand !== 'Nusantara' ? state.brand : 'Draft baru');
+      items.push({
+        project: null, draft, status: 'draft', mode: workspaceMode(null, draft), name,
+        updated: workspaceTime(draft.updated_at) || (draft.local_recovery ? Math.abs(Number(draft.draft_id)) : 0),
+        created: workspaceTime(draft.created_at),
+      });
+    }
+    return items.sort((a, b) => b.updated - a.updated || a.name.localeCompare(b.name, 'id'));
+  }
+
+  function workspaceCard(item) {
+    const { project, draft, mode, status, name, updated } = item;
+    const source = draft?.state || project;
+    const bundle = source && mode === 'template' && !source.customHtml && !Object.keys(source.customPages || {}).length
+      ? TEMPLATES[source.type] : null;
+    const bundleFile = bundle?.bundle && bundle.pageFiles?.[bundle.pages?.[0]];
+    const bundleUrl = bundleFile ? `/assets/template-sites/${bundle.bundle}/${bundleFile}` : null;
+    const previewKey = project && !draft ? `${project.id}:${project.updated}` : null;
+    let preview = '';
+    const aiPage = mode === 'ai' ? source?.application?.aiMockup?.pages?.[0] : null;
+    if (aiPage?.html) preview = `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>${aiPage.css || ''}</style></head><body>${aiPage.html}</body></html>`;
+    if (!bundleUrl && source && (source.templateReady || source.customHtml || Object.keys(source.customPages || {}).length ||
+        source.application?.aiMockup?.pages?.length || source.application?.generationMode === 'template') && !preview) {
+      try {
+        const customDocument = source.customHtml && /<(?:!doctype|html|head|body)\b/i.test(source.customHtml)
+          ? source.customHtml : null;
+        preview = (previewKey && workspacePreviewCache.get(previewKey)) || customDocument ||
+          buildMockupHtml({ ...defaultState(), ...source, brand: source.brand || name });
+        if (previewKey) workspacePreviewCache.set(previewKey, preview);
+      } catch (error) { console.warn('Pratinjau proyek belum tersedia:', error); }
+    }
+    const colors = source?.colors || {};
+    const paletteData = escapeHtml(JSON.stringify(colors));
+    const thumb = bundleUrl
+      ? `<iframe title="Pratinjau ${escapeHtml(name)}" loading="lazy" sandbox="allow-scripts allow-same-origin" tabindex="-1" data-workspace-bundle="${paletteData}" data-workspace-type="${escapeHtml(source.type)}" src="${escapeHtml(bundleUrl)}"></iframe>`
+      : preview
+        ? `<iframe title="Pratinjau ${escapeHtml(name)}" loading="lazy" sandbox="" tabindex="-1" srcdoc="${escapeHtml(preview)}"></iframe>`
+        : `<div class="workspace-placeholder">${icon('layout')}<span>Pratinjau belum tersedia</span></div>`;
+    const method = mode === 'template' ? `${icon('layout')} Template` : mode === 'ai' ? `${icon('sparkles')} AI` : 'Metode tidak diketahui';
+    const actionId = escapeHtml(String(draft?.draft_id ?? project?.id ?? ''));
+    const primaryAction = draft ? 'continue' : 'open';
+    const actionLabel = status === 'changes' ? 'Lanjutkan perubahan' : draft ? 'Lanjutkan' : 'Buka';
+    const statusLabel = status === 'changes' ? 'Draft perubahan' : status === 'draft' ? 'Draft' : 'Tersimpan';
+    const aiMockup = source?.application?.aiMockup;
+    const canSave = Boolean(source?.templateReady || source?.customHtml || Object.keys(source?.customPages || {}).length ||
+      (aiMockup?.pages?.length && aiMockup.generationComplete !== false && !aiMockup.isGenerating))
+      && !(source?.application?.generationMode === 'ai' && (aiMockup?.generationComplete === false || aiMockup?.isGenerating));
+    return `<article class="workspace-card">
+      <div class="workspace-thumb" ${bundleUrl || preview ? 'data-preview-state="loading"' : ''}>${thumb}${bundleUrl || preview ? `<div class="workspace-preview-fallback" aria-hidden="true">${icon('layout')}<span>Memuat pratinjau…</span></div>` : ''}</div>
+      <div class="workspace-card-body">
+        <div class="workspace-card-title"><h4 title="${escapeHtml(name)}">${escapeHtml(name)}</h4>
+          <details class="workspace-menu">
+            <summary aria-label="Tindakan untuk ${escapeHtml(name)}" title="Tindakan proyek"><span aria-hidden="true">•••</span></summary>
+            <div class="workspace-menu-items">
+              <button type="button" data-workspace-action="${primaryAction}" data-id="${actionId}">${actionLabel}</button>
+              ${draft && canSave ? `<button type="button" data-workspace-action="save" data-id="${actionId}">Simpan proyek</button>` : ''}
+              ${project ? `<button type="button" data-workspace-action="export" data-id="${escapeHtml(String(project.id))}">Ekspor versi tersimpan</button>` : ''}
+              <button type="button" class="workspace-danger" data-workspace-action="${status === 'changes' ? 'cancel-change' : draft ? 'delete-draft' : 'delete'}" data-id="${actionId}">${status === 'changes' ? 'Batalkan perubahan' : draft ? 'Hapus draft' : 'Hapus proyek'}</button>
+            </div>
+          </details>
+        </div>
+        <div class="workspace-meta"><span class="workspace-method">${method}</span><span class="workspace-status ${status}">${statusLabel}</span></div>
+        <div class="workspace-card-footer"><span>${updated ? 'Diubah ' + timeAgo(updated) : 'Waktu pembaruan tidak tersedia'}</span>
+          <button type="button" class="workspace-text-action" data-workspace-action="${primaryAction}" data-id="${actionId}">${actionLabel} <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+    </article>`;
+  }
+
+  function workspaceEmpty(filtered = false) {
+    return filtered
+      ? '<div class="workspace-empty"><h3>Tidak ada proyek yang cocok</h3><p>Coba kata kunci atau filter lain.</p></div>'
+      : '<div class="workspace-empty"><h3>Mulai proyek pertama Anda.</h3><p>Buat desain website menggunakan template siap pakai atau bantuan AI.</p></div>';
   }
 
   function renderOverview() {
-    const list = sorted();
-    const st = Stats.get();
-    const week = list.filter(p => Date.now() - p.created < 7 * 864e5).length;
-    $('#stProjects').textContent = list.length;
-    $('#stProjectsNote').textContent = `+${week} minggu ini`;
-    $('#stPalettes').textContent = st.palettes || 0;
-    $('#stMockups').textContent = st.mockups || 0;
-    $('#stExports').textContent = st.exports || 0;
-
-    $('#recentList').innerHTML = list.length ? list.slice(0, 5).map(p => `
-      <div class="recent-item" data-open="${p.id}" tabindex="0" role="button">
-        <div class="mini-sw">${swatchStrip(p.colors)}</div>
-        <div class="info"><b>${escapeHtml(p.name)}</b><span>Diubah ${timeAgo(p.updated)}</span></div>
-        <span class="tag">${projectCategoryLabel(p)}</span>
-      </div>`).join('')
-      : `<div class="empty"><b>Belum ada proyek</b>Buat desain pertama Anda di Generator.</div>`;
-
-    const categories = ['commerce', 'productivity', 'education', 'wellness', 'food', 'portfolio', 'content'];
-    const counts = categories.map(category => [category, list.filter(p => projectCategoryCode(p) === category).length]);
-    const max = Math.max(1, ...counts.map(c => c[1]));
-    const colors = ['#6d4aff', '#00c2a8', '#ff7a59', '#7d9b68', '#f5b301', '#3b82f6', '#b57990'];
-    $('#typeBars').innerHTML = counts.map(([k, n], i) => `
-      <div class="bar-row"><span>${projectCategoryLabel({ application: { category: k } })}</span><div class="track"><i style="width:${(n / max) * 100}%;background:${colors[i]}"></i></div><b>${n}</b></div>`).join('');
+    const items = workspaceItems();
+    $('#recentList').innerHTML = items.length ? items.slice(0, 4).map(workspaceCard).join('') : workspaceEmpty();
+    prepareWorkspacePreviews();
   }
-  $('#recentList').addEventListener('click', e => { const it = e.target.closest('[data-open]'); if (it) loadProject(it.dataset.open); });
-  $('#recentList').addEventListener('keydown', e => { const it = e.target.closest('[data-open]'); if (it && e.key === 'Enter') loadProject(it.dataset.open); });
-
-  /* =========================================================
-     14. DAFTAR & PENGELOLAAN PROYEK
-     ========================================================= */
-  $('#projFilter').innerHTML += Object.entries(TEMPLATES).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join('');
-  $('#projSearch').addEventListener('input', renderProjects);
-  $('#projFilter').addEventListener('change', renderProjects);
 
   function renderDraftCard() {
-    const card = $('#draftProjectCard');
-    const list = $('#draftProjectList');
-    if (!card || !list) return;
-    const stepLabels = { form: 'Kebutuhan diisi', palette: 'Memilih palet', framework: 'Meninjau desain', design: 'Meninjau desain', mockup: 'Mockup dibuat', edit: 'Mockup diedit', finished: 'Siap disimpan', export: 'Siap ekspor kode' };
-    list.innerHTML = draftEntries.map(draft => {
-      const brief = draft.appBrief || {};
-      const draftState = draft.state || {};
-      const pages = Array.isArray(brief.pages) ? brief.pages : [];
-      const aiMockup = draftState.application?.aiMockup;
-      const aiGenerationComplete = !aiMockup || (aiMockup.generationComplete !== false && !aiMockup.isGenerating);
-      const hasPrototype = Boolean(draftState.templateReady || (aiMockup?.pages?.length && aiGenerationComplete) || draftState.customHtml || Object.keys(draftState.customPages || {}).length);
-      const categoryLabel = projectCategoryLabel({ application: { category: brief.category } });
-      const templateName = TEMPLATES[draftState.selectedTemplateKey || draftState.application?.templateKey || draftState.type]?.label;
-      const pageCount = pages.length || draftState.templatePages?.length || draftState.application?.pages?.length || draftState.application?.aiMockup?.pages?.length || 0;
-      const metadata = [draftState.templatePending || draftState.templateReady ? (templateName || 'Template') : categoryLabel, stepLabels[draft.flowStep] || 'Belum selesai', pageCount ? `${pageCount} halaman` : null].filter(Boolean).join(' · ');
-      const fallbackTitle = draftState.brand && draftState.brand !== 'Nusantara' ? draftState.brand : 'Draft baru';
-      const title = brief.name || (draftState.templateReady && templateName ? templateName : fallbackTitle);
-      return `<article class="recent-item" style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
-        <div><strong>${escapeHtml(title)}</strong><p class="muted" style="margin:5px 0 0">${escapeHtml(metadata)}</p></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-white/20 tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:text-[#2b1721] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:bg-[#fff8fa] hover:tw:border-[#f0a5ba] hover:tw:bg-white tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px]" type="button" data-draft-action="continue" data-draft-id="${draft.draft_id}">Lanjutkan</button>
-          ${hasPrototype ? `<button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:bg-[var(--brand)] tw:text-white tw:shadow-[0_8px_20px_-8px_rgba(109,74,255,.7)] hover:tw:bg-[#5a37f0] tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px]" type="button" data-draft-action="save" data-draft-id="${draft.draft_id}">Simpan Proyek</button>` : ''}
-          <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-white/20 tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:text-[#2b1721] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:bg-[#fff8fa] hover:tw:border-[#f0a5ba] hover:tw:bg-white tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px]" type="button" data-draft-action="delete" data-draft-id="${draft.draft_id}">Hapus Draft</button>
-        </div>
-      </article>`;
-    }).join('');
-    card.hidden = draftEntries.length === 0;
+    updateCount();
+    if ($('#view-overview').classList.contains('active')) renderOverview();
+    if ($('#view-projects').classList.contains('active')) renderProjects();
   }
 
-  $('#draftProjectCard').addEventListener('click', event => {
-    const button = event.target.closest('[data-draft-action]');
-    if (!button) return;
-    const action = button.dataset.draftAction;
-    const selectedDraft = draftEntries.find(item => Number(item.draft_id) === Number(button.dataset.draftId));
-    if (!selectedDraft) return;
-    if (action === 'continue' || action === 'save') {
-      draftContext++;
-      draftIdsByContext.set(draftContext, selectedDraft.local_recovery && Number(selectedDraft.draft_id) < 0 ? null : Number(selectedDraft.draft_id));
-      localDraftIdsByContext.set(draftContext, selectedDraft.local_recovery && Number(selectedDraft.draft_id) < 0 ? Number(selectedDraft.draft_id) : null);
-      activeDraft = selectedDraft;
-      activeDraftId = selectedDraft.local_recovery && Number(selectedDraft.draft_id) < 0 ? null : Number(selectedDraft.draft_id);
-      state = selectedDraft.state || defaultState();
-      editingId = selectedDraft.editingId || null;
-      appBrief = selectedDraft.appBrief || {};
+  function draftEntryPayload(entry) {
+    const { draft_id, project_id, revision, created_at, updated_at, local_recovery, _localId, ...payload } = entry;
+    return payload;
+  }
+  async function resumeWorkspaceDraft(selectedDraft, action) {
+    const requestSequence = ++resumeRequestSequence;
+    const requestedHash = location.hash;
+    try {
+      let record, payload;
+      // Capture the final canvas state before reading or flushing the target.
+      if ($('#generatorFlow').classList.contains('stage-edit')) finishCanvasEdit();
+      if (selectedDraft.local_recovery && selectedDraft._localId) {
+        const recovery = draftSync.records.get(selectedDraft._localId) ||
+          draftSync.readRecoveries().find(r => r.localId === selectedDraft._localId);
+        if (!recovery) throw new Error('Pemulihan lokal tidak ditemukan.');
+        record = await draftSync.openRecovery(recovery);
+        payload = record.payload;
+      } else {
+        let draft = { draft_id: selectedDraft.draft_id, project_id: selectedDraft.project_id,
+          revision: selectedDraft.revision, payload: draftEntryPayload(selectedDraft) };
+        record = await draftSync.openDraft(draft, async () => (await draftRequest('GET', '/' + draft.draft_id)).draft);
+        payload = record.payload;
+      }
+      if (requestSequence !== resumeRequestSequence || location.hash !== requestedHash) return;
+      resetDraftContext();
+      activeRecord = record; activeDraft = payload; activeDraftId = record.draftId;
+      const defaults = defaultState();
+      state = { ...defaults, ...(payload.state || {}),
+        colors: { ...defaults.colors, ...(payload.state?.colors || {}) }, locks: { ...(payload.state?.locks || {}) } };
+      editingId = payload.editingId || state.projectId || record.projectId || null;
+      if (editingId && !state.projectId) state.projectId = editingId;
+      appBrief = payload.appBrief || {};
       generatorMode = appBrief.generationMode || (appBrief.category ? 'ai' : state.templateReady ? 'template' : null);
       $('#appNameInput').value = appBrief.name || '';
       $('#appCategory').value = appBrief.category || '';
@@ -2677,35 +3074,80 @@
         : 'Setiap halaman dibuka terpisah melalui navigasi.';
       customPageChoices = (appBrief.pages || []).filter(page => !CATEGORY_FIELDS[appBrief.category]?.pages.includes(page));
       renderCategoryOptions($('#appCategory').value, appBrief.pages || [], appBrief.features || []);
+      restorePaletteUi(payload);
       syncLogoPreview(); syncControls(); syncSwatches(); applyColors();
-      savedFlowStep = selectedDraft.flowStep || 'form';
+      savedFlowStep = payload.flowStep || 'form';
       resumeDraftAfterRoute = true;
       openDraftSaveAfterRoute = action === 'save';
-      location.hash = '#generator';
-      return;
-    }
-    if (action === 'delete' && confirm('Hapus draft yang belum disimpan?')) {
-      void (async () => {
-        try {
-          if (Number(selectedDraft.draft_id) > 0) {
-            const response = await fetch(`${endpoints.draftDelete}/${selectedDraft.draft_id}`, {
-              method: 'DELETE',
-              headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
-            });
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.message || 'Draft gagal dihapus.');
-          }
-          draftEntries = draftEntries.filter(item => Number(item.draft_id) !== Number(selectedDraft.draft_id));
-          if (Number(activeDraftId) === Number(selectedDraft.draft_id)) { activeDraft = null; activeDraftId = null; }
-          if (selectedDraft.local_recovery) Store.remove(draftRecoveryKey);
-          renderDraftCard();
-          toast('Draft dihapus');
-        } catch (error) {
-          toast(error.message || 'Draft gagal dihapus.', 'error');
-        }
-      })();
-    }
+      if (location.hash === '#generator') route(); else location.hash = '#generator';
+      if (record.conflict) setDraftSaveStatus('Konflik penyimpanan — perlu ditinjau', 'conflict');
+      else if (record.manual) setDraftSaveStatus('Penyimpanan proyek perlu dikonfirmasi.', 'error');
+      else if (record.dirty) setDraftSaveStatus(navigator.onLine ? 'Menyimpan perubahan...' : 'Offline — tersimpan di perangkat', navigator.onLine ? 'saving' : 'offline');
+    } catch (error) { toast(error.message || 'Draft gagal dibuka.', 'error'); }
+  }
+
+  let workspaceCancelDecision = null;
+  function confirmWorkspaceCancellation(draft, focusTarget) {
+    const dialog = $('#workspaceCancelDialog');
+    const local = draft.local_recovery ? ' Perubahan lokal yang belum tersinkron juga akan dihapus.' : '';
+    $('#workspaceCancelDescription').textContent = 'Draft perubahan akan dihapus. Proyek tersimpan dan riwayat versinya tetap tersedia.' + local;
+    dialog.returnValue = '';
+    return new Promise(resolve => {
+      const finish = confirmed => {
+        workspaceCancelDecision = null;
+        focusTarget?.focus();
+        resolve(confirmed);
+      };
+      workspaceCancelDecision = finish;
+      dialog.showModal();
+      dialog.querySelector('[data-cancel-dismiss]').focus();
+    });
+  }
+  function closeWorkspaceCancellation(confirmed) {
+    const decide = workspaceCancelDecision;
+    $('#workspaceCancelDialog').close(confirmed ? 'confirm' : 'cancel');
+    decide?.(confirmed);
+  }
+  $('#workspaceCancelDialog [data-cancel-dismiss]').addEventListener('click', () => closeWorkspaceCancellation(false));
+  $('#workspaceCancelDialog [data-cancel-confirm]').addEventListener('click', () => closeWorkspaceCancellation(true));
+  $('#workspaceCancelDialog').addEventListener('cancel', event => {
+    event.preventDefault(); closeWorkspaceCancellation(false);
   });
+
+  async function deleteWorkspaceDraft(draft, isChange, focusTarget) {
+    const confirmed = isChange ? await confirmWorkspaceCancellation(draft, focusTarget)
+      : confirm('Hapus draft ini?' + (draft.local_recovery ? ' Perubahan lokal yang belum tersinkron juga akan dihapus.' : ''));
+    if (!confirmed) return;
+    let record;
+    try {
+      if (draft._localId) {
+        record = draftSync.records.get(draft._localId);
+        if (!record && draft.local_recovery) {
+          const recovery = draftSync.readRecoveries().find(r => r.localId === draft._localId);
+          if (!recovery || !(await draftSync.claim(recovery.localId))) throw new Error('Pemulihan lokal sedang digunakan di tab lain. Tutup tab tersebut sebelum menghapusnya.');
+          record = recovery; draftSync.records.set(record.localId, record);
+        }
+      }
+      if (record) {
+        record.paused = true;
+        clearTimeout(record.timer); clearTimeout(record.retryTimer);
+        if (record.running) await record.running.catch(() => {});
+        if (record.create && !record.draftId) throw new Error('Pembuatan draft belum terkonfirmasi. Sambungkan kembali dan tunggu sinkronisasi sebelum menghapus.');
+      }
+      const id = record?.draftId || (/^\d+$/.test(String(draft.draft_id)) ? Number(draft.draft_id) : null);
+      if (id) {
+        const revision = record?.revision || draft.revision;
+        await draftRequest('DELETE', '/' + id, { revision });
+      }
+      if (record) draftSync.retire(record);
+      draftEntries = draftEntries.filter(item => String(item.draft_id) !== String(draft.draft_id));
+      if (activeRecord === record || (id && activeDraftId === id)) resetDraftContext();
+      renderDraftCard(); toast(isChange ? 'Perubahan dibatalkan. Proyek tersimpan tetap tersedia.' : 'Draft dihapus');
+    } catch (error) {
+      if (record) { record.paused = false; if (!record.conflict && !record.manual) draftSync.schedule(record); }
+      toast(error.kind === 'conflict' ? 'Versi draft telah berubah. Muat ulang dan periksa sebelum mencoba lagi.' : error.message || 'Draft gagal dihapus.', 'error');
+    }
+  }
 
   async function makePortableMockupHtml(project) {
     let html = buildMockupHtml({ ...project, brand: project.brand || project.name });
@@ -2727,72 +3169,174 @@
     return html;
   }
 
-  const projectPreviewCache = new Map();
-  function renderProjects() {
-    renderDraftCard();
-    const q = $('#projSearch').value.trim().toLowerCase();
-    const f = $('#projFilter').value;
-    const list = sorted().filter(p => (!f || p.type === f) && (!q || p.name.toLowerCase().includes(q)));
-    $('#projGrid').innerHTML = list.length ? list.map(p => {
-      const c = p.colors;
-      const generationMode = p.application?.generationMode || (p.templateReady ? 'template' : p.application?.aiMockup ? 'ai' : null);
-      const sourceBadge = generationMode === 'template'
-        ? '<span class="tw:inline-flex tw:items-center tw:rounded-full tw:border tw:border-solid tw:border-[#b8325b]/30 tw:bg-[#b8325b]/10 tw:px-2.5 tw:py-1 tw:text-[11px] tw:font-bold tw:text-[#8d2546]">Template</span>'
-        : generationMode === 'ai'
-          ? '<span class="tw:inline-flex tw:items-center tw:rounded-full tw:border tw:border-solid tw:border-[#6750a4]/25 tw:bg-[#6750a4]/10 tw:px-2.5 tw:py-1 tw:text-[11px] tw:font-bold tw:text-[#59418f]">Generate AI</span>'
-          : '<span class="tw:inline-flex tw:items-center tw:rounded-full tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--surface)] tw:px-2.5 tw:py-1 tw:text-[11px] tw:font-bold tw:text-[var(--muted)]">Proyek lama</span>';
-      const previewKey = `${p.id}:${p.updated}`;
-      let previewDoc = projectPreviewCache.get(previewKey);
-      if (!previewDoc) {
-        try {
-          previewDoc = buildMockupHtml({ ...p, brand: p.brand || p.name });
-        } catch (error) {
-          console.error(`Pratinjau proyek "${p.name || p.id}" gagal dirender:`, error);
-          previewDoc = `<!doctype html><html lang="id"><meta charset="utf-8"><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f3f4;color:#4b2634;font:600 16px system-ui,sans-serif"><p>Pratinjau belum tersedia</p></body></html>`;
-        }
-        projectPreviewCache.set(previewKey, previewDoc);
-      }
-      return `<article class="proj-card tw:overflow-hidden tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--line)] tw:bg-white tw:transition tw:duration-200 tw:hover:-translate-y-0.5 tw:hover:shadow-lg">
-        <div class="proj-thumb tw:relative tw:h-[170px] tw:overflow-hidden tw:bg-[#f4f4f9]">
-          <iframe class="proj-thumb-frame" title="Pratinjau ${escapeHtml(p.name)}" loading="lazy" sandbox="" srcdoc="${escapeHtml(previewDoc)}"></iframe>
-        </div>
-        <div class="proj-sw tw:flex tw:h-2">${swatchStrip(c)}</div>
-        <div class="proj-body tw:grid tw:gap-2 tw:p-4">
-          <div class="tw:flex tw:min-w-0 tw:items-center tw:justify-between tw:gap-2"><h4 class="proj-title tw:min-w-0 tw:overflow-hidden tw:truncate tw:text-[15px] tw:font-bold" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h4>${sourceBadge}</div>
-          <p class="tw:mb-2 tw:text-xs tw:text-[var(--muted)]">${escapeHtml(p.font)} · ${RADIUS[p.radius]?.label || ''} · ${p.mode === 'dark' ? 'Gelap' : 'Terang'} · ${timeAgo(p.updated)}</p>
-          <div class="acts tw:flex tw:gap-2">
-            <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-white/20 tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:text-[#2b1721] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:bg-[#fff8fa] hover:tw:border-[#f0a5ba] hover:tw:bg-white tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px] tw:flex-1" data-act="open" data-id="${p.id}">${icon('wand')}Buka</button>
-            <button class="tw:inline-grid tw:size-[38px] tw:shrink-0 tw:cursor-pointer tw:place-items-center tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:[&_svg]:size-[18px]" data-act="export" data-id="${p.id}" title="Ekspor kode" aria-label="Ekspor kode">${icon('download')}</button>
-            <button class="tw:inline-grid tw:size-[38px] tw:shrink-0 tw:cursor-pointer tw:place-items-center tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:[&_svg]:size-[18px]" data-act="delete" data-id="${p.id}" title="Hapus" aria-label="Hapus">${icon('trash')}</button>
-          </div>
-        </div>
-      </article>`;
-    }).join('') : `<div class="card empty" style="grid-column:1/-1"><b>${q || f ? 'Tidak ada proyek yang cocok' : 'Belum ada proyek'}</b>${q || f ? 'Coba kata kunci atau filter lain.' : 'Simpan desain dari Generator untuk melihatnya di sini.'}</div>`;
-  }
-  $('#projGrid').addEventListener('click', e => {
-    const b = e.target.closest('[data-act]');
-    if (!b) return;
-    const p = Projects.get(b.dataset.id);
-    if (!p) return;
-    if (b.dataset.act === 'open') loadProject(p.id);
-    if (b.dataset.act === 'export') {
-      projectExportTarget = p;
-      openModal('#exportModal');
+  const workspacePreviewCache = new Map();
+  let workspaceStatus = 'all';
+  const previewJobs = new Set();
+  function prepareWorkspacePreviews() {
+    for (const job of previewJobs) {
+      if (!job.frame.isConnected) { job.observer?.disconnect(); clearTimeout(job.timer); previewJobs.delete(job); }
     }
-    if (b.dataset.act === 'delete' && confirm(`Hapus proyek "${p.name}"?`)) {
+    $$('.workspace-thumb[data-preview-state="loading"] iframe').forEach(frame => {
+      if (frame.dataset.previewBound) return;
+      frame.dataset.previewBound = 'true';
+      const thumb = frame.closest('.workspace-thumb');
+      const job = { frame, timer: null, observer: null };
+      previewJobs.add(job);
+      const finish = ok => {
+        if (thumb.dataset.previewState !== 'loading') return;
+        clearTimeout(job.timer); job.observer?.disconnect(); previewJobs.delete(job);
+        thumb.dataset.previewState = ok ? 'ready' : 'failed';
+        if (!ok) thumb.querySelector('.workspace-preview-fallback span').textContent = 'Pratinjau tidak tersedia';
+      };
+      frame.addEventListener('load', () => {
+        if (!frame.hasAttribute('data-workspace-bundle')) { finish(true); return; }
+        try {
+          const doc = frame.contentDocument;
+          finish(Boolean(doc?.body && (doc.body.children.length || doc.body.textContent.trim()) && !/^(404|500|not found)/i.test(doc.title)));
+        } catch { finish(false); }
+      }, { once: true });
+      frame.addEventListener('error', () => finish(false), { once: true });
+      const start = () => { if (thumb.dataset.previewState === 'loading') job.timer = setTimeout(() => finish(false), 15000); };
+      if ('IntersectionObserver' in window) {
+        job.observer = new IntersectionObserver(entries => {
+          if (entries.some(entry => entry.isIntersecting)) { job.observer.disconnect(); start(); }
+        }, { rootMargin: '250px' });
+        job.observer.observe(thumb);
+      } else start();
+    });
+  }
+
+  // Only bundled application assets receive script access. User HTML stays sandboxed.
+  document.addEventListener('load', event => {
+    const frame = event.target;
+    if (!(frame instanceof HTMLIFrameElement) || !frame.hasAttribute('data-workspace-bundle')) return;
+    try {
+      const colors = JSON.parse(frame.dataset.workspaceBundle);
+      const base = TEMPLATES[frame.dataset.workspaceType]?.colors || {};
+      const roles = COLOR_ROLES.map(role => role.key);
+      if (!roles.every(key => /^#[0-9a-f]{6}$/i.test(colors[key] || ''))) return;
+      if (!roles.some(key => colors[key].toLowerCase() !== String(base[key] || '').toLowerCase())) return;
+      const doc = frame.contentDocument;
+      if (!doc?.head) return;
+      const style = doc.createElement('style');
+      style.textContent = `:root{--primary:${colors.primary};--secondary:${colors.secondary};--accent:${colors.accent};--background:${colors.background};--text:${colors.text}}
+        body{background-color:${colors.background}!important;color:${colors.text}!important}
+        a:not([class*="button"]):not([class*="btn"]){color:${colors.primary}!important}
+        button[class*="button"],button[class*="btn"],a[class*="button"],a[class*="btn"]{background-color:${colors.primary}!important;border-color:${colors.primary}!important;color:${Color.on(colors.primary)}!important}`;
+      doc.head.append(style);
+    } catch (error) { console.warn('Palet pratinjau belum dapat diterapkan:', error); }
+  }, true);
+
+  function renderProjects() {
+    const all = workspaceItems();
+    const q = $('#projSearch').value.trim().toLocaleLowerCase('id');
+    const mode = $('#projFilter').value;
+    const order = $('#workspaceSort').value;
+    const list = all.filter(item =>
+      matchesWorkspaceStatus(item, workspaceStatus) &&
+      (!mode || item.mode === mode) && (!q || item.name.toLocaleLowerCase('id').includes(q))
+    );
+    list.sort((a, b) => {
+      if (order === 'name') return a.name.localeCompare(b.name, 'id');
+      if (order === 'newest' || order === 'oldest') {
+        if (!a.created || !b.created) return Number(!a.created) - Number(!b.created) || b.updated - a.updated;
+        return (order === 'newest' ? b.created - a.created : a.created - b.created) || b.updated - a.updated;
+      }
+      return b.updated - a.updated || a.name.localeCompare(b.name, 'id');
+    });
+    $('#workspaceProjectCount').textContent = `${all.length} proyek`;
+    $$('[data-workspace-status]').forEach(tab => {
+      const status = tab.dataset.workspaceStatus;
+      tab.setAttribute('aria-pressed', String(status === workspaceStatus));
+      tab.querySelector('span').textContent = all.filter(item => matchesWorkspaceStatus(item, status)).length;
+    });
+    $('#projGrid').innerHTML = list.length ? list.map(workspaceCard).join('') : workspaceEmpty(Boolean(q || mode || workspaceStatus !== 'all'));
+    prepareWorkspacePreviews();
+  }
+
+  $('#projSearch').addEventListener('input', renderProjects);
+  $('#projFilter').addEventListener('change', renderProjects);
+  $('#workspaceSort').addEventListener('change', renderProjects);
+  $$('#view-projects [data-workspace-status]').forEach(tab => tab.addEventListener('click', () => {
+    workspaceStatus = tab.dataset.workspaceStatus;
+    renderProjects();
+  }));
+
+  function beginWorkspaceMode(mode) {
+    if (!['template', 'ai'].includes(mode)) return;
+    const dialog = $('#workspaceMethodDialog');
+    if (dialog.open) dialog.close();
+    if (location.hash === '#generator') startNewDesign();
+    else {
+      const url = new URL(location.href);
+      url.hash = 'generator';
+      history.replaceState(null, '', url);
+      route();
+    }
+    $('#methodSection [data-generation-mode="' + mode + '"]')?.click();
+  }
+
+  document.addEventListener('click', event => {
+    const create = event.target.closest('[data-workspace-new]');
+    const mode = event.target.closest('[data-workspace-mode]');
+    const close = event.target.closest('[data-workspace-close]');
+    const dialog = $('#workspaceMethodDialog');
+    if (create) { dialog.showModal(); return; }
+    if (close) { dialog.close(); return; }
+    if (mode) { beginWorkspaceMode(mode.dataset.workspaceMode); return; }
+    if (event.target === dialog && dialog.open) dialog.close();
+    if (!event.target.closest('.workspace-menu')) $$('.workspace-menu[open]').forEach(menu => menu.open = false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const menu = event.target.closest('.workspace-menu[open]');
+    if (menu) { menu.open = false; menu.querySelector('summary').focus(); }
+  });
+  document.addEventListener('toggle', event => {
+    if (event.target.matches?.('.workspace-menu[open]')) {
+      $$('.workspace-menu[open]').forEach(menu => { if (menu !== event.target) menu.open = false; });
+    }
+  }, true);
+
+  function handleWorkspaceAction(event) {
+    const button = event.target.closest('[data-workspace-action]');
+    if (!button) {
+      const card = event.target.closest('.workspace-card');
+      if (card && !event.target.closest('details, button, a, iframe')) card.querySelector('.workspace-card-footer button')?.click();
+      return;
+    }
+    const action = button.dataset.workspaceAction;
+    const id = button.dataset.id;
+    const draft = draftEntries.find(item => String(item.draft_id) === id);
+    const project = Projects.get(id);
+    const menu = button.closest('.workspace-menu');
+    const focusTarget = menu?.querySelector('summary');
+    if (menu) menu.open = false;
+    if ((action === 'continue' || action === 'save') && draft) {
+      void resumeWorkspaceDraft(draft, action);
+    } else if (action === 'open' && project) {
+      loadProject(project.id);
+    } else if (action === 'export' && project) {
+      projectExportTarget = project;
+      openModal('#exportModal');
+    } else if ((action === 'delete-draft' || action === 'cancel-change') && draft) {
+      void deleteWorkspaceDraft(draft, action === 'cancel-change', focusTarget);
+    } else if (action === 'delete' && project && confirm(`Hapus proyek "${project.name}"?`)) {
       void (async () => {
         try {
-          const response = await fetch(`${endpoints.projectBase}/${p.id}`, { method: 'DELETE', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() } });
+          const response = await fetch(`${endpoints.projectBase}/${project.id}`, { method: 'DELETE', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() } });
           const result = await response.json();
           if (!response.ok) throw new Error(result.message || 'Proyek gagal dihapus.');
-          Projects.remove(p.id);
-          if (String(editingId) === String(p.id)) { editingId = null; saveDraft(); }
-          renderProjects(); updateCount();
+          Projects.remove(project.id);
+          if (String(editingId) === String(project.id)) { editingId = null; state.projectId = null; }
+          renderDraftCard();
           toast('Proyek dihapus dari database');
         } catch (error) { toast(error.message || 'Proyek gagal dihapus.', 'error'); }
       })();
     }
-  });
+  }
+  $('#projGrid').addEventListener('click', handleWorkspaceAction);
+  $('#recentList').addEventListener('click', handleWorkspaceAction);
 
   $('#exportFrameworkOptions').addEventListener('click', async event => {
     const button = event.target.closest('[data-framework]');
@@ -2835,7 +3379,7 @@
     }
   });
 
-  function updateCount() { $('#projCount').textContent = Projects.all().length; }
+  function updateCount() { $('#projCount').textContent = workspaceItems().length; }
 
   function projectCategoryLabel(project) {
     if (project.application?.generationMode === 'template') {
@@ -2852,8 +3396,12 @@
 
   function projectCategoryCode(project) {
     const category = project.application?.category;
-    if (category) return category;
-    return { ecommerce: 'commerce', saas: 'productivity', landing: 'education', fitness: 'wellness', mend: 'wellness', sehatprima: 'wellness', lantera: 'content', maribertemu: 'portfolio', smacendikia: 'education', showcase: 'portfolio', hollr: 'portfolio', velora: 'commerce', saltbox: 'food', aurelia_finch: 'content', discover: 'education', lexa: 'content', portfolio: 'portfolio', blog: 'content' }[project.type] || null;
+    if (['commerce', 'productivity', 'education', 'wellness', 'food', 'portfolio', 'content'].includes(category)) return category;
+    return { ecommerce: 'commerce', saas: 'productivity', landing: 'education', fitness: 'wellness',
+      mend: 'wellness', sehatprima: 'wellness', lantera: 'content', maribertemu: 'portfolio',
+      smacendikia: 'education', showcase: 'portfolio', hollr: 'portfolio', velora: 'commerce',
+      kindergarten: 'education', pendoporasa: 'food', saltbox: 'food', aurelia_finch: 'content',
+      discover: 'education', lexa: 'content', portfolio: 'portfolio', blog: 'content' }[project.type] || null;
   }
 
   async function importLegacyProjects() {
@@ -2893,7 +3441,7 @@
     $('#setName').value = u.name;
     $('#setEmail').value = u.email;
     const plan = u.plan || 'Free';
-    $('#setPlanBadge').textContent = plan;
+    $('#setPlanBadge').textContent = String(plan).toLowerCase() === 'free' ? 'Gratis' : plan;
     $('#setPlanHint').textContent = quotaEl.textContent || (String(plan).toLowerCase() === 'free' ? 'Paket gratis' : 'Paket aktif');
     const preferredDevice = Store.get('uig_default_device', 'desktop');
     $('#settingsDefaultDevice').value = ['desktop', 'tablet', 'mobile'].includes(preferredDevice) ? preferredDevice : 'desktop';
@@ -2909,7 +3457,7 @@
     $$('#deviceSeg button').forEach(button => button.classList.toggle('active', button.dataset.device === device));
     fitPreview();
     setTimeout(fitPreview, 420);
-    toast(`Pratinjau default diubah ke ${selectedDevice}`);
+    toast(`Pratinjau bawaan diubah ke ${selectedDevice}`);
   });
   $('#profileForm').addEventListener('submit', async e => {
     e.preventDefault();

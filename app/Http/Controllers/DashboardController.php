@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Support\MultipleDraftManager as Drafts;
 
 class DashboardController
 {
@@ -57,11 +58,12 @@ class DashboardController
             ->where('user_id', $userId)
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
-            ->limit(1)
-            ->get(['id', 'payload', 'updated_at'])
+            ->get(['id', 'project_id', 'revision', 'payload', 'created_at', 'updated_at'])
             ->map(function ($row): array {
-                $payload = json_decode($row->payload, true);
-                return [...(is_array($payload) ? $payload : []), 'draft_id' => (int) $row->id, 'updated_at' => $row->updated_at];
+                $draft = Drafts::format($row);
+                return [...(is_array($draft['payload']) ? $draft['payload'] : []),
+                    'draft_id' => $draft['draft_id'], 'project_id' => $draft['project_id'],
+                    'revision' => $draft['revision'], 'created_at' => $draft['created_at'], 'updated_at' => $draft['updated_at']];
             })
             ->values()
             ->all();

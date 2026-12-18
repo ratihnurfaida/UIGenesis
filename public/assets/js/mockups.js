@@ -815,7 +815,7 @@ function makeVariedTemplate(config) {
 }
 
 function renderTemplatePage(st, pageName) {
-  const template = TEMPLATES[st.type] || TEMPLATES.landing;
+  const template = TEMPLATES[st.type] || TEMPLATES.velora;
   const pages = st.templatePages?.length ? st.templatePages : template.pages || TEMPLATE_PAGE_MAP[st.type] || ['Home'];
   if (template.bundle) return renderBundledTemplateFrame(template.bundle, pageName || pages[0], st.brand);
   if (!pageName || pageName === (template.pages?.[0] || 'Home')) return template.render(st.brand, st);
@@ -1016,7 +1016,7 @@ function renderPrototypePage(st, pageName) {
 
 /* ---------- Full export ---------- */
 function buildMockupHtml(st) {
-  const tpl = TEMPLATES[st.type] || TEMPLATES.landing;
+  const tpl = TEMPLATES[st.type] || TEMPLATES.velora;
   const isTemplateProject = Boolean(st.templateReady || st.application?.generationMode === 'template');
   const pageList = st.application?.pages || (isTemplateProject ? st.templatePages || tpl.pages : []) || [];
   const currentPage = st.currentPage || pageList[0] || 'Home';

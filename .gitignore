@@ -6,6 +6,8 @@
 /storage/*.key
 /storage/app/private/*
 /storage/framework/cache/data/*
+/storage/framework/down
+/storage/framework/maintenance.php
 /storage/framework/sessions/*
 /storage/framework/views/*
 /storage/logs/*.log

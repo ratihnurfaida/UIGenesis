@@ -41,6 +41,10 @@ Route::middleware('auth.session')->group(function (): void {
     Route::delete('/projects/{project}', [ProjectController::class, 'destroy'])->where('project', 'PRJ-[0-9]{6,}')->name('projects.destroy');
     Route::delete('/projects', [ProjectController::class, 'destroyAll'])->name('projects.destroy-all');
     Route::post('/projects/import-legacy', [ProjectController::class, 'importLegacy'])->name('projects.import-legacy');
+    Route::post('/user-drafts', [UserDraftController::class, 'store'])->name('user-drafts.store');
+    Route::get('/user-drafts/{draft}', [UserDraftController::class, 'show'])->whereNumber('draft')->name('user-drafts.show');
+    Route::put('/user-drafts/{draft}', [UserDraftController::class, 'update'])->whereNumber('draft')->name('user-drafts.update');
+    Route::delete('/user-drafts/{draft}', [UserDraftController::class, 'destroy'])->whereNumber('draft')->name('user-drafts.destroy');
     Route::put('/user-draft', [UserDraftController::class, 'update'])->name('user-draft.update');
     Route::delete('/user-draft/{draft}', [UserDraftController::class, 'destroy'])->whereNumber('draft')->name('user-draft.destroy');
     Route::post('/user-assets/images', UserAssetController::class)->name('user-assets.images.store');

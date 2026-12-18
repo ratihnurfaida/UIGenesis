@@ -67,6 +67,9 @@ class ProjectExportController
 
         $exportedAssets = [];
         $document = $this->bundleUserImages($document, $userId, $exportedAssets);
+        $componentExport = in_array($framework, ['react', 'next'], true)
+            ? $this->componentExportParts($document)
+            : null;
 
         abort_unless(class_exists(ZipArchive::class), 503, 'Ekspor ZIP membutuhkan ekstensi PHP ZipArchive.');
         $temp = storage_path('app/'.Str::random(24).'.zip');
@@ -77,22 +80,37 @@ class ProjectExportController
             foreach ($exportedAssets as $path => $contents) $zip->addFromString($path, $contents);
             $zip->addFromString('README.txt', "Buka index.html di browser atau VS Code. Aset gambar yang diunggah ikut disertakan di folder assets/.\n");
         } elseif ($framework === 'react') {
-            $zip->addFromString('package.json', '{"scripts":{"dev":"vite"},"dependencies":{"@vitejs/plugin-react":"latest","vite":"latest","react":"latest","react-dom":"latest"},"devDependencies":{}}');
-            $zip->addFromString('index.html', '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'.htmlspecialchars((string) ($snapshot['brand'] ?? $row->name), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</title></head><body style="margin:0"><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>');
-            $zip->addFromString('src/main.jsx', 'import React from "react";import{createRoot}from"react-dom/client";import App from "./App.jsx";import "./style.css";createRoot(document.getElementById("root")).render(<App/>);');
-            $zip->addFromString('src/App.jsx', 'export default function App(){return <iframe className="preview" title="Pratinjau UIGenesis" src="/uigenesis-preview.html"/>}');
-            $zip->addFromString('src/style.css', 'html,body,#root{width:100%;height:100%;margin:0} .preview{display:block;width:100%;height:100%;min-height:100vh;border:0}');
-            $zip->addFromString('public/uigenesis-preview.html', $document);
+            $projectTitle = htmlspecialchars((string) ($snapshot['brand'] ?? $row->name), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $zip->addFromString('package.json', json_encode([
+                'name' => Str::slug($row->name ?: 'uigenesis-project'),
+                'version' => '1.0.0',
+                'private' => true,
+                'type' => 'module',
+                'scripts' => ['dev' => 'vite', 'build' => 'vite build', 'preview' => 'vite preview'],
+                'dependencies' => ['react' => '^19.0.0', 'react-dom' => '^19.0.0'],
+                'devDependencies' => ['@vitejs/plugin-react' => '^4.3.4', 'vite' => '^6.0.0'],
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            $zip->addFromString('index.html', '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'.$projectTitle.'</title></head><body style="margin:0"><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>');
+            $zip->addFromString('vite.config.js', "import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\n\nexport default defineConfig({ plugins: [react()] });\n");
+            $zip->addFromString('src/main.jsx', "import React from 'react';\nimport { createRoot } from 'react-dom/client';\nimport App from './App.jsx';\nimport './style.css';\n\ncreateRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>);\n");
+            $zip->addFromString('src/App.jsx', "export default function App() {\n  return (\n    <>\n".$componentExport['jsx']."\n    </>\n  );\n}\n");
+            $zip->addFromString('src/style.css', "* { box-sizing: border-box; }\nhtml, body, #root { min-height: 100%; margin: 0; }\n".$componentExport['css']);
             foreach ($exportedAssets as $path => $contents) $zip->addFromString('public/'.$path, $contents);
-            $zip->addFromString('README.txt', "Jalankan npm install lalu npm run dev. Pratinjau HTML lengkap ada di public/uigenesis-preview.html dan ditampilkan oleh aplikasi React.\n");
+            $zip->addFromString('README.txt', "Proyek React + Vite berisi komponen JSX dan CSS mockup yang dapat dikembangkan langsung.\n\n1. Ekstrak ZIP, lalu buka folder proyek di VS Code.\n2. Jalankan npm install.\n3. Jalankan npm run dev dan buka alamat lokal yang ditampilkan Vite.\n4. Jalankan npm run build untuk membuat versi produksi di folder dist/.\n\nGambar yang diunggah ikut disertakan di public/assets/.\n");
         } elseif ($framework === 'next') {
-            $zip->addFromString('package.json', '{"scripts":{"dev":"next dev"},"dependencies":{"next":"latest","react":"latest","react-dom":"latest"}}');
-            $zip->addFromString('app/layout.jsx', 'import "./globals.css";export const metadata={title:'.json_encode($title).'};export default function Layout({children}){return <html lang="id"><body>{children}</body></html>}');
-            $zip->addFromString('app/page.jsx', 'export default function Page(){return <iframe title="Pratinjau UIGenesis" src="/uigenesis-preview.html" style={{display:"block",width:"100%",height:"100vh",border:0}}/>}');
-            $zip->addFromString('app/globals.css', 'html,body{width:100%;height:100%;margin:0}');
-            $zip->addFromString('public/uigenesis-preview.html', $document);
+            $projectTitle = (string) ($snapshot['brand'] ?? $row->name);
+            $zip->addFromString('package.json', json_encode([
+                'name' => Str::slug($row->name ?: 'uigenesis-project'),
+                'version' => '1.0.0',
+                'private' => true,
+                'scripts' => ['dev' => 'next dev', 'build' => 'next build', 'start' => 'next start'],
+                'dependencies' => ['next' => '^15.0.0', 'react' => '^19.0.0', 'react-dom' => '^19.0.0'],
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            $zip->addFromString('app/layout.jsx', "import './globals.css';\n\nexport const metadata = { title: ".json_encode($projectTitle, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)." };\n\nexport default function RootLayout({ children }) {\n  return (\n    <html lang=\"id\">\n      <body>{children}</body>\n    </html>\n  );\n}\n");
+            $zip->addFromString('app/page.jsx', "export default function Page() {\n  return (\n    <>\n".$componentExport['jsx']."\n    </>\n  );\n}\n");
+            $zip->addFromString('app/globals.css', "* { box-sizing: border-box; }\nhtml, body { min-height: 100%; margin: 0; }\n".$componentExport['css']);
             foreach ($exportedAssets as $path => $contents) $zip->addFromString('public/'.$path, $contents);
-            $zip->addFromString('README.txt', "Jalankan npm install lalu npm run dev. Pratinjau HTML lengkap ada di public/uigenesis-preview.html dan ditampilkan oleh halaman Next.js.\n");
+            $zip->addFromString('README.txt', "Proyek Next.js App Router berisi komponen JSX dan CSS mockup yang dapat dikembangkan langsung.\n\n1. Ekstrak ZIP, lalu buka folder proyek di VS Code.\n2. Jalankan npm install.\n3. Jalankan npm run dev dan buka alamat lokal yang ditampilkan Next.js.\n4. Jalankan npm run build untuk memeriksa build produksi.\n\nGambar yang diunggah ikut disertakan di public/assets/.\n");
         } else {
             $zip->addFromString('routes/web.php', "<?php\n\nuse Illuminate\\Support\\Facades\\Route;\n\nRoute::view('/uigenesis', 'uigenesis-preview')->name('uigenesis.preview');\n");
             $zip->addFromString('resources/views/uigenesis-preview.blade.php', $document);
@@ -114,5 +132,131 @@ class ProjectExportController
             $assets[$path] = file_get_contents($source);
             return $path;
         }, $document) ?? $document;
+    }
+
+    /** @return array{jsx: string, css: string} */
+    private function componentExportParts(string $document): array
+    {
+        preg_match_all('~<style\b[^>]*>(.*?)</style\s*>~is', $document, $styleMatches);
+        $css = implode("\n\n", array_map('trim', $styleMatches[1] ?? []));
+        $markup = preg_replace('~<style\b[^>]*>.*?</style\s*>~is', '', $document) ?? $document;
+        if (preg_match('~<body\b[^>]*>(.*?)</body\s*>~is', $markup, $bodyMatch)) {
+            $markup = $bodyMatch[1];
+        } else {
+            $markup = preg_replace('~<!doctype\b[^>]*>|</?html\b[^>]*>|<head\b[^>]*>.*?</head\s*>~is', '', $markup) ?? $markup;
+        }
+
+        $previousLibxmlSetting = libxml_use_internal_errors(true);
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $html = '<!doctype html><html><head><meta charset="utf-8"></head><body><div id="uigenesis-export-root">'.$markup.'</div></body></html>';
+        $dom->loadHTML($html, LIBXML_NONET | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previousLibxmlSetting);
+
+        $xpath = new \DOMXPath($dom);
+        $root = $xpath->query('//*[@id="uigenesis-export-root"]')->item(0);
+        $nodes = [];
+        if ($root) {
+            foreach ($root->childNodes as $child) {
+                $jsx = $this->renderJsxNode($child);
+                if ($jsx !== '') $nodes[] = $jsx;
+            }
+        }
+
+        return ['jsx' => implode("\n", $nodes), 'css' => $css];
+    }
+
+    private function renderJsxNode(\DOMNode $node): string
+    {
+        if ($node instanceof \DOMText) {
+            $text = $node->nodeValue ?? '';
+            if (trim($text) === '') {
+                return $node->parentNode instanceof \DOMElement && in_array(strtolower($node->parentNode->tagName), ['pre', 'textarea'], true)
+                    ? '{'.json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE).'}'
+                    : '{" "}';
+            }
+
+            return '{'.json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE).'}';
+        }
+
+        if (!$node instanceof \DOMElement) return '';
+
+        $tagName = strtolower($node->tagName);
+        if (in_array($tagName, ['script', 'noscript'], true)) return '';
+        $tagName = [
+            'foreignobject' => 'foreignObject',
+            'lineargradient' => 'linearGradient',
+            'radialgradient' => 'radialGradient',
+            'clippath' => 'clipPath',
+            'textpath' => 'textPath',
+        ][$tagName] ?? $tagName;
+
+        $attributes = [];
+        foreach ($node->attributes as $attribute) {
+            $name = strtolower($attribute->nodeName);
+            $value = $attribute->nodeValue ?? '';
+            if (str_starts_with($name, 'on')) continue;
+            if ($name === 'style') {
+                $attributes[] = 'style={'.$this->jsxStyleObject($value).'}';
+                continue;
+            }
+
+            $name = $this->jsxAttributeName($name);
+            $booleanAttributes = ['allowFullScreen', 'async', 'autoFocus', 'autoPlay', 'controls', 'default', 'defaultChecked', 'defaultSelected', 'defer', 'disabled', 'formNoValidate', 'hidden', 'loop', 'multiple', 'muted', 'noValidate', 'open', 'playsInline', 'readOnly', 'required', 'reversed'];
+            if ($value === '' && in_array($name, $booleanAttributes, true)) {
+                $attributes[] = $name;
+            } else {
+                $attributes[] = $name.'="'.htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'"';
+            }
+        }
+
+        $attributeString = $attributes ? ' '.implode(' ', $attributes) : '';
+        $voidTags = ['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'];
+        if (in_array(strtolower($node->tagName), $voidTags, true)) return '<'.$tagName.$attributeString.' />';
+
+        $children = [];
+        foreach ($node->childNodes as $child) {
+            $jsx = $this->renderJsxNode($child);
+            if ($jsx !== '') $children[] = $jsx;
+        }
+
+        return '<'.$tagName.$attributeString.'>'.implode('', $children).'</'.$tagName.'>';
+    }
+
+    private function jsxAttributeName(string $name): string
+    {
+        $knownNames = [
+            'accept-charset' => 'acceptCharset', 'class' => 'className', 'for' => 'htmlFor',
+            'http-equiv' => 'httpEquiv', 'tabindex' => 'tabIndex', 'readonly' => 'readOnly',
+            'maxlength' => 'maxLength', 'colspan' => 'colSpan', 'rowspan' => 'rowSpan',
+            'srcset' => 'srcSet', 'crossorigin' => 'crossOrigin', 'contenteditable' => 'contentEditable',
+            'autofocus' => 'autoFocus', 'autocomplete' => 'autoComplete', 'formnovalidate' => 'formNoValidate',
+            'checked' => 'defaultChecked', 'selected' => 'defaultSelected',
+            'playsinline' => 'playsInline', 'viewbox' => 'viewBox', 'preserveaspectratio' => 'preserveAspectRatio',
+            'fill-rule' => 'fillRule', 'clip-rule' => 'clipRule', 'stroke-width' => 'strokeWidth',
+            'stroke-linecap' => 'strokeLinecap', 'stroke-linejoin' => 'strokeLinejoin', 'stroke-dasharray' => 'strokeDasharray',
+            'stroke-dashoffset' => 'strokeDashoffset', 'xlink:href' => 'xlinkHref', 'xml:space' => 'xmlSpace',
+        ];
+        if (isset($knownNames[$name])) return $knownNames[$name];
+        if (str_starts_with($name, 'data-') || str_starts_with($name, 'aria-')) return $name;
+        return preg_replace_callback('/-([a-z])/', static fn (array $match): string => strtoupper($match[1]), $name) ?? $name;
+    }
+
+    private function jsxStyleObject(string $style): string
+    {
+        $properties = [];
+        foreach (explode(';', $style) as $declaration) {
+            if (!str_contains($declaration, ':')) continue;
+            [$property, $value] = explode(':', $declaration, 2);
+            $property = trim($property);
+            $value = trim($value);
+            if ($property === '' || $value === '') continue;
+            if (!str_starts_with($property, '--')) {
+                $property = preg_replace_callback('/-([a-z])/', static fn (array $match): string => strtoupper($match[1]), $property) ?? $property;
+            }
+            $properties[$property] = $value;
+        }
+
+        return json_encode((object) $properties, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';
     }
 }

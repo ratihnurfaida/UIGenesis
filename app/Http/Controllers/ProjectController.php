@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\ReadableCode;
+use App\Support\MultipleDraftManager as Drafts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,31 +21,63 @@ class ProjectController
     public function store(Request $request): JsonResponse
     {
         $payload = $this->validatedPayload($request);
-        $draftId = $request->validate(['draft_id' => ['nullable', 'integer', 'min:1']])['draft_id'] ?? null;
+        $envelope = $this->saveEnvelope($request);
         $projectId = $payload['project_id'] ?? null;
         unset($payload['project_id']);
-        $project = $this->persist($request, $payload, $projectId, $draftId);
-        return response()->json(['project' => $project], 201);
+        [$project, $replayed] = $this->persist($request, $payload, $projectId, $envelope);
+        return response()->json(['project' => $project, 'replayed' => $replayed], $replayed ? 200 : 201);
     }
 
     public function update(Request $request, string $project): JsonResponse
     {
         $payload = $this->validatedPayload($request);
-        $draftId = $request->validate(['draft_id' => ['nullable', 'integer', 'min:1']])['draft_id'] ?? null;
-        $saved = $this->persist($request, $payload, $project, $draftId);
-        return response()->json(['project' => $saved]);
+        $envelope = $this->saveEnvelope($request);
+        if (isset($payload['project_id']) && $payload['project_id'] !== $project) abort(422, 'Identitas proyek tidak cocok.');
+        unset($payload['project_id']);
+        [$saved, $replayed] = $this->persist($request, $payload, $project, $envelope);
+        return response()->json(['project' => $saved, 'replayed' => $replayed]);
+    }
+
+    private function saveEnvelope(Request $request): array
+    {
+        return $request->validate([
+            'request_id' => ['required', 'uuid'],
+            'draft_id' => ['nullable', 'integer', 'min:1'],
+            'revision' => ['required_with:draft_id', 'nullable', 'integer', 'min:1', 'max:'.(PHP_INT_MAX - 1)],
+        ]);
     }
 
     public function destroy(Request $request, string $project): JsonResponse
     {
-        $deleted = DB::table('projects')->where('user_id', $this->userId($request))->where('id', $project)->delete();
-        abort_unless($deleted, 404);
+        $userId = $this->userId($request);
+        DB::transaction(function () use ($userId, $project) {
+            Drafts::lockUser($userId);
+            Drafts::project($userId, $project);
+            if (DB::table('exports')->where('project_id', $project)->exists()) {
+                Drafts::conflict('Proyek memiliki riwayat ekspor dan tidak dapat dihapus.');
+            }
+            if (DB::table('generation_runs')->where('project_id', $project)->exists()) {
+                Drafts::conflict('Proyek memiliki riwayat generasi dan tidak dapat dihapus.');
+            }
+            DB::table('projects')->where('user_id', $userId)->where('id', $project)->delete();
+        }, 3);
         return response()->json(['ok' => true]);
     }
 
     public function destroyAll(Request $request): JsonResponse
     {
-        DB::table('projects')->where('user_id', $this->userId($request))->delete();
+        $userId = $this->userId($request);
+        DB::transaction(function () use ($userId) {
+            Drafts::lockUser($userId);
+            $ids = DB::table('projects')->where('user_id', $userId)->lockForUpdate()->pluck('id');
+            if (DB::table('exports')->whereIn('project_id', $ids)->exists()) {
+                Drafts::conflict('Ada proyek dengan riwayat ekspor yang tidak dapat dihapus.');
+            }
+            if (DB::table('generation_runs')->whereIn('project_id', $ids)->exists()) {
+                Drafts::conflict('Ada proyek dengan riwayat generasi yang tidak dapat dihapus.');
+            }
+            DB::table('projects')->where('user_id', $userId)->delete();
+        }, 3);
         return response()->json(['ok' => true]);
     }
 
@@ -58,7 +91,8 @@ class ProjectController
             try {
                 $existing = DB::table('projects')->where('user_id', $this->userId($request))->where('name', $payload['name'])->first();
                 if ($existing) continue;
-                $imported[] = $this->persist($request, $payload);
+                [$saved] = $this->persist($request, $payload, null, ['request_id' => (string) Str::uuid()]);
+                $imported[] = $saved;
             } catch (Throwable $exception) {
                 report($exception);
             }
@@ -70,10 +104,10 @@ class ProjectController
     {
         $input = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'project_id' => ['nullable', 'string', 'regex:/^PRJ-[0-9]{6,}$/'],
+            'project_id' => ['nullable', 'string', 'max:32', 'regex:/^PRJ-[0-9]{6,}$/D'],
             'brand' => ['required', 'string', 'max:80'],
             'logo' => ['nullable', 'string', 'max:550000'],
-            'type' => ['required', 'in:landing,ecommerce,saas,portfolio,blog,dashboard,cafe,course,academy,classroom,library,travel,kindergarten,beauty,architecture,restaurant,wellness,event,hotel,fitness,saltbox,aurelia_finch,discover,lexa,mend,showcase,hollr,velora,sehatprima,lantera,maribertemu,smacendikia'],
+            'type' => ['required', 'in:landing,ecommerce,saas,portfolio,blog,dashboard,cafe,course,academy,classroom,library,travel,kindergarten,beauty,architecture,restaurant,wellness,event,hotel,fitness,saltbox,aurelia_finch,discover,lexa,mend,showcase,hollr,velora,sehatprima,lantera,maribertemu,smacendikia,pendoporasa'],
             'font' => ['required', 'string', 'max:80'],
             'radius' => ['required', 'in:sharp,soft,rounded'],
             'mode' => ['required', 'in:light,dark'],
@@ -108,12 +142,12 @@ class ProjectController
         return $input;
     }
 
-    private function persist(Request $request, array $payload, ?string $projectId = null, ?int $draftId = null): array
+    private function persist(Request $request, array $payload, ?string $projectId, array $envelope): array
     {
         $userId = $this->userId($request);
         $now = now();
         $app = $payload['application'] ?? [];
-        $aiMockup = $app['aiMockup'] ?? [];
+        $aiMockup = is_array($app['aiMockup'] ?? null) ? $app['aiMockup'] : [];
         $plannedPageCount = is_array($app['pages'] ?? null) ? count($app['pages']) : 0;
         $generatedPageCount = is_array($aiMockup['pages'] ?? null) ? count($aiMockup['pages']) : 0;
         $generationIncomplete = ($app['generationMode'] ?? null) === 'ai'
@@ -126,20 +160,57 @@ class ProjectController
         $categoryCode = $app['category'] ?? 'commerce';
         $styleCode = $app['style'] ?? 'modern';
         $typeCode = $payload['type'];
-        $categoryId = $this->lookup('app_categories', $categoryCode, self::CATEGORIES[$categoryCode] ?? $categoryCode);
-        $styleId = $this->lookup('design_styles', $styleCode, ucfirst($styleCode), 'Gaya desain aplikasi.');
-        $typeId = $this->lookup('website_types', $typeCode, ucfirst($typeCode), 'Jenis website proyek.');
-        $fontId = DB::table('fonts')->where('name', $payload['font'])->value('id');
-        if (!$fontId) {
-            $fontId = ReadableCode::nextId('fonts');
-            DB::table('fonts')->insert([
-                'id' => $fontId,
-                'name' => $payload['font'], 'css_family' => $payload['font'], 'category' => 'sans-serif',
-                'is_active' => true, 'created_at' => $now, 'updated_at' => $now,
-            ]);
-        }
+        $draftId = isset($envelope['draft_id']) ? (int) $envelope['draft_id'] : null;
+        $revision = isset($envelope['revision']) ? (int) $envelope['revision'] : null;
+        $key = $envelope['request_id'];
+        $hash = Drafts::fingerprint([$payload, $projectId, $draftId, $revision]);
 
-        return DB::transaction(function () use ($payload, $app, $categoryCode, $categoryId, $styleId, $typeId, $fontId, $userId, $projectId, $draftId, $now): array {
+        return DB::transaction(function () use ($payload, $app, $categoryCode, $styleCode, $typeCode, $userId, $projectId, $draftId, $revision, $key, $hash, $now): array {
+            Drafts::lockUser($userId);
+            $receipt = Drafts::receipt($userId, ['project_created', 'project_updated'], $key, $hash);
+            if ($receipt) {
+                if (!$receipt['project_id']) Drafts::conflict('Proyek dari permintaan ini sudah dihapus.');
+                Drafts::project($userId, (string) $receipt['project_id']);
+                $snapshot = DB::table('project_versions')->where('project_id', $receipt['project_id'])
+                    ->where('version_number', $receipt['version'])->value('snapshot');
+                if (!$snapshot) Drafts::conflict('Versi dari permintaan ini tidak tersedia.');
+                return [json_decode($snapshot, true, 512, JSON_THROW_ON_ERROR), true];
+            }
+
+            $draft = $draftId ? Drafts::draft($userId, $draftId) : null;
+            if ($draft) {
+                Drafts::checkRevision($draft, $revision);
+                $linked = $draft->project_id === null ? null : (string) $draft->project_id;
+                $storedPayload = json_decode($draft->payload, true, 512, JSON_THROW_ON_ERROR);
+                $legacyLink = Drafts::projectReference(is_array($storedPayload) ? $storedPayload : [], null);
+                if ($legacyLink !== null && $legacyLink !== $linked) {
+                    Drafts::conflict('Tautan proyek pada draft lama perlu diselesaikan sebelum menyimpan.');
+                }
+                if ($projectId !== null && $linked !== $projectId) {
+                    Drafts::conflict('Draft tidak terhubung ke proyek ini.');
+                }
+                $projectId ??= $linked;
+            }
+            $existing = Drafts::project($userId, $projectId);
+            if ($existing && $existing->flow_status === 'completed' && !$draft) {
+                Drafts::conflict('Buat atau buka draft perubahan sebelum menyimpan proyek.');
+            }
+
+            $categoryId = $this->lookup('app_categories', $categoryCode, self::CATEGORIES[$categoryCode] ?? $categoryCode);
+            $styleId = $this->lookup('design_styles', $styleCode, ucfirst($styleCode), 'Gaya desain aplikasi.');
+            $typeId = $this->lookup('website_types', $typeCode, ucfirst($typeCode), 'Jenis website proyek.');
+            $fontId = DB::table('fonts')->where('name', $payload['font'])->value('id');
+            if (!$fontId) {
+                $newFontId = ReadableCode::nextId('fonts');
+                $fontId = DB::table('fonts')->where('name', $payload['font'])->lockForUpdate()->value('id');
+                if (!$fontId) {
+                    $fontId = $newFontId;
+                    DB::table('fonts')->insert([
+                        'id' => $fontId, 'name' => $payload['font'], 'css_family' => $payload['font'],
+                        'category' => 'sans-serif', 'is_active' => true, 'created_at' => $now, 'updated_at' => $now,
+                    ]);
+                }
+            }
             $projectRow = [
                 'user_id' => $userId,
                 'app_category_id' => $categoryId,
@@ -152,8 +223,6 @@ class ProjectController
             ];
 
             if ($projectId) {
-                $owned = DB::table('projects')->where('user_id', $userId)->where('id', $projectId)->exists();
-                abort_unless($owned, 404);
                 DB::table('projects')->where('user_id', $userId)->where('id', $projectId)->update($projectRow);
                 $id = $projectId;
             } else {
@@ -194,19 +263,18 @@ class ProjectController
             ]);
 
             $this->syncProjectOptions($id, $categoryId, $categoryCode, $app);
-            DB::table('activity_logs')->insert([
-                'user_id' => $userId, 'project_id' => $id,
-                'action' => $version === 1 ? 'project_created' : 'project_updated',
-                'metadata' => json_encode(['name' => $payload['name'], 'version' => $version], JSON_UNESCAPED_UNICODE),
-                'created_at' => $now,
+            Drafts::log($userId, $id, $version === 1 ? 'project_created' : 'project_updated', [
+                'name' => $payload['name'], 'version' => $version, 'request_id' => $key, 'request_hash' => $hash,
             ]);
 
             if ($draftId) {
-                DB::table('user_drafts')->where('id', $draftId)->where('user_id', $userId)->delete();
+                $deleted = DB::table('user_drafts')->where('id', $draftId)->where('user_id', $userId)
+                    ->where('revision', $revision)->delete();
+                if ($deleted !== 1) Drafts::conflict('Revision draft berubah.');
             }
 
-            return $snapshot;
-        });
+            return [$snapshot, false];
+        }, 3);
     }
 
     private function syncProjectOptions(string $projectId, string $categoryId, string $categoryCode, array $app): void
@@ -255,6 +323,11 @@ class ProjectController
 
     private function syncPalette(string $projectId, string $userId, ?string $paletteId, string $styleId, array $colors, $now): string
     {
+        if ($paletteId && !DB::table('palettes')->where('id', $paletteId)->where(function ($query) use ($userId) {
+            $query->whereNull('user_id')->orWhere('user_id', $userId);
+        })->exists()) {
+            throw ValidationException::withMessages(['paletteId' => 'Palet tidak tersedia untuk akun ini.']);
+        }
         if (!$paletteId) {
             $currentPaletteId = DB::table('project_palettes')->where('project_id', $projectId)->value('palette_id');
             if ($currentPaletteId) {
@@ -304,6 +377,8 @@ class ProjectController
         $id = DB::table($table)->where('code', $code)->value('id');
         if ($id) return (string) $id;
         $id = ReadableCode::nextId($table);
+        $existing = DB::table($table)->where('code', $code)->lockForUpdate()->value('id');
+        if ($existing) return (string) $existing;
         DB::table($table)->insert(['id' => $id, ...$row]);
         return $id;
     }
