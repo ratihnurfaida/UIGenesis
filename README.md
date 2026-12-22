@@ -1,35 +1,96 @@
 # UIGenesis
 
-UIGenesis is a Laravel 12 application converted from the original static HTML prototype.
+UIGenesis adalah aplikasi Laravel 12 untuk membuat dan mengelola desain website, menggunakan template atau bantuan AI. Pembayaran yang tersedia menggunakan Midtrans Sandbox untuk pengujian.
 
-## Requirements
+## Persyaratan
 
-- PHP 8.4.1+ (the installed Composer dependencies require it)
-- Composer
+- PHP 8.4.1 atau lebih baru yang memenuhi `composer.lock`. Lingkungan pengujian menggunakan PHP 8.4.28.
+- Ekstensi PHP Laravel, termasuk PDO MySQL, OpenSSL, cURL, Mbstring, XML, Fileinfo, dan ZIP. ZIP diperlukan untuk ekspor.
+- Composer 2, MySQL, Node.js dan npm.
+- Untuk Midtrans, sertifikat CA tepercaya yang dapat digunakan PHP.
 
-## Run locally
+## Instalasi lokal
+
+Jalankan dari direktori proyek.
 
 ```bash
 composer install
-copy .env.example .env
-./artisan.ps1 key:generate
-./artisan.ps1 serve
+composer check-platform-reqs
+npm ci
 ```
 
-On Windows PowerShell, run `.\artisan.ps1 serve` from the project directory. This project launcher uses Laragon's PHP 8.4.28 for Artisan commands without changing your global PATH. For example, use `.\artisan.ps1 key:generate` or `.\artisan.ps1 serve --host=0.0.0.0`.
+Salin `.env.example` menjadi `.env` lokal. Isi konfigurasi sesuai lingkungan masing-masing. Contoh berikut menggunakan placeholder yang harus diganti.
 
-Open http://localhost:8000. Demo login: `demo@uigenesis.id` / `demo123`.
+```dotenv
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://localhost:8000
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=<nama_database_lokal>
+DB_USERNAME=<pengguna_mysql_lokal>
+DB_PASSWORD=<kata_sandi_lokal>
+MAIL_MAILER=log
+```
 
-Configure `.env` to point to your MySQL database before using registration. Update `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` to match the database supplied for your environment. Do not run migrations against an existing shared database until its schema has been checked.
+Jangan membagikan atau memasukkan `.env` ke Git. Untuk instalasi baru, jalankan `php artisan key:generate`. Jika aset Tailwind perlu dibangun ulang, jalankan `npm run build:tailwind`.
 
-For a new empty database only, run the account migrations:
+### Database baru
+
+Buat database MySQL kosong khusus instalasi ini. Periksa target koneksi di `.env`, lalu jalankan
 
 ```bash
+php artisan migrate:status
 php artisan migrate
 ```
 
-New accounts must verify their email before signing in. In local mode, the verification link is written to `storage/logs/laravel.log` because the default mailer is `log`. For a deployed app, configure SMTP using `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_FROM_ADDRESS` in `.env`.
+Status migration pada database baru dapat melaporkan bahwa tabel migration belum tersedia. Pastikan database benar sebelum menjalankan migration.
 
-Gmail SMTP can also be used during local development. Turn on 2-Step Verification for the sending Google account, create an App Password, and use `smtp.gmail.com` with port `587`, scheme `smtp`, and that App Password as `MAIL_PASSWORD`. Keep the credentials in the ignored `.env` file; do not commit them. The verification link will work locally when opened on the same computer running the app.
+### Database lama atau bersama
 
-Each account can generate five mockups for free. The count is stored and enforced by the server in SQLite; palette generation does not consume a mockup. After the fifth generation, the app blocks further mockup generation and asks the user to upgrade. A payment provider is not configured in this prototype.
+1. Periksa identitas server, nama database, dan status migration dengan `php artisan migrate:status`.
+2. Buat backup lengkap menggunakan alat MySQL. Contoh berikut meminta kata sandi secara interaktif. Simpan hasil di lokasi privat di luar repository.
+
+```bash
+mysqldump --single-transaction --routines --triggers -u <pengguna> -p --result-file=<lokasi_backup.sql> <nama_database>
+```
+
+3. Pulihkan backup ke MySQL terisolasi dan verifikasi skema serta data. Pada salinan tersebut, tinjau migration yang masih pending dan uji `php artisan migrate`.
+4. Jadwalkan penerapan pada database lama setelah hasil uji dan backup disetujui. Migration lama dapat mengubah ID, foreign key, sesi, dan kolom draft. Jangan menjalankan reset, fresh, atau refresh pada database bersama.
+
+### Midtrans Sandbox
+
+Aplikasi mendukung QRIS, transfer bank BCA/BNI/BRI, serta dompet digital GoPay dan ShopeePay dalam Sandbox. Gunakan akun dan kunci Sandbox milik lingkungan pengujian sendiri. Isi nilai secara lokal di `.env`.
+
+```dotenv
+MIDTRANS_SERVER_KEY=<server_key_sandbox>
+MIDTRANS_SIGNATURE_SECRET_KEY=<signature_secret_sandbox>
+MIDTRANS_IS_PRODUCTION=false
+MIDTRANS_QRIS_ENABLED=false
+MIDTRANS_BANK_ENABLED=false
+MIDTRANS_WALLET_ENABLED=false
+MIDTRANS_CA_BUNDLE=<path_ca_bundle_jika_diperlukan>
+```
+
+Setel flag metode ke `true` hanya setelah konfigurasi Sandbox, TLS, dan migration siap. Biarkan `MIDTRANS_IS_PRODUCTION=false`. Jika PHP membutuhkan CA khusus, gunakan bundle tepercaya dan jangan menonaktifkan verifikasi TLS. Untuk referensi Pro simulasi pada lingkungan lokal pengujian, perintah `php artisan subscription:prepare-simulated-pro` menyiapkan referensi paket tanpa mengaktifkan kuota AI. Periksa target database sebelum menjalankannya.
+
+Kunci penyedia AI dan konfigurasi email juga bersifat privat. Pengujian lokal dapat menggunakan respons AI tiruan. Jangan mengaktifkan layanan berbayar untuk sekadar menjalankan aplikasi.
+
+## Menjalankan aplikasi
+
+```bash
+php artisan serve
+```
+
+Buka http://localhost:8000. Pada Windows dengan Laragon tersedia `.\artisan.ps1 serve`. Wrapper ini menggunakan lokasi PHP Laragon yang tercantum dalam `artisan.ps1`, sehingga perlu disesuaikan jika instalasi berbeda.
+
+Verifikasi email lokal dengan mailer `log` tersedia di log Laravel. Perlakukan tautan verifikasi sebagai data sensitif. Untuk SMTP, isi konfigurasi `MAIL_*` secara privat.
+
+## Status fitur
+
+- Tersedia — dashboard, proyek, multiple draft, autosave, editor template dengan Undo/Redo, pratinjau responsif, palet, dan ekspor HTML, React, Next.js, serta Laravel.
+- Tersedia sesuai konfigurasi — pembuatan desain dan rekomendasi berbantuan AI, langganan Pro Sandbox Rp49.000 per 30 hari, checkout, riwayat, status pembayaran, dan kedaluwarsa.
+- Ditunda — paket Studio, penerapan kuota 15 kredit AI, dan pembayaran Production. Pengiriman webhook melalui HTTPS publik memerlukan pengujian serta persetujuan terpisah.
+
+Lihat [audit kesiapan serah terima](docs/release-readiness-audit/README.md) untuk cakupan pengujian dan keterbatasan.
