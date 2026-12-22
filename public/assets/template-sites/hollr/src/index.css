@@ -138,3 +138,5 @@
     animation: none;
   }
 }
+
+@media(max-width:360px){button.group:has(> .shrink-0){flex-wrap:wrap;gap:.5rem}button.group:has(> .shrink-0) > .shrink-0{flex-shrink:1}}

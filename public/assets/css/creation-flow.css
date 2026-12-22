@@ -1,0 +1,142 @@
+/* Layout adjustments scoped to the design creation flow. */
+body.app-theme #flowSteps > span {
+  min-width: 0;
+}
+body.app-theme #flowSteps > span > b {
+  flex: 0 0 25px;
+}
+body.app-theme #flowSteps > span.done > b {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+body.app-theme #flowSteps > span.active > b {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+body.app-theme #briefSection {
+  gap: 20px;
+}
+body.app-theme #briefSection .option-field {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+body.app-theme #briefSection .option-field legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+body.app-theme #briefSection .option-check-grid label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  body.app-theme #flowSteps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  body.app-theme #flowSteps > i {
+    display: none;
+  }
+  body.app-theme #flowSteps > span {
+    white-space: normal;
+    line-height: 1.3;
+  }
+}
+@media (max-width: 520px) {
+  body.app-theme #flowSteps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px;
+    gap: 10px;
+  }
+  body.app-theme #briefSection {
+    gap: 16px;
+  }
+  body.app-theme #briefSection .option-check-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+body.app-theme #flowSteps[hidden],
+body.app-theme #flowSteps > [hidden] {
+  display: none !important;
+}
+
+/* Catalog cards */
+body.app-theme .template-choice-card {
+  grid-template-rows: auto 1fr;
+}
+body.app-theme .template-choice-copy {
+  grid-template-rows: 1fr auto;
+  gap: 8px;
+  min-width: 0;
+}
+body.app-theme .template-choice-title {
+  flex-wrap: wrap;
+  align-content: start;
+  align-items: flex-start;
+  gap: 6px 12px;
+  min-width: 0;
+}
+body.app-theme .template-choice-title > strong {
+  flex: 1 1 10rem;
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+body.app-theme .template-choice-title > span {
+  flex: 0 1 auto;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.35;
+}
+body.app-theme .template-info-button {
+  min-height: 32px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+body.app-theme .template-info-button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+body.app-theme .mockup-contrast-panel:not([hidden]) {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text-primary);
+}
+body.app-theme .mockup-contrast-panel h4,
+body.app-theme .mockup-contrast-panel p { margin: 0; }
+body.app-theme #mockupContrastSuggestions { display: grid; gap: 8px; }
+body.app-theme #mockupContrastSuggestions > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+body.app-theme #mockupContrastSuggestions p { flex: 1 1 180px; }
+body.app-theme #mockupContrastSuggestions button {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-primary);
+  cursor: pointer;
+}

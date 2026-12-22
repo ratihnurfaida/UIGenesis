@@ -13,10 +13,25 @@ use App\Http\Controllers\UserDraftController;
 use App\Http\Controllers\UserAssetController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\SubscriptionCheckoutController;
+use App\Http\Controllers\SubscriptionManagementController;
+use App\Http\Controllers\SimulatedPaymentController;
+use App\Http\Controllers\MidtransPaymentController;
+use App\Http\Controllers\MidtransBankPaymentController;
+use App\Http\Controllers\MidtransWalletPaymentController;
 use Illuminate\Support\Facades\Route;
 
 // Halaman publik
 Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::post('/midtrans/sandbox/notification', [MidtransPaymentController::class, 'notification'])
+    ->withoutMiddleware([
+        \Illuminate\Cookie\Middleware\EncryptCookies::class,
+        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+        \Illuminate\Session\Middleware\StartSession::class,
+        \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+        \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+    ])
+    ->middleware('throttle:60,1')->name('subscription.midtrans.notification');
 // Login dan logout pengguna
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.store');
@@ -32,6 +47,26 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 // Halaman yang hanya bisa dibuka setelah login
 Route::middleware('auth.session')->group(function (): void {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/subscription', [SubscriptionManagementController::class, 'index'])->name('subscription.manage');
+    Route::get('/subscription/history/{source}/{reference}', [SubscriptionManagementController::class, 'detail'])
+        ->where(['source' => 'local|qris|bank|wallet', 'reference' => '[A-Z0-9-]{1,40}'])->name('subscription.history.detail');
+    Route::get('/subscription/local-status/{source}/{reference}', [SubscriptionManagementController::class, 'localStatus'])
+        ->where(['source' => 'local|qris|bank|wallet', 'reference' => '[A-Z0-9-]{1,40}'])
+        ->middleware('throttle:60,1')->name('subscription.local-status');
+    Route::get('/subscription/checkout/pro', SubscriptionCheckoutController::class)->name('subscription.checkout.pro');
+    Route::post('/subscription/payments', [SimulatedPaymentController::class, 'store'])->name('subscription.payment.store');
+    Route::get('/subscription/payments/{reference}', [SimulatedPaymentController::class, 'show'])->where('reference', 'SIM-[A-Z0-9]{26}')->name('subscription.payment.show');
+    Route::get('/subscription/payments/{reference}/status', [SimulatedPaymentController::class, 'status'])->where('reference', 'SIM-[A-Z0-9]{26}')->middleware('throttle:30,1')->name('subscription.payment.status');
+    Route::post('/subscription/payments/{reference}/cancel', [SimulatedPaymentController::class, 'cancel'])->where('reference', 'SIM-[A-Z0-9]{26}')->name('subscription.payment.cancel');
+    Route::get('/subscription/midtrans/{reference}', [MidtransPaymentController::class, 'show'])->where('reference', 'MID-[A-Z0-9]{26}')->name('subscription.midtrans.show');
+    Route::get('/subscription/midtrans/{reference}/status', [MidtransPaymentController::class, 'status'])->where('reference', 'MID-[A-Z0-9]{26}')->middleware('throttle:12,1')->name('subscription.midtrans.status');
+    Route::post('/subscription/midtrans/{reference}/cancel', [MidtransPaymentController::class, 'cancel'])->where('reference', 'MID-[A-Z0-9]{26}')->name('subscription.midtrans.cancel');
+    Route::get('/subscription/midtrans-bank/{reference}', [MidtransBankPaymentController::class, 'show'])->where('reference', 'MVA-[A-Z0-9]{26}')->name('subscription.midtrans-bank.show');
+    Route::get('/subscription/midtrans-bank/{reference}/status', [MidtransBankPaymentController::class, 'status'])->where('reference', 'MVA-[A-Z0-9]{26}')->middleware('throttle:12,1')->name('subscription.midtrans-bank.status');
+    Route::post('/subscription/midtrans-bank/{reference}/cancel', [MidtransBankPaymentController::class, 'cancel'])->where('reference', 'MVA-[A-Z0-9]{26}')->name('subscription.midtrans-bank.cancel');
+    Route::get('/subscription/midtrans-wallet/{reference}', [MidtransWalletPaymentController::class, 'show'])->where('reference', 'MEW-[A-Z0-9]{26}')->name('subscription.midtrans-wallet.show');
+    Route::get('/subscription/midtrans-wallet/{reference}/status', [MidtransWalletPaymentController::class, 'status'])->where('reference', 'MEW-[A-Z0-9]{26}')->middleware('throttle:12,1')->name('subscription.midtrans-wallet.status');
+    Route::post('/subscription/midtrans-wallet/{reference}/cancel', [MidtransWalletPaymentController::class, 'cancel'])->where('reference', 'MEW-[A-Z0-9]{26}')->name('subscription.midtrans-wallet.cancel');
     Route::post('/ai/palette', AiPaletteController::class)->name('ai.palette');
     Route::post('/palettes', StorePaletteController::class)->name('palettes.store');
     Route::post('/projects', [ProjectController::class, 'store'])->name('projects.store');

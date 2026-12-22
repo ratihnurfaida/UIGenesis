@@ -6,6 +6,7 @@ use App\Support\PageLayoutBlueprint;
 use App\Support\DraftProjectManager;
 use App\Support\ReadableCode;
 use App\Support\WorkersAiResponse;
+use App\Support\MockupPaletteUsage;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
@@ -222,11 +223,12 @@ class AiMockupController
             $css = $this->text($page['css'] ?? '');
             $imagePrompt = $this->text($page['image_prompt'] ?? '');
             $usesInlineStyles = preg_match('/\sstyle\s*=/i', $html) === 1;
-            $isIncomplete = mb_strlen($html) < 120 || $css === '' || $imagePrompt === '' || $usesInlineStyles;
+            $usesPalette = MockupPaletteUsage::referencesPalette($css);
+            $isIncomplete = mb_strlen($html) < 120 || $css === '' || $imagePrompt === '' || $usesInlineStyles || !$usesPalette;
             $diversity = $isIncomplete
                 ? ['ok' => false, 'reason' => $usesInlineStyles
                     ? 'HTML memakai inline style. Semua aturan tampilan harus ditulis di CSS terpisah.'
-                    : 'HTML, CSS, atau image_prompt terlalu singkat atau kosong.', 'skeleton' => '']
+                    : (!$usesPalette ? 'CSS belum merujuk variabel palet background, text dan warna identitas.' : 'HTML, CSS, atau image_prompt terlalu singkat atau kosong.'), 'skeleton' => '']
                 : PageLayoutBlueprint::inspectDiversity($blueprint, $html, $css, $previousSummaries);
 
             if ($isIncomplete || !$diversity['ok']) {
@@ -258,6 +260,9 @@ class AiMockupController
                 if ($imagePrompt === '') $missing[] = 'image_prompt';
                 if ($usesInlineStyles) $missing[] = 'HTML tanpa inline style';
                 throw new UnexpectedValueException('Workers AI still returned incomplete '.implode(', ', $missing).' for '.$pageName.' after a repair attempt.');
+            }
+            if (!MockupPaletteUsage::referencesPalette($css)) {
+                throw new UnexpectedValueException('Workers AI belum menggunakan variabel palet pada '.$pageName.'.');
             }
 
             $sanitizedHtml = $this->sanitizeHtml($html);
@@ -402,7 +407,7 @@ class AiMockupController
             'Setiap HTML wajib memuat <img class="ai-generated-visual" src="{{AI_IMAGE}}" alt="..."> TEPAT SATU KALI. DILARANG membuat tag <img> kedua (untuk thumbnail kartu lain gunakan <div class="ug-thumb-placeholder"></div>). Untuk MULTI-PAGE, tautan navigasi utama wajib memakai <a href="#" data-prototype-page="NAMA HALAMAN"> dengan nama persis dari all_pages; jangan gunakan URL dashboard, route, atau pathname. Untuk SATU HALAMAN, tautan navigasi wajib menuju id section dengan href="#ug-section-slug".',
             'DILARANG keras memakai Bootstrap (class="row", "col-md-*"), FontAwesome (class="fa*"), teks generik seperti "Kategori 1", "Produk 2", "Nama Produk", JavaScript, event handler, inline style="...", iframe, script, form action eksternal, font eksternal, URL eksternal, atau lorem ipsum. Tulis nama produk/konten nyata berbahasa Indonesia sesuai '.$input['app_name'].'.',
             'Jangan pernah menulis position:fixed, position:absolute, width:100vw, height:100vh, atau margin negatif; dan JANGAN menimpa rule grid desktop (misal grid-template-columns: 1.6fr 1fr) dengan 1fr di luar @media(max-width:768px).',
-            'Gunakan CSS mandiri tanpa @import dan tanpa url(). Semua warna wajib memakai var(--primary), var(--secondary), var(--accent), var(--background), atau var(--text). Gunakan var(--text) untuk teks biasa (bukan var(--primary)). Batas ringkas: HTML maksimal 3600 karakter, CSS maksimal 3800 karakter.',
+            'Gunakan CSS mandiri tanpa @import dan tanpa url(). Gunakan variabel palet pengguna: --primary untuk tindakan utama dan identitas, --secondary untuk elemen pendukung, --accent untuk penekanan terbatas, --background untuk kanvas, --text untuk teks utama. Pertahankan kelima nilai pada semua halaman. Gunakan color-mix dengan variabel untuk hover, border, surface dan teks pendukung sesuai kebutuhan. Warna foto, logo dan status semantik boleh tetap alami. Panduan komposisi 60-30-10 bersifat fleksibel, utamakan kebutuhan dan keterbacaan. Pastikan teks, tautan dan label tombol terbaca pada latar aktual. Pilih foreground terang atau gelap yang kontras untuk tombol dan permukaan khusus. Jangan ubah nilai palet untuk memenuhi kontras. Batas ringkas: HTML maksimal 3600 karakter, CSS maksimal 3800 karakter.',
             'Konten UI berbahasa Indonesia, image_prompt berbahasa Inggris tanpa teks/logo di dalam gambar.',
             'Konteks: '.json_encode([
                 'app_name' => $input['app_name'],

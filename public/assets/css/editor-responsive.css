@@ -1,0 +1,55 @@
+/* Mobile device preview. Bundled sites scroll inside the iframe at their
+   actual viewport width. The device chrome occupies its own space. */
+body.app-theme .device[data-device=mobile] {
+  width: min(402px, 100% - 24px);
+  height: min(740px, max(420px, 100vh - 280px));
+  max-height: none;
+  box-sizing: border-box;
+}
+body.app-theme .device[data-device=mobile] .device-screen {
+  flex: 1 1 0;
+  min-height: 0;
+  margin-bottom: 20px;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: auto;
+  container-type: inline-size;
+}
+body.app-theme .device[data-device=mobile] .device-screen:has(iframe[data-bundled-template]) {
+  overflow: hidden;
+}
+body.app-theme .device[data-device=mobile] .device-screen:has(iframe[data-bundled-template]) #mockup {
+  width: 100% !important;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+body.app-theme .device[data-device=mobile] iframe[data-bundled-template] {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0;
+  border: 0;
+}
+/* The inline preschool template has no iframe. Size its layout to the
+   preview container instead of the dashboard window. */
+@container (max-width: 600px) {
+  .device-screen .mk-kindergarten .mk-kid-hero { min-height: auto; padding: 18px 18px 0; }
+  .device-screen .mk-kindergarten .mk-kid-nav { min-height: 48px; gap: 10px; }
+  .device-screen .mk-kindergarten .mk-kid-brand { min-width: 0; font-size: 20px; overflow-wrap: anywhere; }
+  .device-screen .mk-kindergarten .mk-kid-mark { flex: none; width: 28px; height: 28px; }
+  .device-screen .mk-kindergarten .mk-kid-menu { flex: none; width: 44px; height: 44px; }
+  .device-screen .mk-kindergarten .mk-kid-title { padding-top: 38px; gap: 8px; }
+  .device-screen .mk-kindergarten .mk-kid-title h1 { font-size: clamp(46px, 17cqw, 92px); }
+  .device-screen .mk-kindergarten .mk-kid-bird { width: 23%; margin: 0; }
+  .device-screen .mk-kindergarten .mk-kid-intro { margin: 24px 0 18px; font-size: 18px; }
+  .device-screen .mk-kindergarten .mk-kid-hero-photo { height: 220px; margin-inline: -18px; }
+  .device-screen .mk-kindergarten .mk-kid-section { padding: 42px 18px; min-height: 0; }
+  .device-screen .mk-kindergarten .mk-kid-section h2 { font-size: clamp(30px, 10cqw, 52px); }
+  .device-screen .mk-kindergarten :is(.mk-kid-about,.mk-kid-learning-top,.mk-kid-rhythm,.mk-kid-values,.mk-kid-testimonials) { grid-template-columns: 1fr; gap: 20px; }
+  .device-screen .mk-kindergarten .mk-kid-rhythm-photo { height: 230px; }
+  .device-screen .mk-kindergarten .mk-kid-gallery { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .device-screen .mk-kindergarten .mk-kid-gallery .mk-img { height: 130px; }
+  .device-screen .mk-kindergarten .mk-kid-contact { padding: 22px; flex-direction: column; align-items: flex-start; }
+  .device-screen .mk-kindergarten .mk-kid-footer { flex-wrap: wrap; padding: 26px 18px; }
+}

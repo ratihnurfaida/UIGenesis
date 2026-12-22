@@ -1914,3 +1914,12 @@ textarea.form-control {
     animation: none !important;
   }
 }
+
+/* Compact the language controls within the quote bar on narrow screens. */
+@media (max-width: 520px) {
+  .quick-pair-bar { padding: 16px; }
+  .quick-pair-controls { width: 100%; min-width: 0; gap: 10px; }
+  .select-pair-group { width: 100%; min-width: 0; gap: 6px; }
+  .lang-select { flex: 1 1 0; width: 0; min-width: 0; padding-inline: 10px 22px; }
+  .no-obligation-note { white-space: normal; }
+}

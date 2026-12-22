@@ -1845,3 +1845,9 @@
     }
   }
 }
+
+@media (max-width: 520px) {
+  header p.whitespace-nowrap { white-space: normal; }
+  input[placeholder="Enter your email address"] { min-width: 0; width: 100%; }
+  form:has(input[placeholder="Enter your email address"]) { min-width: 0; max-width: 100%; }
+}

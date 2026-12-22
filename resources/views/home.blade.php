@@ -179,17 +179,17 @@
         <a href="#pilihan" class="tw:inline-flex tw:items-center tw:gap-2 tw:rounded-full tw:border tw:border-[var(--border)] tw:px-4 tw:py-2 tw:text-[13px] tw:font-semibold tw:text-[var(--text-secondary)] tw:transition hover:tw:border-[var(--border)] hover:tw:bg-[var(--surface)] hover:tw:text-[var(--text-primary)]">Jelajahi template <span aria-hidden="true">→</span></a>
       </div>
       <div class="template-gallery tw:grid tw:grid-cols-3 tw:gap-5 max-[960px]:tw:grid-cols-2 max-[640px]:tw:grid-cols-1">
-        <button type="button" class="template-example" data-flow-card="template" data-template-preview="velora" aria-label="Jelajahi template E-Commerce">
-          <span class="template-preview"><iframe title="Pratinjau template E-Commerce" loading="lazy"></iframe><span class="template-preview-label">E-COMMERCE</span></span>
-          <span class="template-example-footer"><span><b>E-Commerce</b><small>Toko online</small></span><span class="template-example-arrow" aria-hidden="true">↗</span></span>
+        <button type="button" class="template-example" data-flow-card="template" data-template-preview="velora" aria-label="Jelajahi template Toko Online Gaya Hidup">
+          <span class="template-preview" inert><iframe title="Pratinjau template Toko Online Gaya Hidup" src="/assets/template-sites/velora/dist/" loading="eager" tabindex="-1"></iframe><span class="template-preview-label">TOKO ONLINE</span></span>
+          <span class="template-example-footer"><span><b>Toko Online Gaya Hidup</b><small>Toko online</small></span><span class="template-example-arrow" aria-hidden="true">↗</span></span>
         </button>
-        <button type="button" class="template-example" data-flow-card="template" data-template-preview="sehatprima" aria-label="Jelajahi template Klinik dan Kesehatan">
-          <span class="template-preview"><iframe title="Pratinjau template Klinik dan Kesehatan" loading="lazy"></iframe><span class="template-preview-label">KLINIK &amp; KESEHATAN</span></span>
-          <span class="template-example-footer"><span><b>Klinik &amp; Kesehatan</b><small>Layanan kesehatan</small></span><span class="template-example-arrow" aria-hidden="true">↗</span></span>
+        <button type="button" class="template-example" data-flow-card="template" data-template-preview="sehatprima" aria-label="Jelajahi template Klinik dan Pusat Medis">
+          <span class="template-preview" inert><iframe title="Pratinjau template Klinik dan Pusat Medis" src="/assets/template-sites/sehatprima/dist/index.html" loading="eager" tabindex="-1"></iframe><span class="template-preview-label">KESEHATAN</span></span>
+          <span class="template-example-footer"><span><b>Klinik dan Pusat Medis</b><small>Layanan kesehatan</small></span><span class="template-example-arrow" aria-hidden="true">↗</span></span>
         </button>
-        <button type="button" class="template-example" data-flow-card="template" data-template-preview="maribertemu" aria-label="Jelajahi template Portofolio">
-          <span class="template-preview"><iframe title="Pratinjau template Portofolio" loading="lazy"></iframe><span class="template-preview-label">PORTOFOLIO</span></span>
-          <span class="template-example-footer"><span><b>Portofolio</b><small>Arsitektur &amp; interior</small></span><span class="template-example-arrow" aria-hidden="true">↗</span></span>
+        <button type="button" class="template-example" data-flow-card="template" data-template-preview="maribertemu" aria-label="Jelajahi template Portofolio Arsitektur">
+          <span class="template-preview" inert><iframe title="Pratinjau template Portofolio Arsitektur" src="/assets/template-sites/maribertemu/dist/index.html" loading="eager" tabindex="-1"></iframe><span class="template-preview-label">PORTOFOLIO</span></span>
+          <span class="template-example-footer"><span><b>Portofolio Arsitektur</b><small>Arsitektur &amp; interior</small></span><span class="template-example-arrow" aria-hidden="true">↗</span></span>
         </button>
       </div>
     </div>
@@ -284,7 +284,12 @@
       : [pageFiles[0] || 'index.html'];
     let pageIndex = 0;
     frame.loading = 'eager';
-    const showPage = () => { frame.src = `/assets/template-sites/${template.bundle}/${pages[pageIndex]}`; };
+    const showPage = () => {
+      // Fragment navigation inside a thumbnail can scroll the parent page.
+      const url = new URL(`/assets/template-sites/${template.bundle}/${pages[pageIndex]}`, location.origin);
+      url.hash = '';
+      if (frame.src !== url.href) frame.src = url.href;
+    };
     showPage();
     if (pages.length > 1) {
       window.setInterval(() => {

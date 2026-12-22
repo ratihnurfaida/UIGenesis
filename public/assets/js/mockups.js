@@ -561,7 +561,7 @@ const MOCKUP_CSS = `
 .mk-template-flat .mk-edu-library-cta{background:var(--p-soft)}
 .mk-template-flat .mk-edu-cover>.mk-img{background-image:url('https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1800&q=85');filter:brightness(.56)}
 .mk-template-flat .mk-port h1 em{background:none;-webkit-text-fill-color:currentColor;color:var(--p)}
-.mk-kindergarten{--kid-forest:var(--p);--kid-cream:var(--bg);--kid-lilac:var(--s);--kid-leaf:var(--a);background:var(--kid-cream);color:var(--tx);overflow:hidden}
+.mk-kindergarten{--kid-forest:var(--p);--kid-cream:var(--kid-original-cream,var(--bg));--kid-lilac:var(--s);--kid-leaf:var(--a);background:var(--bg);color:var(--tx);overflow:hidden}
 .mk-kindergarten .mk-kid-hero{min-height:770px;background:var(--kid-forest);color:var(--kid-cream);padding:26px max(30px,calc((100% - 1160px)/2)) 0;position:relative;display:flex;flex-direction:column}
 .mk-kindergarten .mk-kid-nav{display:flex;align-items:center;justify-content:space-between;min-height:58px;position:relative;z-index:2}
 .mk-kindergarten .mk-kid-brand{display:flex;align-items:center;gap:10px;color:var(--kid-cream);font-family:"Comic Sans MS","Segoe Print",cursive;font-size:25px;font-weight:700}
@@ -776,11 +776,37 @@ const TEMPLATE_PAGE_MAP = {
 };
 Object.entries(TEMPLATE_PAGE_MAP).forEach(([key, pages]) => { TEMPLATES[key].pages = pages; });
 
+// Display names for the catalog. Template identities and embedded brands stay unchanged.
+const TEMPLATE_CATALOG_NAMES = {
+  fitness: 'Studio Kebugaran',
+  saltbox: 'Blog Resep Masakan',
+  aurelia_finch: 'Portofolio Penulis',
+  discover: 'Kursus Online',
+  lexa: 'Layanan Penerjemahan',
+  mend: 'Klinik Fisioterapi',
+  pendoporasa: 'Restoran Nusantara',
+  hollr: 'Portofolio Studio Kreatif',
+  velora: 'Toko Online Gaya Hidup',
+  sehatprima: 'Klinik dan Pusat Medis',
+  lantera: 'Portal Berita Lokal',
+  maribertemu: 'Portofolio Arsitektur',
+  smacendikia: 'Sekolah Menengah Atas',
+  kindergarten: 'Taman Kanak-Kanak'
+};
+function templateCatalogName(key) {
+  return TEMPLATE_CATALOG_NAMES[key] || TEMPLATES[key]?.label || key;
+}
+
+function bundledTemplateUrl(template, pageName, directory = template?.bundle) {
+  const file = template?.pageFiles?.[pageName] || template?.pageFiles?.Home || 'index.html';
+  return `/assets/template-sites/${directory}/${file}`;
+}
+
 function renderBundledTemplateFrame(bundle, pageName, brand) {
   const template = TEMPLATES[bundle] || Object.values(TEMPLATES).find(item => item.bundle === bundle);
-  const file = template?.pageFiles?.[pageName] || template?.pageFiles?.Home || 'index.html';
   const title = `${template?.label || 'Template website'} — ${pageName}`;
-  return `<iframe class="mk-bundled-template" data-bundled-template="${esc(bundle)}" title="${esc(title)}" src="/assets/template-sites/${esc(bundle)}/${esc(file)}" loading="${bundle === 'pendoporasa-preview' ? 'eager' : 'lazy'}" style="display:block;width:100%;height:1100px;border:0;background:${template?.colors?.background || (bundle === 'fitness' ? '#0a0b0c' : '#f8f3ea')}"></iframe>`;
+  const directory = template?.bundle || bundle;
+  return `<iframe class="mk-bundled-template" data-bundled-template="${esc(directory)}" title="${esc(title)}" src="${esc(bundledTemplateUrl(template, pageName, directory))}" loading="${directory === 'pendoporasa-preview' ? 'eager' : 'lazy'}" style="display:block;width:100%;height:1100px;border:0;background:${template?.colors?.background || (bundle === 'fitness' ? '#0a0b0c' : '#f8f3ea')}"></iframe>`;
 }
 
 function makeVariedTemplate(config) {
@@ -1015,18 +1041,137 @@ function renderPrototypePage(st, pageName) {
 }
 
 /* ---------- Full export ---------- */
+// Exported template projects with deleted pages retain the original bundle's
+// styles while applying only the project-specific canvas and navigation.
+function restoreDeletedTemplateExport(config) {
+  const removed = config.removed;
+  const routeFor = (link, files, base) => {
+    const explicit = link.getAttribute('data-proto-goto') || link.getAttribute('data-prototype-page');
+    if (explicit && Object.hasOwn(files, explicit)) return explicit;
+    const href = link.getAttribute('href');
+    if (!href || /^(mailto:|tel:|javascript:)/i.test(href)) return null;
+    if (href === '/' && base.includes('/assets/template-sites/pendoporasa-preview/')) {
+      return Object.keys(files).find(name => !new URL(files[name], base).searchParams.has('route')) || null;
+    }
+    let url;
+    try { url = new URL(href, base); } catch { return null; }
+    const normalize = u => u.pathname.replace(/\/index\.html$/, '/').replace(/\/$/, '') + u.search + u.hash;
+    const matches = Object.entries(files).filter(([, value]) => {
+      const candidate = new URL(value, base);
+      const route = candidate.searchParams.get('route') || (candidate.hash.startsWith('#/') ? candidate.hash.slice(1) : null);
+      return candidate.origin === url.origin && (normalize(candidate) === normalize(url) || (route && (href === route || href === '#' + route)));
+    });
+    return matches.length === 1 ? matches[0][0] : null;
+  };
+  const prune = (root, files, base, page) => {
+    root.querySelectorAll('a[href],[data-proto-goto],[data-prototype-page]').forEach(link => {
+      const target = routeFor(link, files, base);
+      if (removed.includes(target)) {
+        if (link.closest('nav,header,[role=navigation]')) link.remove();
+        else { ['href','data-proto-goto','data-prototype-page'].forEach(attr => link.removeAttribute(attr)); link.setAttribute('aria-disabled','true'); }
+      }
+    });
+    for (const name of removed) {
+      if (!files[name] || !files[page]) continue;
+      const a = new URL(files[name], base), b = new URL(files[page], base);
+      if (a.pathname !== b.pathname || a.search !== b.search || !/^#[\w-]+$/.test(a.hash)) continue;
+      const node = root.querySelector('#' + CSS.escape(a.hash.slice(1)));
+      const current = b.hash && root.querySelector('#' + CSS.escape(b.hash.slice(1)));
+      if (node?.matches('section,article') && !node.contains(current || null)) node.remove();
+    }
+  };
+  const show = name => [...document.querySelectorAll('[data-export-page]')].find(el => el.dataset.exportPage === name)?.click();
+  document.querySelectorAll('[data-export-page-content]').forEach(section => {
+    const page = section.dataset.exportPageContent;
+    const frame = section.querySelector('iframe[data-bundled-template]');
+    if (!frame) {
+      prune(section, config.files || {}, location.href, page);
+      return;
+    }
+    const initialize = () => {
+      try {
+        const doc = frame.contentDocument;
+        if (!doc?.body || doc.URL === 'about:blank' || doc.__uigExportReady) return;
+        const files = Object.fromEntries(Object.entries(config.files).map(([name, path]) =>
+          [name, new URL(path, new URL('/assets/template-sites/' + config.bundle + '/', frame.src)).href]));
+        const apply = () => {
+          if (config.markup[page]) {
+            if (config.bundle === 'pendoporasa-preview') {
+              const mount = doc.getElementById('root');
+              if (!mount?.children.length) return false;
+              mount.replaceWith(mount.cloneNode(true));
+              const style = doc.createElement('style');
+              style.textContent = 'article > div[class~="aspect-[4/3]"] > div:has(> img){position:absolute;inset:0;width:100%;height:100%}';
+              doc.head.appendChild(style);
+            }
+            doc.body.innerHTML = config.markup[page];
+          }
+          prune(doc.body, files, doc.URL, page);
+          let mobileMenu = null;
+          if (config.bundle === 'pendoporasa-preview') {
+            const nav = doc.querySelector('nav[aria-label="Navigasi Utama"]');
+            if (nav) {
+              mobileMenu = doc.createElement('div');
+              mobileMenu.className = 'md:hidden bg-[#2B1E17] px-4 py-3 space-y-1';
+              mobileMenu.hidden = true;
+              config.pages.forEach(name => {
+                const link = doc.createElement('a'); link.href = '#'; link.dataset.prototypePage = name;
+                link.textContent = name; link.className = 'block px-3 py-2.5 rounded text-sm font-medium text-[#F5F5F5]';
+                mobileMenu.appendChild(link);
+              });
+              nav.appendChild(mobileMenu);
+            }
+          }
+          doc.addEventListener('click', event => {
+            const toggle = event.target.closest('button[aria-label*="menu navigasi"]');
+            if (toggle && mobileMenu) {
+              event.preventDefault(); event.stopImmediatePropagation(); mobileMenu.hidden = !mobileMenu.hidden;
+              toggle.setAttribute('aria-expanded', String(!mobileMenu.hidden)); return;
+            }
+            const link = event.target.closest('a[href],[data-proto-goto],[data-prototype-page]');
+            const target = link && routeFor(link, files, doc.URL);
+            if (!target) return;
+            event.preventDefault(); event.stopImmediatePropagation();
+            if (!removed.includes(target)) show(target);
+          }, true);
+          doc.__uigExportReady = true;
+          return true;
+        };
+        if (!apply()) {
+          let attempts = 0;
+          const timer = setInterval(() => { if (apply() || ++attempts >= 100) clearInterval(timer); }, 50);
+        }
+      } catch { /* Embedded previews require access to the template assets. */ }
+    };
+    frame.addEventListener('load', initialize);
+    if (frame.contentDocument?.readyState === 'complete' && frame.contentDocument.URL !== 'about:blank') initialize();
+  });
+}
+
 function buildMockupHtml(st) {
   const tpl = TEMPLATES[st.type] || TEMPLATES.velora;
   const isTemplateProject = Boolean(st.templateReady || st.application?.generationMode === 'template');
+  const exportCanvas = html => isTemplateProject && typeof html === 'string'
+    ? html.replace(/\sdata-uig-editor-id=(?:"[^"]*"|'[^']*')/g, '') : html;
   const pageList = st.application?.pages || (isTemplateProject ? st.templatePages || tpl.pages : []) || [];
+  const removedTemplatePages = isTemplateProject ? (st.application?.deletedTemplatePages || []) : [];
+  const savedPrefix = '<!-- UIGenesis bundled template edit v1 -->';
+  const bundledExport = Boolean(isTemplateProject && tpl.bundle && (removedTemplatePages.length ||
+    Object.values(st.customPages || {}).some(html => typeof html === 'string' && html.startsWith(savedPrefix))));
   const currentPage = st.currentPage || pageList[0] || 'Home';
   const isMultiPageSite = Boolean(pageList.length && st.application?.site_structure !== 'single_page' && (isTemplateProject || st.application));
   const pageSwitcher = `<nav class="mk-export-switcher" aria-label="Halaman situs">${pageList.map(page => `<button type="button" data-export-page="${esc(page)}" aria-pressed="${page === currentPage}">${esc(page)}</button>`).join('')}</nav>`;
-  const pageSections = pageList.map(page => `<section class="mk-export-page" data-export-page-content="${esc(page)}"${page === currentPage ? '' : ' hidden'}>${st.customPages?.[page] || (isTemplateProject ? renderTemplatePage(st, page) : renderPrototypePage(st, page))}</section>`).join('');
+  const pageSections = pageList.map(page => `<section class="mk-export-page" data-export-page-content="${esc(page)}"${page === currentPage ? '' : ' hidden'}>${bundledExport ? renderTemplatePage(st, page) : exportCanvas(st.customPages?.[page]) || (isTemplateProject ? renderTemplatePage(st, page) : renderPrototypePage(st, page))}</section>`).join('');
+  const deletionConfig = (removedTemplatePages.length || bundledExport) ? {
+    removed: removedTemplatePages, pages: pageList, bundle: tpl.bundle, files: tpl.pageFiles || Object.fromEntries((tpl.pages || []).map(name => [name, '/__uig_pages__/' + encodeURIComponent(name)])),
+    markup: Object.fromEntries(Object.entries(st.customPages || {}).filter(([, html]) => html.startsWith(savedPrefix))
+      .map(([page, html]) => [page, exportCanvas(html.slice(savedPrefix.length))]))
+  } : null;
+  const deletionScript = deletionConfig ? `<script>(${restoreDeletedTemplateExport.toString()})(${JSON.stringify(deletionConfig).replace(/</g, '\\u003c')});<\/script>` : '';
   const pageNavigationScript = `<script>(function(){function show(name){var section=document.querySelector('[data-export-page-content="'+CSS.escape(name)+'"]');if(!section)return;document.querySelectorAll('[data-export-page-content]').forEach(function(page){page.hidden=page!==section});document.querySelectorAll('.mk-export-switcher [data-export-page]').forEach(function(tab){tab.setAttribute('aria-pressed',String(tab.getAttribute('data-export-page')===name))})}document.addEventListener('click',function(event){var tab=event.target.closest('[data-export-page]');if(tab){show(tab.getAttribute('data-export-page'));return}var link=event.target.closest('[data-proto-goto],[data-prototype-page]');if(link){var name=link.getAttribute('data-proto-goto')||link.getAttribute('data-prototype-page');if(name&&document.querySelector('[data-export-page-content="'+CSS.escape(name)+'"]')){event.preventDefault();show(name)}}});document.querySelectorAll('iframe[data-ai-code-page]').forEach(function(frame){frame.addEventListener('load',function(){try{var doc=frame.contentDocument;if(!doc)return;doc.addEventListener('click',function(event){var link=event.target.closest('[data-prototype-page],[data-proto-goto]');if(!link)return;var name=link.getAttribute('data-prototype-page')||link.getAttribute('data-proto-goto');if(name&&document.querySelector('[data-export-page-content="'+CSS.escape(name)+'"]')){event.preventDefault();show(name)}})}catch(error){}})})})();<\/script>`;
   const pageHtml = isMultiPageSite
-    ? `${pageSwitcher}${pageSections}${pageNavigationScript}`
-    : st.customPages?.[currentPage] || (!pageList.length ? st.customHtml : null)
+    ? `${pageSwitcher}${pageSections}${pageNavigationScript}${deletionScript}`
+    : exportCanvas(st.customPages?.[currentPage]) || (!pageList.length ? exportCanvas(st.customHtml) : null)
       || (st.application ? renderPrototypePage(st, currentPage) : tpl.render(st.brand, st));
   return `<!doctype html>
 <html lang="id">

@@ -66,7 +66,8 @@ class ProjectExportController
         }
 
         $exportedAssets = [];
-        $document = $this->bundleUserImages($document, $userId, $exportedAssets);
+        $templateBundle = $this->templateBundle($snapshot);
+        $document = $this->bundleUserImages($document, $userId, $exportedAssets, $templateBundle !== null);
         $componentExport = in_array($framework, ['react', 'next'], true)
             ? $this->componentExportParts($document)
             : null;
@@ -75,10 +76,15 @@ class ProjectExportController
         $temp = storage_path('app/'.Str::random(24).'.zip');
         $zip = new ZipArchive();
         abort_unless($zip->open($temp, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true, 500, 'ZIP proyek tidak dapat dibuat.');
+        if ($templateBundle !== null) {
+            $this->addTemplateAssets($zip, $templateBundle, $framework === 'html' ? '' : 'public/');
+        }
         if ($framework === 'html') {
             $zip->addFromString('index.html', $document);
             foreach ($exportedAssets as $path => $contents) $zip->addFromString($path, $contents);
-            $zip->addFromString('README.txt', "Buka index.html di browser atau VS Code. Aset gambar yang diunggah ikut disertakan di folder assets/.\n");
+            $zip->addFromString('README.txt', $templateBundle !== null
+                ? "Jalankan dari folder hasil ekstrak:\nphp -S 127.0.0.1:8000 -t .\nBuka http://127.0.0.1:8000. Template memerlukan server lokal untuk memuat aset dan navigasi.\n"
+                : "Buka index.html di browser atau VS Code. Aset gambar yang diunggah ikut disertakan di folder assets/.\n");
         } elseif ($framework === 'react') {
             $projectTitle = htmlspecialchars((string) ($snapshot['brand'] ?? $row->name), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $zip->addFromString('package.json', json_encode([
@@ -93,7 +99,7 @@ class ProjectExportController
             $zip->addFromString('index.html', '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'.$projectTitle.'</title></head><body style="margin:0"><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>');
             $zip->addFromString('vite.config.js', "import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\n\nexport default defineConfig({ plugins: [react()] });\n");
             $zip->addFromString('src/main.jsx', "import React from 'react';\nimport { createRoot } from 'react-dom/client';\nimport App from './App.jsx';\nimport './style.css';\n\ncreateRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>);\n");
-            $zip->addFromString('src/App.jsx', "export default function App() {\n  return (\n    <>\n".$componentExport['jsx']."\n    </>\n  );\n}\n");
+            $zip->addFromString('src/App.jsx', $this->componentSource('App', $componentExport));
             $zip->addFromString('src/style.css', "* { box-sizing: border-box; }\nhtml, body, #root { min-height: 100%; margin: 0; }\n".$componentExport['css']);
             foreach ($exportedAssets as $path => $contents) $zip->addFromString('public/'.$path, $contents);
             $zip->addFromString('README.txt', "Proyek React + Vite berisi komponen JSX dan CSS mockup yang dapat dikembangkan langsung.\n\n1. Ekstrak ZIP, lalu buka folder proyek di VS Code.\n2. Jalankan npm install.\n3. Jalankan npm run dev dan buka alamat lokal yang ditampilkan Vite.\n4. Jalankan npm run build untuk membuat versi produksi di folder dist/.\n\nGambar yang diunggah ikut disertakan di public/assets/.\n");
@@ -107,7 +113,7 @@ class ProjectExportController
                 'dependencies' => ['next' => '^15.0.0', 'react' => '^19.0.0', 'react-dom' => '^19.0.0'],
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
             $zip->addFromString('app/layout.jsx', "import './globals.css';\n\nexport const metadata = { title: ".json_encode($projectTitle, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)." };\n\nexport default function RootLayout({ children }) {\n  return (\n    <html lang=\"id\">\n      <body>{children}</body>\n    </html>\n  );\n}\n");
-            $zip->addFromString('app/page.jsx', "export default function Page() {\n  return (\n    <>\n".$componentExport['jsx']."\n    </>\n  );\n}\n");
+            $zip->addFromString('app/page.jsx', $this->componentSource('Page', $componentExport, true));
             $zip->addFromString('app/globals.css', "* { box-sizing: border-box; }\nhtml, body { min-height: 100%; margin: 0; }\n".$componentExport['css']);
             foreach ($exportedAssets as $path => $contents) $zip->addFromString('public/'.$path, $contents);
             $zip->addFromString('README.txt', "Proyek Next.js App Router berisi komponen JSX dan CSS mockup yang dapat dikembangkan langsung.\n\n1. Ekstrak ZIP, lalu buka folder proyek di VS Code.\n2. Jalankan npm install.\n3. Jalankan npm run dev dan buka alamat lokal yang ditampilkan Next.js.\n4. Jalankan npm run build untuk memeriksa build produksi.\n\nGambar yang diunggah ikut disertakan di public/assets/.\n");
@@ -121,22 +127,87 @@ class ProjectExportController
         return response()->download($temp, (Str::slug($row->name ?: 'uigenesis-project').'-'.$framework.'.zip'))->deleteFileAfterSend(true);
     }
 
-    private function bundleUserImages(string $document, string $userId, array &$assets): string
+    private function templateBundle(array $snapshot): ?string
+    {
+        if (empty($snapshot['templateReady']) && ($snapshot['application']['generationMode'] ?? '') !== 'template') return null;
+        $bundles = [
+            'fitness' => 'fitness', 'saltbox' => 'saltbox', 'aurelia_finch' => 'aurelia_frinch',
+            'discover' => 'discover', 'lexa' => 'lexa', 'mend' => 'mend',
+            'pendoporasa' => 'pendoporasa-preview', 'hollr' => 'hollr', 'velora' => 'velora',
+            'sehatprima' => 'sehatprima', 'lantera' => 'lantera', 'maribertemu' => 'maribertemu',
+            'smacendikia' => 'smacendikia',
+        ];
+        $bundle = $bundles[$snapshot['type'] ?? ''] ?? null;
+        return $bundle && is_dir(base_path('public/assets/template-sites/'.$bundle)) ? $bundle : null;
+    }
+
+    private function addTemplateAssets(ZipArchive $zip, string $bundle, string $prefix): void
+    {
+        $base = realpath(base_path('public/assets/template-sites/'.$bundle));
+        if (!$base) return;
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($base, \FilesystemIterator::SKIP_DOTS));
+        foreach ($files as $file) {
+            if (!$file->isFile() || $file->isLink()) continue;
+            $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($base) + 1));
+            if (preg_match('~(^|/)(?:\.\.?|node_modules|\.git)(?:/|$)~i', $relative)) continue;
+            if (!in_array(strtolower($file->getExtension()), ['html','css','js','json','png','jpg','jpeg','webp','gif','svg','ico','woff','woff2','ttf','avif','mp4','webm'], true)) continue;
+            $zip->addFile($file->getPathname(), $prefix.'assets/template-sites/'.$bundle.'/'.$relative);
+        }
+    }
+
+    private function bundleUserImages(string $document, string $userId, array &$assets, bool $rootRelative = false): string
     {
         $pattern = '~(?:(?:https?:)?//[^/\s"\'()]+)?/uploads/uigenesis/'.preg_quote($userId, '~').'/([A-Za-z0-9_.-]+\.(?:jpe?g|png|webp))~i';
-        return preg_replace_callback($pattern, function (array $match) use ($userId, &$assets): string {
+        return preg_replace_callback($pattern, function (array $match) use ($userId, &$assets, $rootRelative): string {
             $filename = basename($match[1]);
             $source = public_path('uploads/uigenesis/'.$userId.'/'.$filename);
             if (!is_file($source)) return $match[0];
             $path = 'assets/uigenesis/'.$userId.'/'.$filename;
             $assets[$path] = file_get_contents($source);
-            return $path;
+            return $rootRelative ? '/'.$path : $path;
         }, $document) ?? $document;
     }
 
-    /** @return array{jsx: string, css: string} */
+    private function componentSource(string $name, array $parts, bool $client = false): string
+    {
+        $runtime = '';
+        $imports = '';
+        if ($parts['scripts']) {
+            $imports = "import { useEffect } from 'react';\n";
+            $scripts = json_encode($parts['scripts'], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE);
+            $runtime = <<<JS
+  useEffect(() => {
+    const listeners = [];
+    const add = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function(type, listener, options) {
+      listeners.push([this, type, listener, options]);
+      return add.call(this, type, listener, options);
+    };
+    try {
+      for (const code of {$scripts}) {
+        const script = document.createElement('script');
+        script.textContent = code;
+        document.body.appendChild(script);
+        script.remove();
+      }
+    } finally {
+      EventTarget.prototype.addEventListener = add;
+    }
+    return () => listeners.forEach(([target, type, listener, options]) => target.removeEventListener(type, listener, options));
+  }, []);
+JS;
+        }
+        return ($client && $imports ? "'use client';\n\n" : '').$imports."export default function ".$name."() {\n".$runtime."\n  return (\n    <>\n".$parts['jsx']."\n    </>\n  );\n}\n";
+    }
+
+    /** @return array{jsx: string, css: string, scripts: array} */
     private function componentExportParts(string $document): array
     {
+        // React does not execute script elements rendered from JSX. Preserve
+        // the generated navigation and deletion runtime for client mounting.
+        preg_match_all('~<script\b[^>]*>(.*?)</script\s*>~is', $document, $scriptMatches);
+        $scripts = array_values(array_filter($scriptMatches[1] ?? [], static fn (string $script): bool =>
+            str_contains($script, 'restoreDeletedTemplateExport') || str_contains($script, 'data-export-page-content')));
         preg_match_all('~<style\b[^>]*>(.*?)</style\s*>~is', $document, $styleMatches);
         $css = implode("\n\n", array_map('trim', $styleMatches[1] ?? []));
         $markup = preg_replace('~<style\b[^>]*>.*?</style\s*>~is', '', $document) ?? $document;
@@ -163,7 +234,7 @@ class ProjectExportController
             }
         }
 
-        return ['jsx' => implode("\n", $nodes), 'css' => $css];
+        return ['jsx' => implode("\n", $nodes), 'css' => $css, 'scripts' => $scripts];
     }
 
     private function renderJsxNode(\DOMNode $node): string

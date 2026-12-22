@@ -6,6 +6,7 @@ use Illuminate\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Support\MultipleDraftManager as Drafts;
+use App\Support\SimulatedSubscriptions;
 
 class DashboardController
 {
@@ -68,10 +69,17 @@ class DashboardController
             ->values()
             ->all();
 
+        $subscriptions = app(SimulatedSubscriptions::class);
+        $simulatedSubscription = $subscriptions->current($userId);
+        $expiredSubscription = $simulatedSubscription ? null : $subscriptions->latestExpired($userId);
         return view('dashboard', [
             'user' => session('uig_user'),
             'userId' => $userId,
             'usage' => ['used' => (int) $account->mockups_used, 'limit' => $account->plan === 'free' ? 5 : null, 'plan' => $account->plan],
+            'simulatedSubscription' => $simulatedSubscription,
+            'expiredSubscription' => $expiredSubscription,
+            'expiredSubscriptionSource' => $expiredSubscription ? $subscriptions->source($expiredSubscription) : null,
+            'simulatedSubscriptionSummary' => $subscriptions->summary($simulatedSubscription),
             'projects' => $projects,
             'drafts' => $drafts,
             'stats' => ['palettes' => (int) ($stats->palettes ?? 0), 'mockups' => (int) ($stats->mockups ?? 0), 'exports' => (int) ($stats->exports ?? 0)],

@@ -77,6 +77,216 @@
   let device = ['desktop', 'tablet', 'mobile'].includes(savedDefaultDevice) ? savedDefaultDevice : 'desktop';
   let codeFmt = 'css';
   const { DraftSync, DraftError, canonical, clone, uuid, sameRecovery, copyPayload } = UIGDraftSync;
+  const editorHistory = new UIGEditorHistory.EditorHistory();
+  let editorHistorySuspended = false, editorHistoryGroup = null, editorGroupSequence = 0;
+  let editorViewportRestore = 0, pendingEditorViewport = null;
+  function captureEditorViewport() {
+    const frame = mockEl.querySelector('iframe[data-bundled-template]');
+    const root = frame?.contentDocument?.body || mockEl;
+    const ancestors = [];
+    for (let el = mockEl.parentElement; el && el !== document.documentElement; el = el.parentElement) {
+      // Include the preview even when it is currently at its scroll limit.
+      if (el.matches('.device-screen') || el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) {
+        ancestors.push({ el, top: el.scrollTop, left: el.scrollLeft });
+      }
+    }
+    let selection = null;
+    if (selectedCanvasElement && root.contains(selectedCanvasElement)) {
+      const path = [];
+      for (let node = selectedCanvasElement; node && node !== root; node = node.parentElement) {
+        path.unshift([...node.parentElement.children].indexOf(node));
+      }
+      selection = { id: selectedCanvasElement.getAttribute('data-uig-editor-id'), tag: selectedCanvasElement.tagName, path };
+    }
+    return { x: window.scrollX, y: window.scrollY, ancestors,
+      frameX: frame?.contentWindow?.scrollX || 0, frameY: frame?.contentWindow?.scrollY || 0, selection };
+  }
+  function rememberEditorViewport() {
+    if (!state.templateReady || isAiGeneratedProject() || !$('#generatorFlow').classList.contains('stage-edit')) return null;
+    const viewport = pendingEditorViewport?.page === state.currentPage
+      ? pendingEditorViewport.viewport : captureEditorViewport();
+    return viewport;
+  }
+  function restoreEditorViewport(viewport, page) {
+    const sequence = ++editorViewportRestore;
+    if (!viewport) return;
+    pendingEditorViewport = { viewport, page };
+    const deadline = performance.now() + 5000;
+    const restore = () => {
+      if (sequence !== editorViewportRestore) return;
+      if (state.currentPage !== page || !$('#generatorFlow').classList.contains('stage-edit')) {
+        pendingEditorViewport = null; releasePreviewHold(); return;
+      }
+      const frame = mockEl.querySelector('iframe[data-bundled-template]');
+      const root = frame?.contentDocument?.body || mockEl;
+      if ((frame && !root.__uigenesisCanvasEditor) || (!frame && !mockEl.__uigenesisCanvasEditor)) {
+        if (performance.now() < deadline) requestAnimationFrame(restore);
+        else { pendingEditorViewport = null; releasePreviewHold(); }
+        return;
+      }
+      // Wait for the frame height before restoring scroll once.
+      if (performance.now() < deadline && !restore.settled) {
+        restore.settled = true;
+        requestAnimationFrame(() => requestAnimationFrame(restore));
+      } else if (sequence === editorViewportRestore) {
+        releasePreviewHold();
+        restoreScrollOnly(viewport);
+        pendingEditorViewport = null;
+      }
+    };
+    requestAnimationFrame(restore);
+  }
+  function restoreScrollOnly(viewport) {
+    if (!viewport) return;
+    const frame = mockEl.querySelector('iframe[data-bundled-template]');
+    if (frame?.contentWindow && (frame.contentWindow.scrollX !== viewport.frameX || frame.contentWindow.scrollY !== viewport.frameY)) {
+      frame.contentWindow.scrollTo({ left: viewport.frameX, top: viewport.frameY, behavior: 'instant' });
+    }
+    for (const { el, top, left } of viewport.ancestors) {
+      if (el.isConnected && (el.scrollTop !== top || el.scrollLeft !== left)) el.scrollTo({ top, left, behavior: 'instant' });
+    }
+    if (window.scrollX !== viewport.x || window.scrollY !== viewport.y) {
+      window.scrollTo({ left: viewport.x, top: viewport.y, behavior: 'instant' });
+    }
+  }
+  function restoreHistoryOnCurrentPage(viewport) {
+    const frame = mockEl.querySelector('iframe[data-bundled-template]');
+    const root = frame?.contentDocument?.body || mockEl;
+    const saved = state.customPages?.[state.currentPage];
+    const prefix = bundledCanvasEditPrefix;
+    const markup = typeof saved === 'string' && saved.startsWith(prefix) ? saved.slice(prefix.length)
+      : !frame && typeof saved === 'string' ? saved : canvasBaselines.get(root);
+    if (typeof markup !== 'string') return false;
+    // Keep the iframe and scroll containers mounted. Replacing the iframe
+    // resets its scroll before its asynchronous load and height calculation.
+    const scrollNodes = [...viewport.ancestors.map(item => item.el), document.documentElement];
+    if (frame) scrollNodes.push(frame.contentDocument.documentElement);
+    const anchors = scrollNodes.map(el => [el, el.style.overflowAnchor]);
+    scrollNodes.forEach(el => { el.style.overflowAnchor = 'none'; });
+    try {
+      selectCanvasElement(null, root);
+      if (cleanCanvasMarkup(root) !== markup) root.innerHTML = markup;
+      prepareCanvasEditing(root);
+      const selection = viewport.selection;
+      if (selection) {
+        let element = selection.id ? [...root.querySelectorAll('[data-uig-editor-id]')]
+          .find(el => el.getAttribute('data-uig-editor-id') === selection.id) : null;
+        if (!element) {
+          element = selection.path.reduce((node, index) => node?.children[index], root);
+          if (element?.tagName !== selection.tag) element = null;
+        }
+        // Update the inspector without focusing or scrolling to the element.
+        if (element) selectCanvasElement(element, root);
+      }
+      syncControls(); syncSwatches(); applyColors();
+      renderPageSwitcher();
+      restoreScrollOnly(viewport);
+    } finally {
+      anchors.forEach(([el, value]) => { el.style.overflowAnchor = value; });
+    }
+    return true;
+  }
+  function cancelPendingEditorViewport() {
+    if (pendingEditorViewport) { editorViewportRestore++; pendingEditorViewport = null; releasePreviewHold(); }
+  }
+  function releasePreviewHold() {
+    screenEl.classList.remove('history-render-hold');
+    screenEl.style.removeProperty('--history-preview-height');
+  }
+  document.addEventListener('wheel', cancelPendingEditorViewport, { passive: true, capture: true });
+  document.addEventListener('touchstart', cancelPendingEditorViewport, { passive: true, capture: true });
+  function editorDesign() {
+    const { customPages, customHtml, colors, font, radius, mode, harmony, brand, logo } = state;
+    return { customPages: customPages || {}, customHtml: customHtml || '', colors, font, radius, mode, harmony, brand, logo,
+      templatePages: state.templatePages, application: state.application };
+  }
+  function updateEditorHistoryControls() {
+    const controls = $('#editorHistoryControls');
+    if (!controls) return;
+    const visible = $('#generatorFlow').classList.contains('stage-edit') && state.templateReady && !isAiGeneratedProject();
+    controls.hidden = !visible;
+    $('#editorUndoBtn').disabled = !editorHistory.undoStack.length;
+    $('#editorRedoBtn').disabled = !editorHistory.redoStack.length;
+  }
+  function resetEditorHistory() {
+    editorHistory.reset(); editorHistoryGroup = null; editorViewportRestore++; pendingEditorViewport = null;
+    releasePreviewHold();
+    updateEditorHistoryControls();
+  }
+  function recordEditorHistory() {
+    if (editorHistorySuspended || !editorHistory.current || !state.templateReady || isAiGeneratedProject()
+        || !$('#generatorFlow').classList.contains('stage-edit')) return;
+    editorHistory.record(editorDesign(), state.currentPage, editorHistoryGroup);
+    updateEditorHistoryControls();
+  }
+  function groupEditorInput(key) {
+    const sequence = ++editorGroupSequence;
+    editorHistoryGroup = key;
+    queueMicrotask(() => { if (sequence === editorGroupSequence) editorHistoryGroup = null; });
+  }
+  function ensureEditorIdentity(element) {
+    if (!element || !state.templateReady || isAiGeneratedProject()) return null;
+    if (!element.hasAttribute('data-uig-editor-id')) {
+      // Recreate the same identity when undo returns to untouched template
+      // markup. Subsequent HTML edits retain the attribute on the replacement.
+      const path = [];
+      const root = element.ownerDocument === document ? mockEl : element.ownerDocument.body;
+      for (let node = element; node && node !== root; node = node.parentElement) {
+        const index = node.parentElement ? [...node.parentElement.children].indexOf(node) : 0;
+        path.unshift(node.tagName.toLowerCase() + '-' + index);
+      }
+      let identity = ['uig', state.type, encodeURIComponent(state.currentPage || 'Home'), ...path].join('_');
+      if (root.querySelector('[data-uig-editor-id="' + CSS.escape(identity) + '"]')) {
+        identity = 'uig-' + uuid();
+      }
+      element.setAttribute('data-uig-editor-id', identity);
+    }
+    return element.getAttribute('data-uig-editor-id');
+  }
+  function moveEditorHistory(direction) {
+    if (!$('#generatorFlow').classList.contains('stage-edit') || !state.templateReady || isAiGeneratedProject()) return;
+    const previousPage = state.currentPage;
+    const previousPages = JSON.stringify(currentPrototypePages());
+    const currentViewport = rememberEditorViewport();
+    const snapshot = editorHistory[direction]();
+    if (!snapshot) return;
+    editorHistorySuspended = true;
+    try {
+      Object.assign(state, snapshot.design);
+      if (snapshot.page) state.currentPage = snapshot.page;
+      if (state.currentPage !== previousPage || previousPages !== JSON.stringify(currentPrototypePages()) || !restoreHistoryOnCurrentPage(currentViewport)) {
+        selectCanvasElement(null, mockEl);
+        screenEl.style.setProperty('--history-preview-height', mockEl.offsetHeight + 'px');
+        screenEl.classList.add('history-render-hold');
+        syncControls(); syncSwatches(); renderMockup(true);
+        restoreEditorViewport(currentViewport, state.currentPage);
+      }
+      // The snapshot already contains serialized pages. Save it through the
+      // canvas persistence path without reading the previous iframe.
+      persistCanvasPage(true, true);
+    } finally { editorHistorySuspended = false; updateEditorHistoryControls(); }
+  }
+  function editorHistoryShortcut(event, inCanvas = false) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || !$('#generatorFlow').classList.contains('stage-edit')
+        || !state.templateReady || isAiGeneratedProject()) return;
+    const target = event.target;
+    if (!inCanvas && target.closest?.('input,textarea,select,[contenteditable=true]')) return;
+    if (inCanvas && target.closest?.('input,textarea,select')) return;
+    const key = event.key.toLowerCase();
+    const direction = key === 'z' ? (event.shiftKey ? 'redo' : 'undo') : key === 'y' && !event.shiftKey ? 'redo' : null;
+    if (!direction || !editorHistory[direction + 'Stack'].length) return;
+    event.preventDefault(); event.stopPropagation(); moveEditorHistory(direction);
+  }
+  document.addEventListener('keydown', event => editorHistoryShortcut(event));
+  document.addEventListener('input', event => {
+    const id = event.target.id;
+    if (['canvasTextInput','canvasCssInput','canvasImageSourceInput','canvasTextColorInput','canvasFillColorInput',
+      'canvasColorInput','canvasBackgroundInput'].includes(id)) {
+      groupEditorInput(id + ':' + (selectedCanvasElement?.getAttribute('data-uig-editor-id') || state.currentPage));
+    }
+  }, true);
+  $('#editorUndoBtn').addEventListener('click', () => moveEditorHistory('undo'));
+  $('#editorRedoBtn').addEventListener('click', () => moveEditorHistory('redo'));
   const draftBase = endpoints.draftBase;
   const draftStorage = {
     get length() { return localStorage.length; },
@@ -165,6 +375,7 @@
       state, editingId,
       flowStep,
       ...(['palette', 'design'].includes(flowStep) ? { paletteUi: {
+        version: 2,
         choices: paletteChoices, aiChoices: aiPaletteChoices, selected: selectedPalette,
         source: selectedPaletteSource, overrides: communityPaletteOverrides
       } } : {}),
@@ -207,6 +418,7 @@
   }
   function saveDraft(paletteChanged = false) {
     if (suppressDraftCapture) return;
+    recordEditorHistory();
     const payload = captureDraft();
     const step = payload.flowStep;
     const hasContent = Boolean(payload.appBrief.name ||
@@ -315,6 +527,7 @@
     setDraftSaveStatus('Menyimpan perubahan...', 'saving');
   });
   function resetDraftContext() {
+    resetEditorHistory();
     activeRecord = null; activeDraft = null; activeDraftId = null; lastDraftFingerprint = null; openedProjectFingerprint = null;
     setDraftSaveStatus('');
   }
@@ -427,6 +640,7 @@
     if (requestedView === 'prototype') { location.hash = '#generator'; return; }
     const v = requestedView;
     const view = VIEWS[v] ? v : 'overview';
+    if (view !== 'generator' && editorHistory.current) resetEditorHistory();
     // Keep the sidebar control available throughout the generator flow. The
     // sidebar can remain collapsed after leaving a mockup preview.
     $('#menuBtn').hidden = false;
@@ -447,6 +661,10 @@
       let requestedStep = ['form', 'palette', 'framework', 'design', 'mockup', 'edit', 'finished', 'export'].includes(savedFlowStep) ? savedFlowStep : 'form';
       if (requestedStep === 'framework') requestedStep = 'design';
       if (requestedStep === 'export') requestedStep = 'finished';
+      if (generatorMode === 'template' && ['palette', 'design'].includes(requestedStep)) {
+        requestedStep = state.templateReady ? 'mockup' : 'form';
+        if (!state.templateReady) state.templatePending = Boolean(state.selectedTemplateKey || state.type);
+      }
       const aiPages = state.application?.aiMockup?.pages || [];
       const hasGeneratedPage = aiPages.some(page =>
         (typeof page?.html === 'string' && page.html.trim() && typeof page?.css === 'string' && page.css.trim())
@@ -545,17 +763,36 @@
   });
 
   /* ---------- 05. MODAL & SHORTCUT GLOBAL ---------- */
-  function openModal(id) { $(id).classList.add('open'); }
-  function closeModals() { $$('.modal-backdrop').forEach(m => m.classList.remove('open')); }
-  $('#sidebarUpgradeBtn').addEventListener('click', () => openModal('#upgradeModal'));
+  let subscriptionReturnFocus = null;
+  function openModal(id) {
+    if (id === '#upgradeModal') {
+      subscriptionReturnFocus = document.activeElement === document.body ? $('#sidebarUpgradeBtn') : document.activeElement;
+      $('#upgradeModal .subscription-panel').scrollTop = 0;
+    }
+    $(id).classList.add('open');
+    if (id === '#upgradeModal') {
+      $('#upgradeModal .subscription-panel').scrollTop = 0;
+      $('#upgradeModal [data-close]').focus({ preventScroll: true });
+    }
+  }
+  function closeModals() {
+    const subscriptionWasOpen = $('#upgradeModal').classList.contains('open');
+    $$('.modal-backdrop').forEach(m => m.classList.remove('open'));
+    if (subscriptionWasOpen) {
+      (subscriptionReturnFocus?.isConnected ? subscriptionReturnFocus : $('#sidebarUpgradeBtn'))?.focus({ preventScroll: true });
+      subscriptionReturnFocus = null;
+    }
+  }
+  $('#sidebarUpgradeBtn')?.addEventListener('click', () => openModal('#upgradeModal'));
   $('#upgradeModal').addEventListener('click', e => {
-    const button = e.target.closest('[data-buy-plan]');
-    if (!button) return;
-    const notice = $('#planPurchaseNotice');
-    notice.textContent = button.dataset.buyPlan === 'Studio'
-      ? 'Paket Studio masih rancangan. Fitur tim dan pembelian belum tersedia.'
-      : 'Pembelian Paket Pro belum tersedia karena pembayaran belum terhubung.';
-    notice.hidden = false;
+    if (e.target.closest('[data-subscription-checkout]')) closeModals();
+  });
+  $('#upgradeModal').addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return;
+    const items = [...$('#upgradeModal').querySelectorAll('button:not([disabled]), a[href]')];
+    if (!items.length) return;
+    if (e.shiftKey && document.activeElement === items[0]) { e.preventDefault(); items.at(-1).focus(); }
+    else if (!e.shiftKey && document.activeElement === items.at(-1)) { e.preventDefault(); items[0].focus(); }
   });
   $$('.modal-backdrop').forEach(m => {
     m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) closeModals(); });
@@ -829,7 +1066,12 @@
   $('#appCategory').value = appBrief.category || '';
   $('#appStyle').value = appBrief.style || '';
   $('#siteStructure').value = appBrief.site_structure || 'multi_page';
+  function updateStructureLabels() {
+    $('#pageOptionsLegend').textContent = $('#siteStructure').value === 'single_page' ? 'Bagian yang dibutuhkan' : 'Halaman yang dibutuhkan';
+  }
+  updateStructureLabels();
   $('#siteStructure').addEventListener('change', () => {
+    updateStructureLabels();
     $('#siteStructureHint').textContent = $('#siteStructure').value === 'single_page'
       ? 'Semua bagian tampil memanjang; navigasi menggulir ke bagian yang dipilih.'
       : 'Setiap halaman dibuka terpisah melalui navigasi.';
@@ -921,8 +1163,8 @@
   };
   $('#templateChoiceGrid').innerHTML = Object.entries(TEMPLATES).map(([key, template], index) => `
     <article class="template-choice-card" data-template-key="${escapeHtml(key)}" data-template-category="${escapeHtml(templateCategories[key] || 'Bisnis')}">
-      <div class="template-choice-preview" aria-label="Pratinjau situs ${escapeHtml(template.label)}"><div class="template-browser-bar"><i></i><i></i><i></i><span>${escapeHtml((template.url || 'contoh').split('/')[0])}.id</span></div><div class="template-preview-viewport"></div><div class="template-preview-actions"><button type="button" data-view-template="${escapeHtml(key)}">Lihat</button><button type="button" data-use-template="${escapeHtml(key)}" data-template-preset="${index % PRESETS.length}">Gunakan</button></div><div class="template-info-inline" data-template-info-panel hidden><strong>Cocok untuk</strong><p>${escapeHtml(templateGoodFor[key] || 'Usaha atau organisasi yang membutuhkan situs web yang mudah disesuaikan.')}</p><strong>Deskripsi</strong><p>${escapeHtml(templateDescriptions[key] || 'Tampilan situs yang siap disesuaikan dengan kebutuhan Anda.')}</p></div></div>
-      <div class="template-choice-copy"><div class="template-choice-title"><strong>${escapeHtml(template.label)}</strong><span>${escapeHtml(templateCategories[key] || 'Bisnis')}</span></div><button type="button" class="template-info-button" data-info-template="${escapeHtml(key)}" aria-expanded="false">Info</button></div>
+      <div class="template-choice-preview" aria-label="Pratinjau situs ${escapeHtml(templateCatalogName(key))}"><div class="template-browser-bar"><i></i><i></i><i></i><span>${escapeHtml((template.url || 'contoh').split('/')[0])}.id</span></div><div class="template-preview-viewport" inert></div><div class="template-preview-actions"><button type="button" data-view-template="${escapeHtml(key)}">Lihat</button><button type="button" data-use-template="${escapeHtml(key)}" data-template-preset="${index % PRESETS.length}">Gunakan</button></div><div class="template-info-inline" id="template-detail-${escapeHtml(key)}" data-template-info-panel hidden><strong>Cocok untuk</strong><p>${escapeHtml(templateGoodFor[key] || 'Usaha atau organisasi yang membutuhkan situs web yang mudah disesuaikan.')}</p><strong>Deskripsi</strong><p>${escapeHtml(templateDescriptions[key] || 'Tampilan situs yang siap disesuaikan dengan kebutuhan Anda.')}</p></div></div>
+      <div class="template-choice-copy"><div class="template-choice-title"><strong>${escapeHtml(templateCatalogName(key))}</strong><span>${escapeHtml(templateCategories[key] || 'Bisnis')}</span></div><button type="button" class="template-info-button" data-info-template="${escapeHtml(key)}" aria-controls="template-detail-${escapeHtml(key)}" aria-expanded="false">Lihat Detail</button></div>
     </article>`).join('');
   const renderTemplateChoicePreview = (card, index) => {
     if (card.dataset.previewRendered === 'true') return;
@@ -933,7 +1175,17 @@
     previewState.brand = template.label;
     previewState.colors = { ...(template.colors || PRESETS[index % PRESETS.length].colors) };
     const preview = card.querySelector('.template-preview-viewport');
-    preview.innerHTML = `<div class="mk mk-template-flat template-preview-page" style="${mockupVars(previewState)}">${template.render(template.label, previewState)}</div>`;
+    // Thumbnail frames must not navigate to a fragment. Native fragment navigation
+    // can scroll the containing dashboard to the frame as it finishes loading.
+    const thumbnail = document.createElement('template');
+    thumbnail.innerHTML = `<div class="mk mk-template-flat template-preview-page" style="${mockupVars(previewState)}">${template.render(template.label, previewState)}</div>`;
+    thumbnail.content.querySelectorAll('iframe').forEach(frame => {
+      const url = new URL(frame.getAttribute('src'), location.href);
+      url.hash = '';
+      frame.setAttribute('src', url.href);
+      frame.tabIndex = -1;
+    });
+    preview.replaceChildren(thumbnail.content);
     const updatePreviewScroll = () => {
       const page = preview.querySelector('.template-preview-page');
       if (!page || !preview.clientHeight) return;
@@ -977,7 +1229,7 @@
     const query = $('#templateSearchInput').value.trim().toLocaleLowerCase('id');
     let visibleCount = 0;
     $$('#templateChoiceGrid .template-choice-card').forEach(card => {
-      const searchable = `${card.textContent} ${card.dataset.templateKey}`.toLocaleLowerCase('id');
+      const searchable = `${card.textContent} ${card.dataset.templateKey} ${TEMPLATES[card.dataset.templateKey]?.label || ''}`.toLocaleLowerCase('id');
       const visible = (activeTemplateFilter === 'Semua' || card.dataset.templateCategory === activeTemplateFilter) && searchable.includes(query);
       card.hidden = !visible;
       if (visible) visibleCount++;
@@ -999,13 +1251,69 @@
   filterTemplates();
   $('#appNameInput').addEventListener('input', saveDraft);
   $('#appStyle').addEventListener('change', saveDraft);
+  // Only used at explicit entry points. Editing, autosave and history keep their own scroll.
+  let releaseTemplateEntryGuard = null;
+  function resetTemplateEntryScroll(preview = null) {
+    releaseTemplateEntryGuard?.();
+    const top = { top: 0, left: 0, behavior: 'instant' };
+    const panel = $('.gen-panel');
+    const frame = preview?.querySelector('iframe');
+    if (frame) {
+      const nodes = [document.documentElement, panel].filter(Boolean);
+      const anchors = nodes.map(node => [node, node.style.overflowAnchor]);
+      nodes.forEach(node => { node.style.overflowAnchor = 'none'; });
+      let interacted = false, timer;
+      const cancelReset = () => { interacted = true; };
+      const events = ['pointerdown', 'wheel', 'touchstart', 'keydown'];
+      events.forEach(type => window.addEventListener(type, cancelReset, { passive: true, capture: true }));
+      const release = () => {
+        clearTimeout(timer);
+        frame.removeEventListener('load', finish);
+        events.forEach(type => window.removeEventListener(type, cancelReset, true));
+        anchors.forEach(([node, value]) => { node.style.overflowAnchor = value; });
+        if (releaseTemplateEntryGuard === release) releaseTemplateEntryGuard = null;
+      };
+      const finish = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (releaseTemplateEntryGuard !== release) return;
+        if (!interacted && frame.isConnected && document.activeElement !== frame) {
+          frame.contentWindow?.scrollTo(top);
+          panel?.scrollTo(top);
+          window.scrollTo(top);
+        }
+        release();
+      }));
+      releaseTemplateEntryGuard = release;
+      frame.addEventListener('load', finish, { once: true });
+      timer = setTimeout(release, 10000);
+      if (frame.contentDocument?.readyState === 'complete' && frame.contentDocument.URL !== 'about:blank') finish();
+    }
+    panel?.scrollTo(top);
+    window.scrollTo(top);
+    if (preview) resetNewPreviewFrame(preview);
+  }
+  function resetNewPreviewFrame(container) {
+    const frame = container.querySelector('iframe');
+    if (!frame) return;
+    let interacted = false;
+    const events = ['pointerdown', 'wheel', 'keydown'];
+    const cancel = () => { interacted = true; };
+    events.forEach(type => container.addEventListener(type, cancel, { passive: true }));
+    const cleanup = () => events.forEach(type => container.removeEventListener(type, cancel));
+    const reset = () => {
+      if (interacted || !frame.isConnected || document.activeElement === frame) return;
+      try { frame.contentWindow?.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch {}
+    };
+    frame.addEventListener('load', () => { reset(); cleanup(); }, { once: true });
+    // A cached frame may already have finished loading.
+    if (frame.contentDocument?.readyState === 'complete') reset();
+  }
   $('#methodSection').addEventListener('click', event => {
     const choice = event.target.closest('[data-generation-mode]');
     if (!choice) return;
     generatorMode = choice.dataset.generationMode;
     state.templatePending = false;
-    if (generatorMode === 'template') $('#templateBrandInput').value = $('#appNameInput').value.trim();
     configureSelection(() => setFlowStep('form'));
+    if (generatorMode === 'template') resetTemplateEntryScroll();
     saveDraft();
   });
   const pendingGenerationMode = Store.get('uig_pending_generation_mode', null);
@@ -1018,6 +1326,7 @@
       state.templatePending = false;
       generatorMode = 'template';
       setFlowStep('form');
+      resetTemplateEntryScroll();
       saveDraft();
       return;
     }
@@ -1027,8 +1336,8 @@
   $('#chooseAnotherTemplateBtn').addEventListener('click', () => {
     if (!state.templateReady) return;
     generatorMode = 'template';
-    $('#templateBrandInput').value = state.brand || '';
     openProjectControls(() => setFlowStep('form'));
+    resetTemplateEntryScroll();
   });
   $('#editTemplateSettingsBtn').addEventListener('click', () => {
     if (!state.templateReady) return;
@@ -1040,24 +1349,6 @@
     renderCategoryOptions(application.category || $('#appCategory').value, state.templatePages || application.pages || [], application.features || []);
     openProjectControls(() => { setFlowStep('form'); saveDraft(); });
   });
-  $('#editTemplatePaletteBtn').addEventListener('click', () => {
-    if (!state.templateReady) return;
-    const application = state.application || {};
-    generatorMode = 'template';
-    $('#appCategory').value = application.category || $('#appCategory').value || 'commerce';
-    $('#appStyle').value = application.style || $('#appStyle').value || 'modern';
-    appBrief = { ...application, name: state.brand, generationMode: 'template', templateKey: state.selectedTemplateKey || state.type };
-    aiPaletteChoices = [];
-    paletteChoices = stylePalettes[$('#appStyle').value] || stylePalettes.modern;
-    selectedPalette = paletteChoices[0];
-    selectedPaletteSource = 'community';
-    $('#recommendationList').innerHTML = '';
-    $('#recommendationNote').textContent = 'Pilih palet untuk memperbarui warna template. Halaman dan hasil edit tetap disimpan.';
-    renderBuiltInPalettes($('#appStyle').value);
-    syncPaletteSelection();
-    $('#prepareDesignBtn').disabled = false;
-    openProjectControls(() => setFlowStep('palette'));
-  });
   $('#templateChoiceGrid').addEventListener('click', event => {
     const infoButton = event.target.closest('[data-info-template]');
     if (infoButton) {
@@ -1068,12 +1359,12 @@
         const info = item.querySelector('[data-info-template]');
         const details = item.querySelector('[data-template-info-panel]');
         if (details) details.hidden = true;
-        if (info) { info.setAttribute('aria-expanded', 'false'); info.textContent = 'Info'; }
+        if (info) { info.setAttribute('aria-expanded', 'false'); info.textContent = 'Lihat Detail'; }
       });
       if (willOpen && panel) {
         panel.hidden = false;
         infoButton.setAttribute('aria-expanded', 'true');
-        infoButton.textContent = 'Sembunyikan info';
+        infoButton.textContent = 'Sembunyikan Detail';
       }
       return;
     }
@@ -1086,11 +1377,20 @@
     if (!button) return;
     const type = button.dataset.useTemplate;
     if (!TEMPLATES[type]) return;
+    if (state.templateReady && type === (state.selectedTemplateKey || state.type)) {
+      $('#editTemplateSettingsBtn').click();
+      return;
+    }
+    // Keep the previous design and its draft when starting a different template.
+    if (state.templateReady || editingId) {
+      resetDraftContext();
+    }
     state = defaultState();
     state.type = type;
     state.selectedTemplateKey = type;
     state.colors = { ...(TEMPLATES[type].colors || PRESETS[Number(button.dataset.templatePreset) || 0].colors) };
-    state.brand = $('#templateBrandInput').value.trim();
+    // The project name is entered in the next step.
+    state.brand = '';
     state.templateReady = false;
     state.templatePending = true;
     state.templatePages = [...(TEMPLATES[type].pages || ['Home'])];
@@ -1108,8 +1408,9 @@
     appBrief = { name: state.brand, category, style, generationMode: 'template', templateKey: type, pages: [...state.templatePages], features: [] };
     syncLogoPreview(); syncControls(); syncSwatches();
     configureSelection(() => setFlowStep('form'));
+    resetTemplateEntryScroll();
     saveDraft();
-    toast(`${TEMPLATES[type].label} dipilih. Lengkapi kebutuhan aplikasinya.`);
+    toast(`${templateCatalogName(type)} dipilih. Beri nama proyek untuk melanjutkan.`);
   });
 
   function openTemplatePreview(key) {
@@ -1120,19 +1421,20 @@
     dialog.className = 'modal-backdrop open template-dialog-backdrop is-preview';
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('aria-modal', 'true');
-    dialog.setAttribute('aria-label', `Pratinjau ${template.label}`);
+    dialog.setAttribute('aria-label', `Pratinjau ${templateCatalogName(key)}`);
     const body = template.bundle
-      ? `<iframe class="template-full-frame" title="Pratinjau ${escapeHtml(template.label)}" src="/assets/template-sites/${escapeHtml(template.bundle)}/${escapeHtml(template.pageFiles?.Home || template.pageFiles?.[template.pages?.[0]] || 'index.html')}"></iframe>`
+      ? `<iframe class="template-full-frame" title="Pratinjau ${escapeHtml(templateCatalogName(key))}" src="${escapeHtml(bundledTemplateUrl(template, template.pages?.[0] || 'Home'))}"></iframe>`
       : `<div class="template-full-canvas"><div class="mk mk-template-flat" style="${mockupVars({ ...defaultState(), brand: template.label, colors: { ...(template.colors || PRESETS[0].colors) } })}">${template.render(template.label, { ...defaultState(), brand: template.label, colors: { ...(template.colors || PRESETS[0].colors) } })}</div></div>`;
-    dialog.innerHTML = `<section class="template-dialog-panel"><header class="template-dialog-head"><strong>Pratinjau ${escapeHtml(template.label)}</strong><button type="button" data-template-dialog-close aria-label="Tutup">×</button></header>${body}</section>`;
+    dialog.innerHTML = `<section class="template-dialog-panel"><header class="template-dialog-head"><strong>Pratinjau ${escapeHtml(templateCatalogName(key))}</strong><button type="button" data-template-dialog-close aria-label="Tutup">×</button></header>${body}</section>`;
     document.body.append(dialog);
+    resetNewPreviewFrame(dialog);
     dialog.addEventListener('click', event => {
       if (event.target === dialog || event.target.closest('[data-template-dialog-close]')) dialog.remove();
     });
     dialog.addEventListener('keydown', event => {
       if (event.key === 'Escape') dialog.remove();
     });
-    dialog.querySelector('[data-template-dialog-close]').focus();
+    dialog.querySelector('[data-template-dialog-close]').focus({ preventScroll: true });
   }
   $('#appCategory').addEventListener('change', e => { customPageChoices = []; renderCategoryOptions(e.target.value); saveDraft(); });
   $('#addCustomPageBtn').addEventListener('click', () => {
@@ -1198,12 +1500,17 @@
     // AI mockups are changed by regenerating a page, never with the canvas editor.
     if (step === 'edit' && isAiGeneratedProject()) step = 'finished';
     $('#generatorFlow').className = `gen stage-${step}`;
+    if (step === 'edit' && state.templateReady && !isAiGeneratedProject() && !editorHistory.current) {
+      editorHistory.start(editorDesign(), state.currentPage);
+    }
+    updateEditorHistoryControls();
+    renderPageSwitcher();
     const panel = $('.gen-panel');
     if (panel) panel.scrollTop = 0;
     const formStep = step === 'form';
     const templateConfigStep = formStep && generatorMode === 'template' && Boolean(state.templatePending);
     $('#viewSub').textContent = generatorMode === 'template'
-      ? (step === 'form' ? (templateConfigStep ? 'Beri nama template, lalu lanjutkan ke pratinjau.' : 'Sesuaikan nama dan kebutuhan dasar. Tata letak mengikuti template pilihan Anda.') : ['mockup', 'edit', 'finished'].includes(step) ? 'Template siap disesuaikan langsung di pratinjau.' : 'Pilih warna dan tinjau template sebelum digunakan.')
+      ? (step === 'form' ? (templateConfigStep ? 'Beri nama proyek, lalu lanjutkan ke pratinjau.' : 'Sesuaikan nama dan kebutuhan dasar. Tata letak mengikuti template pilihan Anda.') : ['mockup', 'edit', 'finished'].includes(step) ? 'Template siap disesuaikan langsung di pratinjau.' : 'Pilih warna dan tinjau template sebelum digunakan.')
       : GENERATOR_STEP_COPY[step] || VIEWS.generator[1];
     const previewStep = ['mockup', 'edit', 'finished'].includes(step);
     $('#menuBtn').hidden = false;
@@ -1215,7 +1522,8 @@
     $('#methodSection').hidden = !choosingMethod;
     $('#templateSection').hidden = !formStep || generatorMode !== 'template' || templateConfigStep;
     $('#briefSection').hidden = !formStep || (generatorMode !== 'ai' && !templateConfigStep);
-    $('#briefTitle').textContent = templateConfigStep ? 'Beri nama template' : 'Formulir Kebutuhan Aplikasi';
+    $('#briefTitle').textContent = templateConfigStep ? 'Beri nama proyek' : 'Formulir Kebutuhan Aplikasi';
+    $('#appNameInput').closest('label').querySelector('span').textContent = templateConfigStep ? 'Nama proyek' : 'Nama aplikasi';
     $('#backToMethodFromBriefBtn').textContent = templateConfigStep ? '← Kembali ke pilihan template' : '← Kembali ke pilihan desain';
     $('#recommendBtn').innerHTML = templateConfigStep ? 'Lihat Pratinjau' : defaultRecommendMarkup;
     [...$('#briefSection').children].forEach(child => {
@@ -1232,7 +1540,6 @@
     $('#mockupSection').hidden = !['mockup', 'edit', 'finished'].includes(step);
     $('#chooseAnotherTemplateBtn').hidden = !['mockup', 'edit'].includes(step) || !state.templateReady;
     $('#editTemplateSettingsBtn').hidden = !['mockup', 'edit', 'finished'].includes(step) || !state.templateReady;
-    $('#editTemplatePaletteBtn').hidden = !['mockup', 'edit', 'finished'].includes(step) || !state.templateReady;
     const aiMockup = state.application?.aiMockup;
     const hasCurrentAiPage = isAiGeneratedProject()
       && (aiMockup?.pages || []).some(page => page.name === state.currentPage);
@@ -1242,8 +1549,10 @@
     $('#editMockupBtn').textContent = step === 'edit' ? 'Selesai Edit' : step === 'finished' ? 'Edit Lagi' : 'Edit di Mockup';
     $('#editMockupBtn').className = `tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px] ${step === 'edit' ? 'tw:border-transparent tw:bg-[var(--brand)] tw:text-[var(--text-primary)] tw:shadow-sm hover:tw:bg-[var(--primary-hover)] finish-edit-cta' : 'tw:border-[var(--border)] tw:bg-[var(--primary-soft)] tw:text-[var(--text-primary)] hover:tw:border-[var(--primary)] hover:tw:bg-[var(--primary-soft)]'}`;
     $('#canvasColorTool').hidden = step !== 'edit';
+    $('#canvasBackgroundTool').hidden = step !== 'edit';
     $('#canvasEditHint').hidden = step !== 'edit';
-    $('#canvasEditHint').textContent = step === 'edit' ? 'Pilih teks, gambar, atau kartu di pratinjau. Kartu bisa diseret.' : '';
+    $('#canvasEditHint').textContent = step === 'edit'
+      ? 'Pilih elemen untuk mengedit. Tarik elemen yang dapat dipindahkan untuk mengatur posisinya.' : '';
     $('#canvasInspector').hidden = !['edit', 'mockup'].includes(step);
     $('#canvasInspector').classList.toggle('is-preview-only', step === 'mockup');
     $('#codeBtn').hidden = step !== 'edit';
@@ -1251,18 +1560,27 @@
     $('#openBtn').hidden = true;
     $('#saveBtn').hidden = step !== 'finished';
     if (step === 'edit') beginCanvasEdit(); else if (wasEditing) finishCanvasEdit();
-    const order = ['form', 'palette', 'design', 'mockup', 'edit', 'finished'];
-    $$('[data-flow]').forEach(el => {
-      const i = order.indexOf(el.dataset.flow), current = order.indexOf(step);
-      const active = i === current;
-      const done = i < current;
+    const templateFlow = generatorMode === 'template';
+    const steps = templateFlow
+      ? [['template', 'Pilih Template'], ['name', 'Nama Proyek'], ['mockup', 'Pratinjau'], ['edit', 'Edit Desain'], ['finished', 'Simpan']]
+      : [['form', 'Kebutuhan'], ['palette', 'Pilih Palet'], ['design', 'Ringkasan'], ['mockup', 'Mockup'], ['edit', 'Edit'], ['finished', 'Simpan']];
+    const currentKey = templateFlow && formStep ? (templateConfigStep ? 'name' : 'template') : step;
+    const current = steps.findIndex(([key]) => key === currentKey);
+    const nodes = [...$('#flowSteps').querySelectorAll(':scope > span')];
+    nodes.forEach((el, i) => {
+      const item = steps[i];
+      el.hidden = !item;
+      const separator = el.nextElementSibling;
+      if (separator?.tagName === 'I') separator.hidden = i >= steps.length - 1;
+      if (!item) return;
+      el.dataset.flow = item[0];
+      const number = el.querySelector('b');
+      number.textContent = String(i + 1);
+      el.replaceChildren(number, document.createTextNode(' ' + item[1]));
+      const active = i === current, done = current >= 0 && i < current;
       el.classList.toggle('active', active);
       el.classList.toggle('done', done);
-      el.classList.toggle('tw:text-[var(--brand)]', active);
-      el.querySelector('b')?.classList.toggle('tw:bg-[var(--brand)]', active);
-      el.querySelector('b')?.classList.toggle('tw:text-[var(--text-primary)]', active);
-      el.querySelector('b')?.classList.toggle('tw:bg-[rgba(202,181,244,.5)]', done);
-      el.querySelector('b')?.classList.toggle('tw:text-[var(--primary)]', done);
+      if (active) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
     });
     saveDraft();
   }
@@ -1332,32 +1650,189 @@
   function renderPageSwitcher() {
     const bar = $('#prototypePages');
     if (!bar) return;
-    const templatePages = state.templateReady
-      ? [...new Set([...(TEMPLATES[state.type]?.pages || []), ...(state.templatePages || [])])]
-      : [];
+    const templatePages = state.templateReady ? (state.templatePages?.length ? state.templatePages : TEMPLATES[state.type]?.pages || []) : [];
     const allPages = state.application?.pages || templatePages;
     const generatedNames = new Set((state.application?.aiMockup?.pages || []).map(page => page.name));
     const pages = state.application?.aiMockup?.isGenerating ? allPages.filter(page => generatedNames.has(page)) : allPages;
-    bar.hidden = !pages.length || !['mockup', 'edit', 'finished'].some(step => $('#generatorFlow').classList.contains(`stage-${step}`));
-    if (state.application?.site_structure === 'single_page') bar.hidden = true;
-    bar.innerHTML = `<strong class="prototype-pages-heading">Prototype · halaman</strong>${pages.map(page => `<button type="button" data-prototype-page="${escapeHtml(page)}" class="${page === state.currentPage ? 'active' : ''}" aria-pressed="${page === state.currentPage}">${escapeHtml(page)}</button>`).join('')}`;
+    bar.hidden = !state.templateReady || isAiGeneratedProject() || !$('#generatorFlow').classList.contains('stage-edit') || pages.length < 2;
+    if (bar.hidden) return;
+    bar.innerHTML = `<strong class="prototype-pages-heading">Halaman</strong>${pages.map(page => `<span class="editor-page-item"><button type="button" data-prototype-page="${escapeHtml(page)}" class="${page === state.currentPage ? 'active' : ''}" aria-pressed="${page === state.currentPage}">${escapeHtml(page)}</button>${UIGEditorDeletion.canDeletePage(pages, page) ? `<details class="editor-page-menu"><summary aria-label="Menu halaman ${escapeHtml(page)}">⋯</summary><button type="button" data-delete-page="${escapeHtml(page)}">Hapus halaman</button></details>` : ''}</span>`).join('')}`;
   }
   function currentPrototypePages() {
-    const templatePages = state.templateReady
-      ? [...new Set([...(TEMPLATES[state.type]?.pages || []), ...(state.templatePages || [])])]
-      : [];
+    const templatePages = state.templateReady ? (state.templatePages?.length ? state.templatePages : TEMPLATES[state.type]?.pages || []) : [];
     return state.application?.pages || templatePages;
   }
   let selectedCanvasElement = null, selectedCanvasTextElement = null, selectedCanvasRoot = null;
-  let canvasPointerDrag = null, suppressCanvasClick = false;
+  const canvasLayouts = new WeakMap();
+  const canvasSelectionObservers = new WeakMap();
+  let canvasSelectionLocator = null;
+  function selectionLocator(element, root) {
+    if (!element || !root?.contains(element)) return null;
+    const path = [];
+    for (let node = element; node && node !== root; node = node.parentElement) {
+      if (!node.parentElement) return null;
+      path.unshift([...node.parentElement.children].indexOf(node));
+    }
+    return { id: element.getAttribute('data-uig-editor-id'), tag: element.tagName, path,
+      classes: [...element.classList].filter(name => name !== 'canvas-selected-element').sort().join(' ') };
+  }
+  function observeCanvasSelection(root) {
+    if (canvasSelectionObservers.has(root)) return;
+    const observer = new MutationObserver(() => {
+      if (selectedCanvasRoot !== root || !selectedCanvasElement || !root.isConnected) return;
+      if (!root.contains(selectedCanvasElement)) {
+        const locator = canvasSelectionLocator;
+        const byId = locator?.id && [...root.querySelectorAll('[data-uig-editor-id]')]
+          .find(el => el.getAttribute('data-uig-editor-id') === locator.id);
+        const byPath = locator?.path.reduce((node, index) => node?.children[index], root);
+        const candidate = byId || (locator && byPath && byPath.tagName === locator.tag
+          && [...byPath.classList].filter(name => name !== 'canvas-selected-element').sort().join(' ') === locator.classes ? byPath : null);
+        selectCanvasElement(candidate || null, root);
+      } else if (!selectedCanvasElement.classList.contains('canvas-selected-element')) {
+        selectedCanvasElement.classList.add('canvas-selected-element');
+        canvasLayouts.get(root)?.refresh();
+      }
+    });
+    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    canvasSelectionObservers.set(root, observer);
+  }
   const bundledCanvasEditPrefix = '<!-- UIGenesis bundled template edit v1 -->';
   const canvasCardSelector = '.mk-card,.mk-prod,.mk-post,.mk-work,article,[data-card],[class~="card"],[class*="-card"],[class*="Card"],.ug-grid-2>*,.ug-grid-3>*,.mk-g2>*,.mk-g3>*';
   const canvasMovableSelector = 'h1,h2,h3,h4,h5,h6,p,a,button,img,.mk-img,[class*="image"],[class*="Image"],[class*="photo"],[class*="Photo"],[class*="visual"],[class*="Visual"],[class*="media"],[class*="Media"],span,strong,b,li';
   const canvasTextSelector = 'h1,h2,h3,h4,h5,h6,p,a,button,span,strong,b,li';
+  const canvasPhotoBackgrounds = new WeakMap();
   function isCanvasPhotoBlock(element) {
     if (!element || element.tagName === 'IMG') return false;
-    if (element.classList?.contains('mk-img')) return true;
-    return element.ownerDocument.defaultView.getComputedStyle(element).backgroundImage.includes('url(');
+    if (canvasPhotoBackgrounds.has(element)) return true;
+    const background = element.ownerDocument.defaultView.getComputedStyle(element).backgroundImage;
+    if (element.classList?.contains('mk-img') || background.includes('url(')) {
+      canvasPhotoBackgrounds.set(element, background);
+      return true;
+    }
+    return false;
+  }
+  function canvasPhotoAt(target, root) {
+    // Text over a photograph remains independently selectable.
+    if (target.closest('img,h1,h2,h3,h4,h5,h6,p,a,button,input,textarea,select')) return null;
+    for (let node = target; node && node !== root; node = node.parentElement) {
+      if (isCanvasPhotoBlock(node)) return node;
+    }
+    return null;
+  }
+  function canvasImageAt(target, root, x, y) {
+    const direct = target.closest('img');
+    if (direct && root.contains(direct)) return direct;
+    const containsPoint = node => {
+      const r = node.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    };
+    const text = target.closest('h1,h2,h3,h4,h5,h6,p,button,input,textarea,select,span,strong,b,li,a');
+    if (text && containsPoint(text)) return null;
+    const doc = target.ownerDocument;
+    // A stretched link or a scrim can cover an image. Resolve the photograph
+    // under the pointer while keeping text and controls independently selectable.
+    const stackImage = doc.elementsFromPoint(x, y).find(node => node.tagName === 'IMG' && root.contains(node));
+    if (stackImage) return stackImage;
+    for (let node = target, depth = 0; node && node !== root && depth < 5; node = node.parentElement, depth++) {
+      const image = [...node.querySelectorAll('img')].find(img =>
+        doc.defaultView.getComputedStyle(img).pointerEvents === 'none' && containsPoint(img));
+      if (image) return image;
+      const background = [...node.children].find(child => {
+        const style = doc.defaultView.getComputedStyle(child);
+        return style.pointerEvents === 'none' && style.backgroundImage.includes('url(') && containsPoint(child);
+      });
+      if (background) return background;
+    }
+    return null;
+  }
+  function setCanvasImageSource(element, source) {
+    if (!element) return false;
+    const view = element.ownerDocument.defaultView;
+    const computed = view.getComputedStyle(element);
+    if (element.tagName === 'IMG') {
+      // Images with an intrinsic aspect ratio can resize their cards when src
+      // changes. Preserve this element's current frame while leaving CSS sizing
+      // and explicit user changes available.
+      const width = parseFloat(computed.width), height = parseFloat(computed.height);
+      if (width > 0 && height > 0 && computed.aspectRatio.startsWith('auto')) {
+        element.style.aspectRatio = `${width} / ${height}`;
+      }
+      if (computed.objectFit === 'fill') element.style.objectFit = 'cover';
+      element.removeAttribute('srcset');
+      if (element.parentElement?.tagName === 'PICTURE') {
+        element.parentElement.querySelectorAll('source').forEach(node => node.removeAttribute('srcset'));
+      }
+      element.src = source;
+      return true;
+    }
+    if (!isCanvasPhotoBlock(element)) return false;
+    const background = computed.backgroundImage;
+    const urlPattern = /url\((?:"[^"]*"|'[^']*'|[^)]*)\)/;
+    const safeSource = String(source || '').replace(/["\\\r\n]/g, '');
+    const template = urlPattern.test(background) ? background : canvasPhotoBackgrounds.get(element);
+    const imageLayer = source ? `url("${safeSource}")` : 'none';
+    element.style.backgroundImage = template && urlPattern.test(template)
+      ? template.replace(urlPattern, imageLayer)
+      : imageLayer;
+    const sizes = computed.backgroundSize.split(',').map(value => value.trim());
+    if (source && ['auto', 'auto auto', '100% 100%'].includes(sizes[0])) {
+      sizes[0] = 'cover';
+      element.style.backgroundSize = sizes.join(', ');
+    }
+    return true;
+  }
+  // Pendopo is rendered by React. Detach its mount node before canvas changes
+  // so subsequent React renders cannot overwrite the edited DOM.
+  function detachPendopoCanvas(doc) {
+    const mount = doc?.getElementById('root');
+    if (!mount?.children.length) return false;
+    if (!mount.dataset.uigenesisCanvas) {
+      const copy = mount.cloneNode(true);
+      copy.dataset.uigenesisCanvas = 'true';
+      mount.replaceWith(copy);
+    }
+    return true;
+  }
+  function whenPendopoMounted(frame, callback) {
+    const doc = frame?.contentDocument;
+    if (!doc) return;
+    if (detachPendopoCanvas(doc)) { callback(doc); return; }
+    const observer = new MutationObserver(() => {
+      if (!frame.isConnected) { observer.disconnect(); return; }
+      if (detachPendopoCanvas(doc)) { observer.disconnect(); callback(doc); }
+    });
+    observer.observe(doc, { childList: true, subtree: true });
+  }
+  function bindPendopoNavigation(doc) {
+    if (doc.__uigenesisPendopoNavigation) return;
+    doc.__uigenesisPendopoNavigation = true;
+    doc.addEventListener('click', event => {
+      if (doc.__uigDeletedPageNavigation) return;
+      if ($('#generatorFlow').classList.contains('stage-edit')) return;
+      const link = event.target.closest('a[href]');
+      const href = link?.getAttribute('href');
+      if (!href || !href.startsWith('/') || href.startsWith('//')) return;
+      const files = TEMPLATES.pendoporasa.pageFiles;
+      const target = Object.entries(files).find(([, file]) =>
+        (new URLSearchParams(file.split('?')[1] || '').get('route') || '/') === href
+      )?.[0];
+      if (!target || !state.templatePages.includes(target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      persistCanvasNavigation();
+      state.currentPage = target;
+      saveDraft();
+      renderMockup(true);
+    }, true);
+  }
+  function preservePendopoMenuPhotoFrames(doc) {
+    if (doc.getElementById('uigenesisPendopoPhotoFrames')) return;
+    const style = doc.createElement('style');
+    style.id = 'uigenesisPendopoPhotoFrames';
+    // Keep the photo out of the aspect-ratio box's intrinsic sizing.
+    // The existing image classes retain object-cover and the original crop.
+    style.textContent = 'article > div[class~="aspect-[4/3]"] > div:has(> img){position:absolute;inset:0;width:100%;height:100%}';
+    doc.head.appendChild(style);
   }
   const canvasTextInput = $('#canvasTextInput'), canvasCssInput = $('#canvasCssInput'), canvasHtmlInput = $('#canvasHtmlInput');
   function canvasColorHex(value, fallback) {
@@ -1366,17 +1841,31 @@
     return /^#[\da-f]{6}$/i.test(value) ? value : fallback;
   }
   function updateCanvasInspector(element) {
+    updateDeleteActions(element);
+    const parentActions = $('#canvasParentActions');
+    if (parentActions) {
+      const root = selectedCanvasRoot || mockEl;
+      let available = false;
+      parentActions.querySelectorAll('[data-select-parent]').forEach(button => {
+        const parent = UIGEditorDeletion.targetFor(element, root, button.dataset.selectParent);
+        button.hidden = !parent || parent === element || !manualDeletionAvailable();
+        available ||= !button.hidden;
+      });
+      parentActions.hidden = !available;
+    }
+    const isPageCanvas = !!element && element === element.ownerDocument.body;
     $('#canvasSelectedLabel').textContent = element ? `<${element.tagName.toLowerCase()}${element.classList?.length ? '.' + [...element.classList].slice(0, 2).join('.') : ''}>` : 'Pilih teks atau kartu';
-    selectedCanvasTextElement = element && element.matches('h1,h2,h3,h4,h5,h6,p')
+    selectedCanvasTextElement = element === element?.ownerDocument?.body ? null : element && element.matches('h1,h2,h3,h4,h5,h6,p')
       ? element
       : element && !element.children.length && element.matches(canvasTextSelector)
         ? element
         : element?.querySelector('h1,h2,h3,h4,h5,h6,p,a,button,span,strong,b,li');
     canvasTextInput.disabled = !selectedCanvasTextElement;
     canvasTextInput.value = selectedCanvasTextElement?.textContent.trim() || '';
-    canvasCssInput.disabled = !element;
+    canvasCssInput.disabled = !element || isPageCanvas;
     canvasCssInput.value = element?.style?.cssText || '';
-    canvasHtmlInput.disabled = !element;
+    canvasHtmlInput.disabled = !element || isPageCanvas;
+    $('#canvasTextColorInput').disabled = isPageCanvas;
     canvasHtmlInput.value = element?.outerHTML || '';
     const imageField = $('#canvasImageSourceField');
     const isImageElement = element?.tagName === 'IMG';
@@ -1393,6 +1882,7 @@
   }
   function cleanCanvasMarkup(container) {
     const clone = container.cloneNode(true);
+    clone.querySelectorAll('[data-uig-editor-ui],#uigenesisAlignmentGuides').forEach(el => el.remove());
     clone.querySelectorAll('[contenteditable], [draggable], [data-canvas-draggable], [data-canvas-dragging], [data-canvas-drop-before]').forEach(el => {
       ['contenteditable', 'draggable', 'data-canvas-draggable', 'data-canvas-dragging', 'data-canvas-drop-before'].forEach(attr => el.removeAttribute(attr));
     });
@@ -1402,53 +1892,18 @@
     });
     return clone.innerHTML;
   }
-  function alignmentGuideLayer(root) {
-    const doc = root.ownerDocument;
-    let layer = doc.getElementById('uigenesisAlignmentGuides');
-    if (layer) return layer;
-    layer = doc.createElement('div');
-    layer.id = 'uigenesisAlignmentGuides';
-    layer.setAttribute('aria-hidden', 'true');
-    layer.style.cssText = 'position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden;';
-    for (const axis of ['x', 'y']) {
-      const line = doc.createElement('i');
-      line.dataset.guideAxis = axis;
-      line.style.cssText = `position:absolute;display:none;background:#6d4aff;box-shadow:0 0 0 1px #fff9;${axis === 'x' ? 'top:0;bottom:0;width:1px' : 'left:0;right:0;height:1px'}`;
-      layer.appendChild(line);
-    }
-    (doc.body || root).appendChild(layer);
-    return layer;
-  }
-  function updateAlignmentGuides(drag, dx, dy, zoom) {
-    const layer = alignmentGuideLayer(drag.root);
-    const draggedRect = drag.card.getBoundingClientRect();
-    const rect = { left: draggedRect.left, right: draggedRect.right, top: draggedRect.top, bottom: draggedRect.bottom, width: draggedRect.width, height: draggedRect.height };
-    const xPoints = [rect.left, rect.left + rect.width / 2, rect.right];
-    const yPoints = [rect.top, rect.top + rect.height / 2, rect.bottom];
-    let xGuide = null, yGuide = null, xDistance = 7, yDistance = 7;
-    drag.root.querySelectorAll(canvasMovableSelector + ',[data-canvas-draggable="true"]').forEach(other => {
-      if (other === drag.card || drag.card.contains(other) || other.contains(drag.card)) return;
-      const otherRect = other.getBoundingClientRect();
-      const otherX = [otherRect.left, otherRect.left + otherRect.width / 2, otherRect.right];
-      const otherY = [otherRect.top, otherRect.top + otherRect.height / 2, otherRect.bottom];
-      xPoints.forEach((point, index) => otherX.forEach(candidate => { const distance = Math.abs(point - candidate); if (distance < xDistance) { xDistance = distance; xGuide = candidate; } }));
-      yPoints.forEach((point, index) => otherY.forEach(candidate => { const distance = Math.abs(point - candidate); if (distance < yDistance) { yDistance = distance; yGuide = candidate; } }));
-    });
-    const xLine = layer.querySelector('[data-guide-axis="x"]'), yLine = layer.querySelector('[data-guide-axis="y"]');
-    if (xGuide !== null) { xLine.style.display = 'block'; xLine.style.left = `${xGuide}px`; }
-    else xLine.style.display = 'none';
-    if (yGuide !== null) { yLine.style.display = 'block'; yLine.style.top = `${yGuide}px`; }
-    else yLine.style.display = 'none';
-  }
-  function hideAlignmentGuides(root) {
-    root.ownerDocument.getElementById('uigenesisAlignmentGuides')?.remove();
-  }
   function selectCanvasElement(element, root) {
+    if (selectedCanvasRoot && selectedCanvasRoot !== root) canvasLayouts.get(selectedCanvasRoot)?.select(null);
     if (selectedCanvasElement) selectedCanvasElement.classList.remove('canvas-selected-element');
     selectedCanvasElement = element || null;
     selectedCanvasRoot = root || element?.ownerDocument || mockEl;
-    if (element) element.classList.add('canvas-selected-element');
+    if (element) {
+      if (element !== element.ownerDocument.body) ensureEditorIdentity(element);
+      element.classList.add('canvas-selected-element');
+    }
+    canvasSelectionLocator = selectionLocator(element, selectedCanvasRoot);
     updateCanvasInspector(element);
+    canvasLayouts.get(selectedCanvasRoot)?.select(element);
   }
   function safeCanvasElement(markup, targetDocument) {
     const parsed = new DOMParser().parseFromString(markup, 'text/html');
@@ -1462,8 +1917,250 @@
     return parsed.body.firstElementChild ? targetDocument.importNode(parsed.body.firstElementChild, true) : null;
   }
   const canvasBaselines = new WeakMap();
+  const deleteDialog = $('#editorDeleteDialog');
+  let deleteDialogRequest = null;
+  function captureDeleteDialogViewport() {
+    const frame = mockEl.querySelector('iframe[data-bundled-template]');
+    const elements = new Set([document.scrollingElement, frame?.contentDocument?.scrollingElement]);
+    for (let el = mockEl; el; el = el.parentElement) elements.add(el);
+    return [...elements].filter(Boolean).map(el => ({ el, x: el.scrollLeft, y: el.scrollTop }));
+  }
+  function finishDeleteDialog(accepted) {
+    const request = deleteDialogRequest;
+    if (!request) return;
+    deleteDialogRequest = null;
+    $('#editorDeleteConfirmBtn').disabled = true;
+    if (deleteDialog.open) deleteDialog.close();
+    if (request.opener?.isConnected && request.opener.getClientRects().length) {
+      request.opener.focus({ preventScroll: true });
+    }
+    for (const { el, x, y } of request.viewport) {
+      if (el.isConnected && (el.scrollLeft !== x || el.scrollTop !== y)) {
+        el.scrollTo({ left: x, top: y, behavior: 'instant' });
+      }
+    }
+    request.resolve(accepted);
+  }
+  function showDeleteDialog({ title, description = '', objectType = '', target = '', note = '', action = 'Hapus', notice = false, returnFocus = document.activeElement }) {
+    if (!deleteDialog || deleteDialog.open || deleteDialogRequest) return Promise.resolve(false);
+    $('#editorDeleteTitle').textContent = title;
+    const descriptionEl = $('#editorDeleteDescription');
+    descriptionEl.replaceChildren();
+    if (objectType) {
+      if (target) {
+        const name = document.createElement('strong');
+        name.textContent = target;
+        descriptionEl.append(document.createTextNode(objectType + ' “'), name, document.createTextNode('”'));
+      } else descriptionEl.append(document.createTextNode(objectType + ' ini'));
+      descriptionEl.append(document.createTextNode(description));
+    } else descriptionEl.textContent = description;
+    const noteEl = $('#editorDeleteNote');
+    noteEl.textContent = note;
+    noteEl.hidden = !note;
+    deleteDialog.setAttribute('aria-describedby', note ? 'editorDeleteDescription editorDeleteNote' : 'editorDeleteDescription');
+    deleteDialog.querySelector('.editor-dialog-warning-icon').toggleAttribute('hidden', !notice);
+    deleteDialog.querySelector('.editor-delete-dialog-icon > svg:not(.editor-dialog-warning-icon)')?.toggleAttribute('hidden', notice);
+    $('#editorDeleteCancelBtn').hidden = notice;
+    const confirm = $('#editorDeleteConfirmBtn');
+    confirm.textContent = notice ? 'Tutup' : action;
+    confirm.classList.toggle('is-notice', notice);
+    confirm.disabled = false;
+    deleteDialog.classList.toggle('is-notice', notice);
+    return new Promise(resolve => {
+      deleteDialogRequest = { resolve, opener: returnFocus, viewport: captureDeleteDialogViewport() };
+      deleteDialog.showModal();
+      (notice ? confirm : $('#editorDeleteCancelBtn')).focus({ preventScroll: true });
+    });
+  }
+  $('#editorDeleteCancelBtn')?.addEventListener('click', () => finishDeleteDialog(false));
+  $('#editorDeleteConfirmBtn')?.addEventListener('click', () => finishDeleteDialog(true));
+  deleteDialog?.addEventListener('cancel', event => {
+    event.preventDefault();
+    finishDeleteDialog(false);
+  });
+  deleteDialog?.addEventListener('close', () => {
+    if (!deleteDialog.open && deleteDialogRequest) finishDeleteDialog(false);
+  });
+  function manualDeletionAvailable() {
+    return state.templateReady && !isAiGeneratedProject() && $('#generatorFlow').classList.contains('stage-edit');
+  }
+  function updateDeleteActions(element) {
+    const actions = $('#canvasDeleteActions');
+    if (!actions) return;
+    const root = selectedCanvasRoot || mockEl;
+    const enabled = manualDeletionAvailable() && element && UIGEditorDeletion.kind(element, root);
+    actions.hidden = !enabled;
+    if (!enabled) return;
+    actions.querySelector('[data-delete-target="element"]').hidden = ['card', 'section'].includes(enabled);
+    for (const type of ['card', 'section']) {
+      actions.querySelector('[data-delete-target="' + type + '"]').hidden = !UIGEditorDeletion.targetFor(element, root, type);
+    }
+  }
+  function deletionFitsHistory() {
+    // Two snapshots must fit the session history budget. Refuse very large
+    // designs before changing the DOM so deletion always remains undoable.
+    const frame = mockEl.querySelector('iframe[data-bundled-template]');
+    const root = frame?.contentDocument?.body || mockEl;
+    const pendingPages = { ...(state.customPages || {}), [state.currentPage]: cleanCanvasMarkup(root) };
+    if (JSON.stringify({ ...editorDesign(), customPages: pendingPages }).length <= 2500000) return true;
+    void showDeleteDialog({ title: 'Penghapusan tidak tersedia', description: 'Ukuran desain melebihi batas riwayat sesi. Penghapusan dihentikan agar perubahan tetap dapat dibatalkan.', notice: true });
+    return false;
+  }
+  $('#canvasDeleteActions').addEventListener('click', async event => {
+    const button = event.target.closest('[data-delete-target]');
+    if (!button || !manualDeletionAvailable() || !selectedCanvasElement) return;
+    const root = selectedCanvasRoot || mockEl;
+    const target = UIGEditorDeletion.targetFor(selectedCanvasElement, root, button.dataset.deleteTarget);
+    if (!target || !deletionFitsHistory()) return;
+    const kind = UIGEditorDeletion.kind(target, root);
+    const title = target.querySelector('h1,h2,h3,h4,h5,h6')?.textContent.trim();
+    if (['section', 'card'].includes(kind)) {
+      const label = kind === 'section' ? 'bagian' : 'kartu';
+      const accepted = await showDeleteDialog({
+        title: 'Hapus ' + label + '?',
+        objectType: kind === 'section' ? 'Bagian' : 'Kartu',
+        target: title || '',
+        description: kind === 'section' ? ' beserta seluruh elemen di dalamnya akan dihapus dari desain.' : ' beserta seluruh isinya akan dihapus dari desain.',
+        note: 'Anda dapat mengembalikannya dengan Undo selama sesi pengeditan.',
+        action: 'Hapus ' + label,
+        returnFocus: button
+      });
+      if (!accepted || !manualDeletionAvailable() || !root.contains(target)) return;
+    }
+    selectCanvasElement(null, root);
+    if (UIGEditorDeletion.remove(target, root)) persistCanvasPage();
+  });
+  function templateDeletionFiles() {
+    const template = TEMPLATES[state.type];
+    if (!template?.bundle || !template.pageFiles) return Object.fromEntries((template?.pages || []).map(name => [name, new URL('/__uig_pages__/' + encodeURIComponent(name), location.origin).href]));
+    const base = new URL('/assets/template-sites/' + template.bundle + '/', location.origin);
+    return Object.fromEntries(Object.entries(template.pageFiles).map(([name, path]) => [name, new URL(path, base).href]));
+  }
+  function applyDeletedTemplatePages(doc, pageName = state.currentPage, parsed = false) {
+    if (!state.templateReady || isAiGeneratedProject()) return;
+    const pages = currentPrototypePages();
+    const removed = state.application?.deletedTemplatePages || [];
+    if (!removed.length) return;
+    const files = templateDeletionFiles();
+    const base = parsed || !doc.URL || doc.URL === 'about:blank' ? (files[pageName] || location.href) : doc.URL;
+    const root = doc.body || doc;
+    UIGEditorDeletion.pruneLinks(root, files, base, removed);
+    // For templates whose pages are sections of one document, remove only
+    // an explicitly identified section, never a shared container.
+    const currentFile = files[pageName];
+    for (const page of removed) {
+      if (!files[page] || !currentFile) continue;
+      const url = new URL(files[page]), current = new URL(currentFile);
+      if (url.pathname !== current.pathname || url.search !== current.search || !/^#[\w-]+$/.test(url.hash)) continue;
+      const node = root.querySelector('#' + CSS.escape(url.hash.slice(1)));
+      const currentNode = current.hash ? root.querySelector('#' + CSS.escape(current.hash.slice(1))) : null;
+      if (node?.matches('section,article') && !node.contains(currentNode)) node.remove();
+    }
+  }
+  async function deleteTemplatePage(page, returnFocus) {
+    if (!manualDeletionAvailable() || !UIGEditorDeletion.canDeletePage(currentPrototypePages(), page) || !deletionFitsHistory()) return;
+    const files = templateDeletionFiles();
+    const frame = mockEl.querySelector('iframe[data-bundled-template]');
+    const root = frame?.contentDocument?.body || mockEl;
+    const base = frame?.contentDocument?.URL || location.href;
+    const uncertain = [...root.querySelectorAll('a[href]')].filter(link => {
+      if (UIGEditorDeletion.pageTarget(link, files, base)) return false;
+      if (link.textContent.trim().toLocaleLowerCase('id') !== page.toLocaleLowerCase('id')) return false;
+      try { return new URL(link.getAttribute('href'), base).origin === location.origin; } catch { return false; }
+    }).length;
+    const warning = uncertain ? ' Ada ' + uncertain + ' tautan dengan tujuan yang belum dapat dipastikan. Periksa tautan tersebut setelah penghapusan.' : '';
+    if (!await showDeleteDialog({
+      title: 'Hapus halaman?',
+      objectType: 'Halaman',
+      description: ' beserta seluruh isinya akan dihapus dari proyek.',
+      note: 'Anda dapat mengembalikannya dengan Undo selama sesi pengeditan.' + warning,
+      action: 'Hapus halaman',
+      target: page,
+      returnFocus
+    })) return;
+    if (!manualDeletionAvailable() || !UIGEditorDeletion.canDeletePage(currentPrototypePages(), page)) return;
+    // Capture the currently mounted canvas before changing the page list.
+    const previous = editorHistorySuspended;
+    editorHistorySuspended = true;
+    try { persistCanvasPage(); } finally { editorHistorySuspended = previous; }
+    const pages = currentPrototypePages().filter(name => name !== page);
+    state.templatePages = [...pages];
+    state.application = { ...(state.application || { generationMode: 'template' }), pages: [...pages],
+      deletedTemplatePages: [...new Set([...(state.application?.deletedTemplatePages || []), page])] };
+    if (state.customPages) delete state.customPages[page];
+    if (state.currentPage === page) state.currentPage = pages[0];
+    // Update already edited pages as well as the live preview. Parsing does
+    // not execute template scripts or change the original template files.
+    for (const [name, markup] of Object.entries(state.customPages || {})) {
+      if (typeof markup !== 'string') continue;
+      const bundled = markup.startsWith(bundledCanvasEditPrefix);
+      const html = bundled ? markup.slice(bundledCanvasEditPrefix.length) : markup;
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      applyDeletedTemplatePages(doc, name, true);
+      state.customPages[name] = (bundled ? bundledCanvasEditPrefix : '') + doc.body.innerHTML;
+    }
+    renderMockup(true);
+    saveDraft();
+  }
+  $('#prototypePages').addEventListener('click', event => {
+    const button = event.target.closest('[data-delete-page]');
+    if (!button) return;
+    event.preventDefault(); event.stopPropagation();
+    deleteTemplatePage(button.dataset.deletePage, button.closest('details')?.querySelector('summary'));
+    button.closest('details')?.removeAttribute('open');
+  });
+  function bindDeletedPageNavigation(doc) {
+    if (!state.application?.deletedTemplatePages?.length) return;
+    if (doc.__uigDeletedPageNavigation) return;
+    doc.__uigDeletedPageNavigation = true;
+    // Pendopo's React mount is detached for manual editing. Restore its
+    // mobile navigation using the remaining project pages.
+    let mobileMenu = null;
+    if (state.type === 'pendoporasa') {
+      const nav = doc.querySelector('nav[aria-label="Navigasi Utama"]');
+      if (nav) {
+        mobileMenu = doc.createElement('div');
+        mobileMenu.dataset.uigEditorUi = 'deleted-page-menu';
+        mobileMenu.className = 'md:hidden bg-[#2B1E17] px-4 py-3 space-y-1';
+        mobileMenu.hidden = true;
+        currentPrototypePages().forEach(page => {
+          const link = doc.createElement('a');
+          link.href = '#'; link.dataset.prototypePage = page; link.textContent = page;
+          link.className = 'block px-3 py-2.5 rounded text-sm font-medium text-[#F5F5F5]';
+          mobileMenu.appendChild(link);
+        });
+        nav.appendChild(mobileMenu);
+      }
+    }
+    doc.addEventListener('click', event => {
+      if ($('#generatorFlow').classList.contains('stage-edit')) return;
+      const toggle = event.target.closest('button[aria-label*="menu navigasi"]');
+      if (toggle && mobileMenu) {
+        event.preventDefault(); event.stopPropagation();
+        mobileMenu.hidden = !mobileMenu.hidden;
+        toggle.setAttribute('aria-expanded', String(!mobileMenu.hidden));
+        toggle.setAttribute('aria-label', mobileMenu.hidden ? 'Buka menu navigasi' : 'Tutup menu navigasi');
+        return;
+      }
+      const link = event.target.closest('a[href],[data-proto-goto],[data-prototype-page]');
+      if (!link) return;
+      const target = UIGEditorDeletion.pageTarget(link, templateDeletionFiles(), doc.URL);
+      if (!target || !currentPrototypePages().includes(target)) return;
+      event.preventDefault(); event.stopPropagation();
+      if (target === state.currentPage) { if (mobileMenu) mobileMenu.hidden = true; return; }
+      persistCanvasNavigation(); state.currentPage = target; saveDraft(); renderMockup(true);
+    }, true);
+  }
   function prepareCanvasEditing(root) {
+    if (state.templateReady && !isAiGeneratedProject()) UIGEditorDeletion.attachCardBalance(root);
+    // Assign identities before the first snapshot so a moved node retains
+    // its identity even when Undo restores its original parent.
+    if (state.templateReady && !isAiGeneratedProject() && window.UIGHybridLayout) {
+      root.querySelectorAll('section,main > header,main > footer,article,.mk-card,.mk-prod,.mk-post,.mk-work,[data-card],.card,[class*="product-card"],[class*="post-card"],h1,h2,h3,h4,h5,h6,p,img,.mk-img,button,a,li')
+        .forEach(el => { if (UIGHybridLayout.kind(el)) ensureEditorIdentity(el); });
+    }
     root.querySelectorAll(canvasTextSelector).forEach(el => {
+      if (el.closest('[data-uig-editor-ui]')) return;
       const canEditNestedHeading = el.matches('h1,h2,h3,h4,h5,h6,p');
       if ((canEditNestedHeading || !el.children.length) && el.textContent.trim()) { el.contentEditable = 'true'; el.spellcheck = true; }
     });
@@ -1472,64 +2169,63 @@
       el.dataset.canvasDraggable = 'true';
     });
     if (!canvasBaselines.has(root)) canvasBaselines.set(root, cleanCanvasMarkup(root));
+    if (!canvasLayouts.has(root) && window.UIGHybridLayout) {
+      canvasLayouts.set(root, UIGHybridLayout.attach(root, {
+        enabled: () => state.templateReady && !isAiGeneratedProject() && $('#generatorFlow').classList.contains('stage-edit'),
+        identify: el => ensureEditorIdentity(el),
+        select: el => selectCanvasElement(el, root),
+        commit: el => {
+          UIGEditorDeletion.markManualCardLayout(el);
+          selectCanvasElement(el, root); persistCanvasPage();
+        }
+      }));
+    }
     if (root.__uigenesisCanvasEditor) return;
     const documentRef = root.ownerDocument;
+    if (documentRef !== document) {
+      documentRef.addEventListener('wheel', cancelPendingEditorViewport, { passive: true, capture: true });
+      documentRef.addEventListener('touchstart', cancelPendingEditorViewport, { passive: true, capture: true });
+    }
     if (documentRef?.head && !documentRef.getElementById('uigenesisCanvasEditStyles')) {
       const style = documentRef.createElement('style');
       style.id = 'uigenesisCanvasEditStyles';
       style.textContent = '.canvas-selected-element{outline:2px solid #6d4aff!important;outline-offset:2px;cursor:grab!important}[data-canvas-draggable=true]{cursor:grab;touch-action:pan-y}[data-canvas-dragging=true]{z-index:2;opacity:.82;cursor:grabbing!important;box-shadow:0 12px 32px #17152230}';
       documentRef.head.appendChild(style);
     }
-    root.addEventListener('click', event => {
+    const selectFromClick = event => {
       if (!$('#generatorFlow').classList.contains('stage-edit')) return;
-      if (suppressCanvasClick) { suppressCanvasClick = false; event.preventDefault(); event.stopImmediatePropagation(); return; }
-      const element = event.target.closest(`${canvasMovableSelector},section,header,nav`);
+      const target = event.target;
+      if (!root.contains(target) || target.closest('[data-uig-editor-ui]')) return;
+      // Template actions (including inline onclick and hash navigation) must
+      // not run while a user is selecting an editable element.
+      if (state.templateReady && !isAiGeneratedProject()) {
+        if (target.closest('a,button,form,[role=button]')) event.preventDefault();
+        event.stopPropagation();
+      }
+      const photo = (event.detail ? canvasImageAt(target, root, event.clientX, event.clientY) : null) || canvasPhotoAt(target, root);
+      // Lantera's mast and open canvas are transparent divs over the body.
+      // Selecting their background must replace any previously selected section.
+      const canvasBody = state.templateReady && state.type === 'lantera'
+        && root === root.ownerDocument.body ? root : null;
+      const element = photo || (UIGHybridLayout.kind(target) ? target : null)
+        || target.closest(`${canvasMovableSelector},article,[data-card],section,header,nav`) || canvasBody;
       if (!element) return;
       selectCanvasElement(element, root);
+      if (element.tagName === 'IMG' || photo === element) {
+        // Image selection must not invoke the template's own click handlers.
+        event.preventDefault();
+        event.stopPropagation();
+      }
       if (event.target.closest('a,button')) event.preventDefault();
-    }, true);
-    root.addEventListener('pointerdown', event => {
-      if (!$('#generatorFlow').classList.contains('stage-edit') || event.button !== 0 || event.pointerType === 'touch') return;
-      const target = event.target.nodeType === Node.TEXT_NODE ? event.target.parentElement : event.target;
-      const card = target.closest(canvasMovableSelector) || target.closest('[data-canvas-draggable="true"]');
-      if (!card || target.closest('input,textarea,select')) return;
-      try { event.target.setPointerCapture?.(event.pointerId); } catch (_) { /* pointer capture is optional */ }
-      canvasPointerDrag = {
-        card, root, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
-        startTransform: card.style.transform || '',
-        moved: false,
-      };
-    }, true);
-    root.addEventListener('pointermove', event => {
-      const drag = canvasPointerDrag;
-      if (!drag || drag.root !== root || drag.pointerId !== event.pointerId) return;
-      const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY;
-      if (!drag.moved && Math.hypot(dx, dy) < 5) return;
-      drag.moved = true;
-      event.preventDefault();
-      drag.card.dataset.canvasDragging = 'true';
-      const zoom = Number.parseFloat(drag.card.ownerDocument.defaultView.getComputedStyle(drag.card).zoom) || 1;
-      drag.card.style.transform = `translate(${dx / zoom}px, ${dy / zoom}px) ${drag.startTransform}`.trim();
-      updateAlignmentGuides(drag, dx, dy, zoom);
-    }, true);
-    const endCanvasPointerDrag = event => {
-      const drag = canvasPointerDrag;
-      if (!drag || drag.root !== root || drag.pointerId !== event.pointerId) return;
-      canvasPointerDrag = null;
-      delete drag.card.dataset.canvasDragging;
-      hideAlignmentGuides(root);
-      if (!drag.moved) return;
-      suppressCanvasClick = true;
-      selectCanvasElement(drag.card, root);
-      persistCanvasPage();
-      setTimeout(() => { suppressCanvasClick = false; }, 0);
     };
-    root.addEventListener('pointerup', endCanvasPointerDrag, true);
-    root.addEventListener('pointercancel', endCanvasPointerDrag, true);
+    if (state.templateReady && !isAiGeneratedProject()) observeCanvasSelection(root);
+    documentRef.addEventListener('click', selectFromClick, true);
     root.addEventListener('input', () => {
       if (selectedCanvasElement && root.contains(selectedCanvasElement)) updateCanvasInspector(selectedCanvasElement);
+      groupEditorInput('canvas-content:' + (ensureEditorIdentity(selectedCanvasElement) || state.currentPage));
       persistCanvasPage();
     });
+    root.addEventListener('keydown', event => editorHistoryShortcut(event, true));
     root.__uigenesisCanvasEditor = true;
   }
   canvasTextInput.addEventListener('input', () => {
@@ -1547,12 +2243,18 @@
   });
   $('#canvasFillColorInput').addEventListener('input', event => {
     if (!selectedCanvasElement) return;
+    if (selectedCanvasElement === selectedCanvasElement.ownerDocument.body && state.templateReady && state.type === 'lantera') {
+      // Body attributes are outside the saved canvas markup. Store the page
+      // background in the existing global color state so drafts restore it.
+      setColor('background', event.target.value, 'picker');
+      updateCanvasInspector(selectedCanvasElement);
+      return;
+    }
     selectedCanvasElement.style.backgroundColor = event.target.value; updateCanvasInspector(selectedCanvasElement); persistCanvasPage();
   });
   $('#canvasImageSourceInput').addEventListener('input', event => {
     if (!selectedCanvasElement) return;
-    if (selectedCanvasElement.tagName === 'IMG') selectedCanvasElement.src = event.target.value;
-    else if (isCanvasPhotoBlock(selectedCanvasElement)) selectedCanvasElement.style.backgroundImage = event.target.value ? `url("${event.target.value.replace(/["\\]/g, '')}")` : '';
+    setCanvasImageSource(selectedCanvasElement, event.target.value);
     canvasHtmlInput.value = selectedCanvasElement.outerHTML; persistCanvasPage();
   });
   $('#canvasImageFileInput').addEventListener('change', event => {
@@ -1563,14 +2265,17 @@
     if (file.size > 4 * 1024 * 1024) { toast('Ukuran gambar maksimal 4 MB.', 'error'); return; }
     const target = selectedCanvasElement;
     const targetRoot = selectedCanvasRoot;
-    if (!target?.isConnected) { toast('Pilih elemen gambar pada mockup terlebih dahulu.', 'error'); return; }
+    const targetIsCurrent = () => {
+      const frame = mockEl.querySelector('iframe[data-bundled-template], iframe[data-ai-code-page]');
+      return $('#generatorFlow').classList.contains('stage-edit') && target?.isConnected
+        && (frame ? frame.contentDocument?.body?.contains(target) : mockEl.contains(target));
+    };
+    if (!targetIsCurrent()) { toast('Pilih elemen gambar pada mockup terlebih dahulu.', 'error'); return; }
     void (async () => {
       try {
         const source = await uploadUserImage(file);
-        if (!target.isConnected) { toast('Elemen gambar sudah berubah. Pilih lagi lalu unggah gambarnya.', 'error'); return; }
-        if (target.tagName === 'IMG') target.src = source;
-        else if (isCanvasPhotoBlock(target)) target.style.backgroundImage = `url("${source}")`;
-        else { toast('Pilih elemen gambar pada mockup terlebih dahulu.', 'error'); return; }
+        if (!targetIsCurrent()) { toast('Elemen gambar sudah berubah. Pilih lagi lalu unggah gambarnya.', 'error'); return; }
+        if (!setCanvasImageSource(target, source)) { toast('Pilih elemen gambar pada mockup terlebih dahulu.', 'error'); return; }
         selectedCanvasElement = target;
         selectedCanvasRoot = targetRoot;
         $('#canvasImageSourceInput').value = '';
@@ -1581,19 +2286,29 @@
     })();
   });
   $('#applyCanvasHtmlBtn').addEventListener('click', () => {
-    if (!selectedCanvasElement) return;
+    if (!selectedCanvasElement || selectedCanvasElement === selectedCanvasElement.ownerDocument.body) return;
     const replacement = safeCanvasElement(canvasHtmlInput.value, selectedCanvasElement.ownerDocument);
     if (!replacement) { toast('HTML tidak valid. Masukkan satu elemen utama.', 'error'); return; }
+    const identity = ensureEditorIdentity(selectedCanvasElement);
+    if (identity) replacement.setAttribute('data-uig-editor-id', identity);
     selectedCanvasElement.replaceWith(replacement);
     const root = selectedCanvasRoot || mockEl;
     prepareCanvasEditing(root); selectCanvasElement(replacement, root); persistCanvasPage();
   });
   $('#clearCanvasSelectionBtn').addEventListener('click', () => selectCanvasElement(null, mockEl));
+  $('#canvasParentActions')?.addEventListener('click', event => {
+    const button = event.target.closest('[data-select-parent]');
+    if (!button || !selectedCanvasElement || !manualDeletionAvailable()) return;
+    const root = selectedCanvasRoot || mockEl;
+    const parent = UIGEditorDeletion.targetFor(selectedCanvasElement, root, button.dataset.selectParent);
+    if (parent) selectCanvasElement(parent, root);
+  });
   const categoryPalettes = {
     commerce: [2, 1, 5, 0], productivity: [0, 7, 6, 2], education: [4, 0, 3, 2], wellness: [3, 2, 0, 1],
     food: [1, 3, 5, 4], portfolio: [7, 4, 0, 6], content: [4, 5, 0, 3]
   };
-  const stylePalettes = { modern: [0, 2, 7], playful: [4, 5, 0], elegant: [7, 6, 4], natural: [3, 1, 2], minimal: [7, 0, 2] };
+  // Keep the first three indices stable for previously saved drafts.
+  const stylePalettes = { modern: [0, 2, 7, 8, 9], playful: [4, 5, 0, 8, 9], elegant: [7, 6, 4, 8, 9], natural: [3, 1, 2, 8, 9], minimal: [7, 0, 2, 8, 9] };
   const stylePaletteNotes = {
     modern: 'warna tegas dan bersih dengan aksen seimbang',
     playful: 'warna lebih cerah dan ekspresif, tetap dipadukan dengan latar lembut',
@@ -1628,20 +2343,65 @@
       { name: 'Laut Minimal', colors: { primary: '#496673', secondary: '#b7c1c3', accent: '#b39b80', background: '#f6f7f7', text: '#2b3438' } }
     ]
   };
-  function paletteForStyle(style, index) {
+  const extraStyleThemes = {
+    modern: [
+      { name: 'Biru Kobalt', colors: { primary:'#2855a5', secondary:'#849cce', accent:'#e49b45', background:'#edf2fc', text:'#192a48' } },
+      { name: 'Terakota Kota', colors: { primary:'#a54e36', secondary:'#cf9174', accent:'#356c68', background:'#f4e5d8', text:'#392721' } }
+    ],
+    playful: [
+      { name:'Jeruk Tropis', colors:{primary:'#c44b24',secondary:'#f7aa41',accent:'#287d73',background:'#fff0cc',text:'#422917'} },
+      { name:'Permen Langit', colors:{primary:'#5754b8',secondary:'#8db9e9',accent:'#d44e83',background:'#e7e7ff',text:'#27244b'} }
+    ],
+    elegant: [
+      { name:'Hijau Zamrud', colors:{primary:'#276353',secondary:'#8caa91',accent:'#b99155',background:'#e7eee5',text:'#23362d'} },
+      { name:'Anggur Senja', colors:{primary:'#a86d88',secondary:'#c29ca9',accent:'#d0ad76',background:'#342431',text:'#f5e8ed'} }
+    ],
+    natural: [
+      { name:'Tanah Liat', colors:{primary:'#98543b',secondary:'#c99570',accent:'#62764c',background:'#efdfc9',text:'#38271e'} },
+      { name:'Rawa Teduh', colors:{primary:'#40766a',secondary:'#7aa68e',accent:'#bb8c55',background:'#dcebe1',text:'#203b32'} }
+    ],
+    minimal: [
+      { name:'Arang Dingin', colors:{primary:'#566575',secondary:'#95a2af',accent:'#647c91',background:'#e4eaf0',text:'#222d38'} },
+      { name:'Pasir Hangat', colors:{primary:'#75604e',secondary:'#aa9681',accent:'#876f62',background:'#eee2d1',text:'#302820'} }
+    ]
+  };
+  function legacyPaletteForStyle(style, index) {
     const indexes = stylePalettes[style] || stylePalettes.modern;
     const position = indexes.indexOf(index);
-    return stylePaletteThemes[style]?.[position] || PRESETS[index];
+    return [...(stylePaletteThemes[style] || stylePaletteThemes.modern), ...(extraStyleThemes[style] || extraStyleThemes.modern)][position] || PRESETS[index];
+  }
+  const refinedColors = {
+    modern: {
+      2: {primary:'#275781',secondary:'#8fb9d7',accent:'#d48b47',background:'#dcebf5',text:'#183348'},
+      7: {primary:'#4a5158',secondary:'#a0a3a1',accent:'#b17d62',background:'#e8e4dc',text:'#292d30'}
+    },
+    minimal: {
+      0: {primary:'#51665e',secondary:'#a7b5a5',accent:'#a47e69',background:'#e5e9dd',text:'#2c332f'},
+      2: {primary:'#496673',secondary:'#a2b8c5',accent:'#a99077',background:'#dce8ef',text:'#25343d'}
+    }
+  };
+  function paletteForStyle(style, index) {
+    const palette = legacyPaletteForStyle(style, index);
+    const colors = refinedColors[style]?.[index];
+    return colors ? { ...palette, colors } : palette;
   }
   const paletteOverrideKey = (style, index) => `${style}:${index}`;
   function paletteSwatches(palette) {
-    return `<span class="recommendation-swatches tw:grid tw:grid-cols-5 tw:overflow-hidden tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--line)]">${COLOR_ROLES.map(role => {
+    return `<span class="palette-strip" aria-hidden="true">${COLOR_ROLES.map(role => `<i style="background:${palette.colors[role.key]}"></i>`).join('')}</span><small class="palette-context-note" hidden></small>`;
+  }
+  function paletteDetails(palette) {
+    return `<details class="palette-details"><summary><span class="detail-open-label">Lihat detail warna</span><span class="detail-close-label">Tutup detail warna</span></summary><span class="palette-color-legend">${COLOR_ROLES.map(role => {
       const color = palette.colors[role.key];
-      const ink = Color.luminance(color) > 0.2 ? '#302e2b' : '#ffffff';
-      return `<i class="tw:grid tw:h-[72px] tw:min-w-0 tw:content-end tw:gap-[3px] tw:p-1.5 tw:text-[var(--swatch-ink)] tw:not-italic tw:[&_small]:overflow-hidden tw:[&_small]:text-ellipsis tw:[&_small]:whitespace-nowrap tw:[&_small]:text-[8px] tw:[&_b]:overflow-hidden tw:[&_b]:text-ellipsis tw:[&_b]:whitespace-nowrap tw:[&_b]:text-[8px]" style="--swatch:${color};--swatch-ink:${ink};background:var(--swatch)"><small>${role.label}</small><b>${color}</b></i>`;
-    }).join('')}</span>`;
+      return `<span class="palette-color-label"><i aria-hidden="true" style="background:${color}"></i><span><small>${role.label}</small><b>${color.toUpperCase()}</b></span></span>`;
+    }).join('')}</span></details>`;
+  }
+  function paletteContext(colors) {
+    // Text and Background have a defined shared role in the palette.
+    // Other component pairings depend on the actual rendered design.
+    return PaletteSystem.checks(colors)[0].pass ? '' : 'Teks mungkin sulit dibaca pada latar ini.';
   }
   let communityPaletteDraft = null, communityPaletteEditIndex = null, communityActiveRole = 'primary';
+  let communityDismissed = null;
   function getSelectedPalette() {
     const style = $('#appStyle').value;
     const key = paletteOverrideKey(style, selectedPalette);
@@ -1658,11 +2418,12 @@
       const key = paletteOverrideKey(style, index);
       const palette = communityPaletteOverrides[key] || paletteForStyle(style, index);
       const sourceName = communityPaletteOverrides[key] ? 'Palet kustom' : i === 0 ? 'Pilihan yang disarankan' : `Gaya ${styleName}`;
-      return `<article class="community-palette-item tw:grid tw:min-w-0 tw:content-start tw:gap-2">
+      return `<article class="palette-card-shell community-palette-item tw:grid tw:min-w-0 tw:content-start tw:gap-2">
         <button type="button" class="recommendation-card community-palette-card tw:grid tw:w-full tw:min-w-0 tw:content-start tw:gap-4 tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:p-4 tw:text-left tw:text-[var(--ink)] tw:transition tw:cursor-pointer tw:bg-[color-mix(in_srgb,var(--card)_90%,var(--brand)_3%)]" data-community-palette="${index}" aria-pressed="false">
           <span class="recommendation-heading tw:flex tw:items-center tw:justify-between tw:gap-2 tw:[&_b]:text-sm tw:[&_small]:mt-1 tw:[&_small]:block tw:[&_small]:text-[11px] tw:[&_small]:text-[var(--muted)]"><span><b>${escapeHtml(palette.name)}</b><small>${sourceName}</small></span><span class="recommendation-choice tw:flex-none tw:rounded-full tw:bg-[var(--surface)] tw:px-2 tw:py-1.5 tw:text-[10px] tw:font-bold tw:text-[var(--muted)]">Pilih palet</span></span>
           ${paletteSwatches(palette)}
         </button>
+        ${paletteDetails(palette)}
         <button type="button" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--primary-soft)] tw:px-3 tw:py-[7px] tw:text-[13px] tw:font-bold tw:text-[var(--text-primary)] tw:cursor-pointer tw:whitespace-nowrap tw:transition hover:tw:border-[var(--primary)] hover:tw:bg-[var(--primary-soft)] community-palette-edit tw:justify-self-start" data-edit-community-palette="${index}">Edit palet ini</button>
       </article>`;
     }).join('');
@@ -1672,7 +2433,8 @@
     if (!palette) return;
     const role = COLOR_ROLES.find(item => item.key === communityActiveRole) || COLOR_ROLES[0];
     const style = $('#appStyle').value;
-    const options = [...new Map((stylePaletteThemes[style] || stylePaletteThemes.modern).map(preset => [preset.colors[role.key].toLowerCase(), { color: preset.colors[role.key], name: preset.name }])).values()];
+    const themes = (stylePalettes[style] || stylePalettes.modern).map(index => paletteForStyle(style, index));
+    const options = [...new Map(themes.map(preset => [preset.colors[role.key].toLowerCase(), { color: preset.colors[role.key], name: preset.name }])).values()];
     const editor = $('#communityPaletteEditor');
     editor.hidden = false;
     editor.innerHTML = `
@@ -1680,12 +2442,26 @@
       <div class="palette-role-grid tw:grid tw:grid-cols-5 tw:gap-2 tw:max-[640px]:grid-cols-2">${COLOR_ROLES.map(item => `<button type="button" class="palette-role-choice tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:cursor-pointer tw:rounded-[11px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-white tw:p-2.5 tw:text-left tw:text-[var(--ink)] ${item.key === role.key ? 'active' : ''}" data-palette-role="${item.key}" aria-pressed="${item.key === role.key}"><i class="tw:size-[30px] tw:shrink-0 tw:rounded-lg tw:border tw:border-solid tw:border-black/10" style="background:${palette.colors[item.key]}"></i><span class="tw:grid tw:min-w-0 tw:gap-[3px]"><b class="tw:text-[11px]">${item.label}</b><small class="tw:text-[9px] tw:text-[var(--muted)]">${palette.colors[item.key].toUpperCase()}</small></span>${item.key === role.key ? '<strong class="tw:ml-auto tw:text-[9px] tw:text-[var(--brand)]">Dipilih</strong>' : ''}</button>`).join('')}</div>
       <div class="palette-color-pool tw:mt-3.5 tw:rounded-xl tw:bg-[var(--background)] tw:p-3.5"><div class="palette-color-pool-head tw:mb-2.5 tw:flex tw:items-center tw:justify-between tw:gap-2.5"><b class="tw:text-xs">Warna pengganti untuk ${role.label}</b><span class="muted">Pilih salah satu warna</span></div><div class="palette-color-options tw:flex tw:flex-wrap tw:gap-2">${options.map(option => `<button type="button" class="palette-color-option tw:grid tw:grid-cols-[22px_auto] tw:items-center tw:gap-[7px] tw:cursor-pointer tw:rounded-[9px] tw:border tw:border-solid tw:border-[var(--line)] tw:bg-white tw:px-2 tw:py-1.5 tw:text-[var(--ink)] ${option.color.toLowerCase() === palette.colors[role.key].toLowerCase() ? 'active' : ''}" data-palette-color="${option.color}" title="${escapeHtml(option.name)} — ${option.color}" aria-label="Gunakan ${option.color} dari palet ${escapeHtml(option.name)}"><i class="tw:size-[22px] tw:rounded-md tw:border tw:border-solid tw:border-black/10" style="background:${option.color}"></i><span class="tw:text-[10px] tw:font-bold">${option.color.toUpperCase()}</span></button>`).join('')}</div></div>
       <div class="community-editor-actions tw:mt-3.5 tw:flex tw:justify-end tw:gap-2"><button type="button" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:border-[var(--line)] tw:bg-white tw:text-[var(--ink)] hover:tw:border-[var(--primary)] hover:tw:bg-[var(--primary-soft)]" data-community-edit-cancel>Batal</button><button type="button" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:bg-[var(--brand)] tw:text-[var(--text-primary)] tw:shadow-sm hover:tw:bg-[var(--primary-hover)]" data-community-edit-save>Selesai, gunakan palet</button></div>`;
+    renderPaletteAdvice(editor);
+  }
+  function renderPaletteAdvice(editor) {
+    const c = communityPaletteDraft.colors;
+    const check = PaletteSystem.checks(c)[0];
+    const key = PaletteSystem.roles.map(role => c[role].toLowerCase()).join(':');
+    const suggested = PaletteSystem.suggestForeground(c.text, c.background);
+    const advice = !check.pass && communityDismissed !== key
+      ? `<div class="palette-advice" role="status"><span>Warna teks dapat sulit dibaca pada latar ini. Gunakan warna yang lebih jelas?</span><div><button type="button" data-palette-accept="${suggested}" data-suggest-role="text">Gunakan saran</button><button type="button" data-palette-dismiss>Tetap gunakan warna pilihan</button></div></div>`
+      : '';
+    editor.querySelector('.community-editor-actions').insertAdjacentHTML('beforebegin',
+      `<label class="palette-custom-input">Warna ${COLOR_ROLES.find(r => r.key === communityActiveRole).label} <input type="color" data-palette-custom value="${c[communityActiveRole]}"></label>${advice}`);
   }
   function openCommunityPaletteEditor(index) {
     const style = $('#appStyle').value;
+    if (!$('#generatorFlow').classList.contains('stage-palette') || !(stylePalettes[style] || []).includes(index)) return;
     const key = paletteOverrideKey(style, index);
     communityPaletteEditIndex = index;
-    communityPaletteDraft = JSON.parse(JSON.stringify(communityPaletteOverrides[key] || paletteForStyle(style, index)));
+    communityDismissed = null;
+    communityPaletteDraft = clone(communityPaletteOverrides[key] || paletteForStyle(style, index));
     communityActiveRole = 'primary';
     renderCommunityPaletteEditor();
     $('#communityPaletteEditor').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1703,6 +2479,13 @@
       card.classList.toggle('active', active);
       card.setAttribute('aria-pressed', active);
       card.querySelector('.recommendation-choice').textContent = active ? '✓ Dipilih' : 'Pilih palet';
+    });
+    const selected = getSelectedPalette();
+    $$('#recommendationSection .palette-context-note').forEach(note => {
+      const message = note.closest('.recommendation-card')?.classList.contains('active') && selected?.colors
+        ? paletteContext(selected.colors) : '';
+      note.textContent = message;
+      note.hidden = !message;
     });
   }
   async function showRecommendations() {
@@ -1729,10 +2512,13 @@
     button.disabled = true;
     button.textContent = 'AI sedang membuat palet…';
     aiPaletteChoices = [];
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 50000);
     try {
       const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
       const response = await fetch(button.dataset.endpoint, {
         method: 'POST',
+        signal: controller.signal,
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf || '' },
         body: JSON.stringify({
           style: brief.style,
@@ -1753,43 +2539,40 @@
         throw new Error(result.message || 'Kuota mockup sudah habis.');
       }
       if (!response.ok) throw new Error(result.message || 'AI belum bisa membuat palet.');
-      if (!Array.isArray(result.palettes) || result.palettes.length !== 3) throw new Error('Format palet dari AI tidak valid.');
-      aiPaletteChoices = result.palettes;
+      if (PaletteSystem.uniquePalettes(result.palettes).length !== 3) throw new Error('Format palet dari AI tidak valid.');
+      aiPaletteChoices = PaletteSystem.uniquePalettes(result.palettes);
       state.projectId = result.project_id || state.projectId || null;
       paletteChoices = [0, 1, 2];
       selectedPaletteSource = 'ai';
       Stats.bump('palettes', 1, { app_name: brief.name, category: brief.category, style: brief.style });
       $('#recommendationNote').textContent = generatorMode === 'template'
-        ? `Palet dibuat AI berdasarkan kebutuhan dan diselaraskan dengan template ${TEMPLATES[state.selectedTemplateKey]?.label || 'pilihan Anda'}.`
+        ? `Palet dibuat AI berdasarkan kebutuhan dan diselaraskan dengan template ${state.selectedTemplateKey ? templateCatalogName(state.selectedTemplateKey) : 'pilihan Anda'}.`
         : 'Palet dibuat AI berdasarkan nama aplikasi, kategori, dan gaya desain Anda.';
     } catch (error) {
       aiPaletteChoices = [];
-      const base = categoryPalettes[brief.category] || [0, 2, 1, 3];
-      const preferred = stylePalettes[brief.style] || [];
-      const ordered = [...new Set([...preferred, ...base])];
-      paletteChoices = ordered.slice(0, 3);
-      selectedPaletteSource = 'recommendation';
-      toast(error.message || 'Workers AI tidak tersedia. Palet lokal ditampilkan.');
-      $('#recommendationNote').textContent = `Palet lokal ditampilkan untuk gaya ${$('#appStyle').selectedOptions[0].text}: ${stylePaletteNotes[brief.style] || stylePaletteNotes.modern}.`;
+      paletteChoices = [];
+      selectedPaletteSource = 'community';
+      $('#recommendationNote').textContent = 'Rekomendasi AI belum tersedia. Pilih salah satu palet lokal di galeri UIGenesis.';
     } finally {
+      clearTimeout(timeout);
       button.disabled = false;
       button.innerHTML = originalMarkup;
       $('#recommendationList').removeAttribute('aria-busy');
       $('#builtInPaletteGallery').removeAttribute('aria-busy');
     }
-    selectedPalette = paletteChoices[0];
+    selectedPalette = selectedPaletteSource === 'ai' ? paletteChoices[0] : (stylePalettes[brief.style] || stylePalettes.modern)[0];
     renderPaletteChoices(brief);
     saveDraft();
   }
   function renderPaletteChoices(brief) {
     renderBuiltInPalettes(brief.style);
     $('#recommendationList').innerHTML = paletteChoices.map((index, i) => {
-      const p = selectedPaletteSource === 'ai' ? aiPaletteChoices[index] : paletteForStyle(brief.style, index);
+      const p = aiPaletteChoices.length ? aiPaletteChoices[index] : paletteForStyle(brief.style, index);
       const active = ['ai', 'recommendation'].includes(selectedPaletteSource) && index === selectedPalette;
-      return `<button type="button" class="recommendation-card tw:grid tw:w-full tw:min-w-0 tw:content-start tw:gap-4 tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:p-4 tw:text-left tw:text-[var(--ink)] tw:cursor-pointer tw:transition ${active ? 'active' : ''}" data-recommendation="${index}" aria-pressed="${active}">
-        <span class="recommendation-heading tw:flex tw:items-center tw:justify-between tw:gap-2 tw:[&_b]:text-sm tw:[&_small]:mt-1 tw:[&_small]:block tw:[&_small]:text-[11px] tw:[&_small]:text-[var(--muted)]"><span><b>${p.name}</b><small>${active ? 'Rekomendasi utama' : 'Pilihan alternatif'}</small></span><span class="recommendation-choice tw:flex-none tw:rounded-full tw:bg-[var(--surface)] tw:px-2 tw:py-1.5 tw:text-[10px] tw:font-bold tw:text-[var(--muted)]">${active ? '✓ Dipilih' : 'Pilih palet'}</span></span>
+      return `<article class="palette-card-shell community-palette-item tw:grid tw:min-w-0 tw:content-start tw:gap-2"><button type="button" class="recommendation-card tw:grid tw:w-full tw:min-w-0 tw:content-start tw:gap-4 tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--line)] tw:bg-[var(--card)] tw:p-4 tw:text-left tw:text-[var(--ink)] tw:cursor-pointer tw:transition ${active ? 'active' : ''}" data-recommendation="${index}" aria-pressed="${active}">
+        <span class="recommendation-heading tw:flex tw:items-center tw:justify-between tw:gap-2 tw:[&_b]:text-sm tw:[&_small]:mt-1 tw:[&_small]:block tw:[&_small]:text-[11px] tw:[&_small]:text-[var(--muted)]"><span><b>${escapeHtml(p.name)}</b><small>${active ? 'Rekomendasi utama' : 'Pilihan alternatif'}</small></span><span class="recommendation-choice tw:flex-none tw:rounded-full tw:bg-[var(--surface)] tw:px-2 tw:py-1.5 tw:text-[10px] tw:font-bold tw:text-[var(--muted)]">${active ? '✓ Dipilih' : 'Pilih palet'}</span></span>
         ${paletteSwatches(p)}
-      </button>`;
+      </button>${paletteDetails(p)}</article>`;
     }).join('');
     syncPaletteSelection();
     $('#prepareDesignBtn').disabled = false;
@@ -1802,8 +2585,19 @@
     communityPaletteOverrides = ui?.overrides ? clone(ui.overrides) : {};
     selectedPaletteSource = ui?.source || 'recommendation';
     selectedPalette = ui?.selected ?? null;
+    if (ui && !ui.version) {
+      // Preserve the exact colors referenced by older saved palette indices.
+      for (const index of (stylePalettes[brief.style] || stylePalettes.modern).slice(0, 3)) {
+        const key = paletteOverrideKey(brief.style, index);
+        if (!communityPaletteOverrides[key]) communityPaletteOverrides[key] = clone(legacyPaletteForStyle(brief.style, index));
+      }
+      if (selectedPaletteSource === 'recommendation' && !aiPaletteChoices.length) {
+        selectedPaletteSource = 'community';
+        paletteChoices = [];
+      }
+    }
     if (!['palette', 'design'].includes(payload.flowStep)) return;
-    if (!paletteChoices.length) {
+    if (!paletteChoices.length && selectedPaletteSource !== 'community') {
       paletteChoices = [...(stylePalettes[brief.style] || stylePalettes.modern)];
       selectedPalette = paletteChoices[0];
       selectedPaletteSource = 'recommendation';
@@ -1822,19 +2616,20 @@
     if (state.templatePending && generatorMode === 'template') {
       const brief = briefValues();
       if (!brief.name.trim()) {
-        toast('Isi nama aplikasi terlebih dahulu.', 'error');
+        toast('Isi nama proyek terlebih dahulu.', 'error');
         $('#appNameInput').focus();
         return;
       }
       const templateKey = state.selectedTemplateKey || state.type;
       const wasReady = state.templateReady;
       state.brand = brief.name.trim();
-      state.templatePages = [...(TEMPLATES[templateKey]?.pages || state.templatePages || ['Home'])];
+      state.templatePages = wasReady && state.templatePages?.length
+        ? [...state.templatePages] : [...(TEMPLATES[templateKey]?.pages || ['Home'])];
       state.currentPage = state.templatePages.includes(state.currentPage) ? state.currentPage : state.templatePages[0];
       state.templateReady = true;
       state.templatePending = false;
       state.selectedTemplateKey = templateKey;
-      state.application = { ...(state.application || appBrief), ...brief, name: state.brand, pages: [...state.templatePages], generationMode: 'template', templateKey };
+      state.application = { ...(state.application || appBrief), ...(wasReady ? {} : brief), name: state.brand, pages: [...state.templatePages], generationMode: 'template', templateKey };
       if (!wasReady) { state.customPages = {}; state.customHtml = null; }
       appBrief = { ...state.application };
       generatorMode = 'template';
@@ -1842,7 +2637,8 @@
       renderMockup(true); saveDraft();
       Stats.bump('mockups', 1, { project_id: editingId || null, category: brief.category, style: brief.style, source: 'template' });
       setFlowStep('mockup');
-      toast(`${TEMPLATES[templateKey].label} siap. Anda dapat mengedit halaman dan mengganti palet kapan saja.`);
+      resetTemplateEntryScroll(mockEl);
+      toast(`${templateCatalogName(templateKey)} siap. Anda dapat mengedit halaman dan warna elemen di pratinjau.`);
       return;
     }
     if (!$('#appCategory').value || !$('#appStyle').value || !$$('#pageOptions input:checked').length) {
@@ -1883,6 +2679,20 @@
     const colorButton = e.target.closest('[data-palette-color]');
     if (colorButton && communityPaletteDraft) {
       communityPaletteDraft.colors[communityActiveRole] = colorButton.dataset.paletteColor;
+      communityDismissed = null;
+      renderCommunityPaletteEditor();
+      return;
+    }
+    if (communityPaletteDraft && e.target.closest('[data-palette-accept]')) {
+      const suggestion = e.target.closest('[data-palette-accept]');
+      communityPaletteDraft.colors[suggestion.dataset.suggestRole] = suggestion.dataset.paletteAccept;
+      communityDismissed = null;
+      renderCommunityPaletteEditor();
+      return;
+    }
+    if (communityPaletteDraft && e.target.closest('[data-palette-dismiss]')) {
+      const c = communityPaletteDraft.colors;
+      communityDismissed = PaletteSystem.roles.map(role => c[role].toLowerCase()).join(':');
       renderCommunityPaletteEditor();
       return;
     }
@@ -1903,11 +2713,16 @@
       communityPaletteEditIndex = null;
       $('#communityPaletteEditor').hidden = true;
       $('#communityPaletteEditor').innerHTML = '';
-      renderBuiltInPalettes($('#appStyle').value);
-      syncPaletteSelection();
+      renderPaletteChoices(briefValues());
       saveDraft(true);
       toast('Palet kustom siap digunakan');
     }
+  });
+  $('#communityPaletteEditor').addEventListener('change', e => {
+    if (!e.target.matches('[data-palette-custom]') || !communityPaletteDraft || !PaletteSystem.validHex(e.target.value)) return;
+    communityPaletteDraft.colors[communityActiveRole] = e.target.value;
+    communityDismissed = null;
+    renderCommunityPaletteEditor();
   });
   $('#prepareDesignBtn').addEventListener('click', async () => {
     if (selectedPalette == null) return;
@@ -1918,7 +2733,7 @@
     const paletteKey = paletteOverrideKey(brief.style, selectedPalette);
     const templateKey = generatorMode === 'template' ? state.selectedTemplateKey || appBrief.templateKey : null;
     const source = selectedPaletteSource === 'ai'
-      ? 'ai'
+      ? (palette.customized ? 'custom' : 'ai')
       : selectedPaletteSource === 'community' && communityPaletteOverrides[paletteKey]
         ? 'custom'
         : 'library';
@@ -1947,8 +2762,9 @@
     setFlowStep('design');
   });
   function renderDesignSummary(brief, palette, templateKey) {
-    const category = $('#appCategory').selectedOptions[0].textContent;
-    const style = $('#appStyle').selectedOptions[0].textContent;
+    const labelFor = (selector, value) => [...$(selector).options].find(option => option.value === value)?.textContent || value || 'Belum dipilih';
+    const category = labelFor('#appCategory', brief.category);
+    const style = labelFor('#appStyle', brief.style);
     const list = items => items.length
       ? `<div class="summary-tags tw:flex tw:flex-wrap tw:gap-2">${items.map(item => `<span class="tw:rounded-full tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--primary-soft)] tw:px-3 tw:py-2 tw:text-[13px] tw:leading-[1.35] tw:text-[var(--text-primary)]">${escapeHtml(item)}</span>`).join('')}</div>`
       : '<span class="summary-empty tw:text-sm tw:text-[var(--muted)]">Belum ada pilihan</span>';
@@ -1958,9 +2774,9 @@
         <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Nama aplikasi</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[var(--text-primary)]">${escapeHtml(brief.name)}</strong></section>
         <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Kategori</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[var(--text-primary)]">${escapeHtml(category)}</strong></section>
         <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Gaya desain</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[var(--text-primary)]">${escapeHtml(style)}</strong></section>
-        ${templateKey && TEMPLATES[templateKey] ? `<section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Template acuan</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[var(--text-primary)]">${escapeHtml(TEMPLATES[templateKey].label)}</strong></section>` : ''}
+        ${templateKey && TEMPLATES[templateKey] ? `<section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Template acuan</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[var(--text-primary)]">${escapeHtml(templateCatalogName(templateKey))}</strong></section>` : ''}
         <section class="design-summary-item tw:flex tw:min-h-[88px] tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Struktur situs</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[var(--text-primary)]">${brief.site_structure === 'single_page' ? 'Satu halaman (scroll)' : 'Halaman terpisah'}</strong></section>
-        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Halaman yang dibutuhkan · ${brief.pages.length}</small>${list(brief.pages)}</section>
+        <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">${brief.site_structure === 'single_page' ? 'Bagian' : 'Halaman'} yang dibutuhkan · ${brief.pages.length}</small>${list(brief.pages)}</section>
         <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Fitur yang dibutuhkan · ${brief.features.length}</small>${list(brief.features)}</section>
         <section class="design-summary-item summary-wide tw:col-span-full tw:min-h-0 tw:flex tw:min-w-0 tw:flex-col tw:justify-center tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-5 tw:py-[18px] tw:shadow-sm"><small class="tw:mb-2 tw:text-[13px] tw:leading-[1.4] tw:text-[var(--text-secondary)]">Palet warna terpilih</small><strong class="tw:break-words tw:text-base tw:leading-[1.45] tw:text-[var(--text-primary)]">${escapeHtml(palette.name)}</strong><div class="summary-palette tw:mt-3.5 tw:flex tw:gap-3.5 tw:max-[640px]:gap-2.5">${COLOR_ROLES.map(role => `<span class="tw:grid tw:justify-items-center tw:gap-1.5 tw:text-[11px] tw:text-[var(--muted)]" title="${role.label}: ${palette.colors[role.key]}"><i class="tw:size-[38px] tw:rounded-[11px] tw:border tw:border-solid tw:border-black/10" style="background:${palette.colors[role.key]}"></i><small>${role.label}</small></span>`).join('')}</div></section>
       </div>`;
@@ -2001,7 +2817,7 @@
         renderMockup(true); saveDraft();
         Stats.bump('mockups', 1, { project_id: editingId || null, category: brief.category, style: brief.style, source: 'template' });
         setFlowStep('mockup');
-        toast(`${TEMPLATES[templateKey].label} siap. Template tidak memakai generate AI.`);
+        toast(`${templateCatalogName(templateKey)} siap. Template tidak memakai generate AI.`);
       } catch (error) {
         toast(error.message || 'Template belum dapat dibuka.', 'error');
       } finally {
@@ -2366,6 +3182,14 @@
     if (isAiGeneratedProject()) return;
     const frame = mockEl.querySelector('iframe[data-ai-code-page],iframe[data-bundled-template]');
     if (frame) {
+      if (frame.dataset.bundledTemplate === 'pendoporasa-preview') {
+        whenPendopoMounted(frame, doc => {
+          if ($('#generatorFlow').classList.contains('stage-edit')) prepareCanvasEditing(doc.body);
+        });
+        $('#canvasColorInput').value = state.colors.primary;
+        $('#canvasBackgroundInput').value = state.colors.background;
+        return;
+      }
       const enableFrameEdit = () => {
         if (!$('#generatorFlow').classList.contains('stage-edit')) return;
         const doc = frame.contentDocument;
@@ -2376,10 +3200,12 @@
       if (doc?.readyState === 'complete' && doc.URL !== 'about:blank' && doc.body?.children.length) enableFrameEdit();
       else frame.addEventListener('load', enableFrameEdit, { once: true });
       $('#canvasColorInput').value = state.colors.primary;
+      $('#canvasBackgroundInput').value = state.colors.background;
       return;
     }
     prepareCanvasEditing(mockEl);
     $('#canvasColorInput').value = state.colors.primary;
+    $('#canvasBackgroundInput').value = state.colors.background;
   }
   function finishCanvasEdit() {
     if (!mockEl) return;
@@ -2419,7 +3245,8 @@
     selectCanvasElement(null, mockEl);
     if (changed && state && mockEl.innerHTML) persistCanvasPage(true);
   }
-  function persistCanvasPage(force = false) {
+  function persistCanvasPage(force = false, restoredSnapshot = false) {
+    if (restoredSnapshot) { saveDraft(); return; }
     if (!force && !$('#generatorFlow').classList.contains('stage-edit')) return;
     const frame = mockEl.querySelector('iframe[data-ai-code-page]');
     if (frame?.contentDocument?.body && state.application?.aiMockup?.pages) {
@@ -2455,6 +3282,18 @@
     }
     saveDraft();
   }
+  function persistCanvasNavigation() {
+    rememberEditorViewport();
+    editorViewportRestore++; pendingEditorViewport = null;
+    releasePreviewHold();
+    const previous = editorHistorySuspended;
+    editorHistorySuspended = true;
+    try { persistCanvasPage(); }
+    finally {
+      if (editorHistory.current) editorHistory.rebase(editorDesign(), state.currentPage);
+      editorHistorySuspended = previous;
+    }
+  }
   $('#editMockupBtn').addEventListener('click', () => {
     if (isAiGeneratedProject()) return;
     const flow = $('#generatorFlow');
@@ -2469,7 +3308,7 @@
   $('#prototypePages')?.addEventListener('click', e => {
     const button = e.target.closest('[data-prototype-page]');
     if (!button) return;
-    persistCanvasPage();
+    persistCanvasNavigation();
     state.currentPage = button.dataset.prototypePage;
     saveDraft(); renderMockup(true);
   });
@@ -2477,7 +3316,7 @@
     const prototypeLink = e.target.closest('a[data-prototype-page]');
     if (prototypeLink && state.application?.pages?.includes(prototypeLink.dataset.prototypePage)) {
       e.preventDefault();
-      persistCanvasPage();
+      persistCanvasNavigation();
       state.currentPage = prototypeLink.dataset.prototypePage;
       saveDraft(); renderMockup(true);
       return;
@@ -2505,7 +3344,7 @@
       const pattern = aliases.find(([test]) => test.test(lower))?.[1];
       const target = exact || (typeof pattern === 'number' ? pages[pattern] : pattern ? pages.find(page => pattern.test(page)) : null) || pages[navIndex + 1];
       if (target && pages.includes(target)) {
-        e.preventDefault(); persistCanvasPage(); state.currentPage = target; saveDraft(); renderMockup(true); return;
+        e.preventDefault(); persistCanvasNavigation(); state.currentPage = target; saveDraft(); renderMockup(true); return;
       }
     }
     const templateAction = e.target.closest('a.mk-btn,button.mk-btn');
@@ -2515,16 +3354,17 @@
       const target = pages.find(page => label.includes(page.toLocaleLowerCase('id')))
         || pages.find(page => (page === 'Menu' && /menu|hidangan/.test(label)) || (page === 'Katalog' && /produk|belanja|koleksi|katalog/.test(label)) || (page === 'Reservasi' && /pesan meja|reservasi|booking/.test(label)) || (page === 'Kelas' && /kelas|belajar/.test(label)) || (page === 'Destinasi' && /wisata|destinasi|trip/.test(label)) || (page === 'Harga' && /paket|harga|biaya/.test(label)))
         || (/jelajahi|selengkapnya|mulai|lihat|pelajari/.test(label) ? pages[1] : null);
-      if (target) { e.preventDefault(); persistCanvasPage(); state.currentPage = target; saveDraft(); renderMockup(true); return; }
+      if (target) { e.preventDefault(); persistCanvasNavigation(); state.currentPage = target; saveDraft(); renderMockup(true); return; }
     }
     const link = e.target.closest('[data-proto-goto]');
     if (!link || !currentPrototypePages().includes(link.dataset.protoGoto)) return;
     e.preventDefault();
-    persistCanvasPage();
+    persistCanvasNavigation();
     state.currentPage = link.dataset.protoGoto;
     saveDraft(); renderMockup(true);
   });
   $('#canvasColorInput').addEventListener('input', e => setColor('primary', e.target.value, 'picker'));
+  $('#canvasBackgroundInput').addEventListener('input', e => setColor('background', e.target.value, 'picker'));
 
   /* ---------- 08. KONTROL EDIT: FONT, SUDUT, DAN NAMA ---------- */
   // Font
@@ -2561,7 +3401,7 @@
 
   function syncControls() {
     $$('#typeGrid .type-btn').forEach(b => b.classList.toggle('active', b.dataset.type === state.type));
-    $('#typeLabel').textContent = TEMPLATES[validTemplateType(state.type)].label;
+    $('#typeLabel').textContent = templateCatalogName(validTemplateType(state.type));
     $$('#modeSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
     $$('#radiusSeg button').forEach(b => b.classList.toggle('active', b.dataset.radius === state.radius));
     $('#harmonySelect').value = state.harmony;
@@ -2570,7 +3410,16 @@
   }
 
   function applyColors() {
-    mockEl.setAttribute('style', mockupVars(state));
+    $('#canvasColorInput').value = state.colors.primary;
+    $('#canvasBackgroundInput').value = state.colors.background;
+    if (state.templateReady && state.type === 'kindergarten') {
+      // The original cream also serves as foreground on the dark hero.
+      // Keep derived surface/text colors stable when changing the page canvas.
+      const cream = TEMPLATES.kindergarten.colors.background;
+      mockEl.setAttribute('style', mockupVars({ ...state, colors: { ...state.colors, background: cream } }));
+      mockEl.style.setProperty('--bg', state.colors.background);
+      mockEl.style.setProperty('--kid-original-cream', cream);
+    } else mockEl.setAttribute('style', mockupVars(state));
     const generatedFrame = mockEl.querySelector('iframe[data-ai-code-page]');
     const generatedRoot = generatedFrame?.contentDocument?.documentElement;
     if (generatedRoot) {
@@ -2588,19 +3437,35 @@
     const doc = frame?.contentDocument;
     if (!doc?.head) return;
     const base = TEMPLATES[state.type]?.colors || {};
-    const changed = COLOR_ROLES.some(role => state.colors?.[role.key] && base[role.key]
-      && state.colors[role.key].toLowerCase() !== base[role.key].toLowerCase());
+    const changedRole = key => state.colors?.[key] && base[key]
+      && state.colors[key].toLowerCase() !== base[key].toLowerCase();
+    const changed = COLOR_ROLES.some(role => changedRole(role.key));
     let style = doc.getElementById('uigenesis-template-palette');
     if (!changed) { style?.remove(); return; }
     if (!style) { style = doc.createElement('style'); style.id = 'uigenesis-template-palette'; doc.head.append(style); }
     const colors = state.colors;
-    style.textContent = `
-      :root{--primary:${colors.primary};--secondary:${colors.secondary};--accent:${colors.accent};--background:${colors.background};--text:${colors.text}}
-      body{background-color:${colors.background}!important;color:${colors.text}!important}
+    const rules = [];
+    const variables = { primary: '--primary', secondary: '--secondary', accent: '--accent', text: '--text' };
+    const changedVariables = Object.entries(variables).filter(([key]) => changedRole(key))
+      .map(([key, name]) => `${name}:${colors[key]}`).join(';');
+    if (changedVariables) rules.push(`:root{${changedVariables}}`);
+    if (changedRole('background')) {
+      // Lantera uses --bg for the page canvas, navigation and its dropdowns.
+      // Keep --alt, ink, images and button colors independent.
+      if (state.type === 'lantera') rules.push(`:root{--bg:${colors.background}!important}`);
+      else {
+        const mount = ['aurelia_finch', 'discover', 'pendoporasa', 'velora', 'smacendikia'].includes(state.type)
+          ? ',#root' : '';
+        rules.push(`html,body${mount}{background-color:${colors.background}!important}`);
+      }
+    }
+    if (changedRole('text')) rules.push(`body{color:${colors.text}!important}`);
+    if (changedRole('primary')) rules.push(`
       a:not([class*="button"]):not([class*="btn"]){color:${colors.primary}!important}
       button[class*="button"],button[class*="btn"],a[class*="button"],a[class*="btn"],input[type="submit"]{background-color:${colors.primary}!important;border-color:${colors.primary}!important;color:${Color.on(colors.primary)}!important}
-      ::selection{background:${colors.accent};color:${Color.on(colors.accent)}}
-    `;
+    `);
+    if (changedRole('accent')) rules.push(`::selection{background:${colors.accent};color:${Color.on(colors.accent)}}`);
+    style.textContent = rules.join('\n');
   }
 
   // Render desktop/tablet at their real width, then zoom down to fit the frame
@@ -2639,6 +3504,7 @@
       if (aiFrame) aiFrame.addEventListener('load', () => {
         const doc = aiFrame.contentDocument;
         if (!doc || doc.__uigenesisPageLinks) return;
+        renderMockupContrast();
         doc.addEventListener('click', event => {
           const link = event.target.closest('[data-prototype-page], [data-proto-goto]');
           const navLink = event.target.closest('nav a');
@@ -2662,7 +3528,7 @@
           }
           if (!target || !state.application?.pages?.includes(target)) return;
           event.preventDefault();
-          persistCanvasPage();
+          persistCanvasNavigation();
           state.currentPage = target;
           saveDraft(); renderMockup(true);
         });
@@ -2675,9 +3541,32 @@
         if (!doc) return;
         applyBundledTemplatePalette(bundledFrame);
         const savedMarkup = state.customPages?.[page];
+        if (bundledFrame.dataset.bundledTemplate === 'pendoporasa-preview') {
+          preservePendopoMenuPhotoFrames(doc);
+          bindPendopoNavigation(doc);
+          if (hasSavedBundledEdit || $('#generatorFlow').classList.contains('stage-edit')) {
+            whenPendopoMounted(bundledFrame, mountedDoc => {
+              if (hasSavedBundledEdit && typeof savedMarkup === 'string') {
+                mountedDoc.body.innerHTML = savedMarkup.slice(bundledCanvasEditPrefix.length);
+              }
+              applyDeletedTemplatePages(mountedDoc, page);
+              bindDeletedPageNavigation(mountedDoc);
+              if (mountedDoc.querySelector('[data-uig-balanced-cards]')) UIGEditorDeletion.attachCardBalance(mountedDoc.body);
+              if ($('#generatorFlow').classList.contains('stage-edit')) prepareCanvasEditing(mountedDoc.body);
+              requestAnimationFrame(() => requestAnimationFrame(() => {
+                const height = Math.max(mountedDoc.documentElement.scrollHeight, mountedDoc.body.scrollHeight);
+                if (height) bundledFrame.style.height = `${height}px`;
+              }));
+            });
+            return;
+          }
+        }
         if (hasSavedBundledEdit && typeof savedMarkup === 'string') {
           doc.body.innerHTML = savedMarkup.slice(bundledCanvasEditPrefix.length);
         }
+        applyDeletedTemplatePages(doc, page);
+        bindDeletedPageNavigation(doc);
+        if (doc.querySelector('[data-uig-balanced-cards]')) UIGEditorDeletion.attachCardBalance(doc.body);
         if ($('#generatorFlow').classList.contains('stage-edit')) prepareCanvasEditing(doc.body);
         requestAnimationFrame(() => requestAnimationFrame(() => {
           const height = Math.max(doc.documentElement?.scrollHeight || 0, doc.body?.scrollHeight || 0);
@@ -2687,6 +3576,8 @@
       if (!$('#generatorFlow').classList.contains('stage-edit')) {
         mockEl.querySelectorAll('[contenteditable="true"]').forEach(el => { el.contentEditable = 'false'; });
       }
+      if (!bundledFrame && state.templateReady) applyDeletedTemplatePages(mockEl, page);
+      if (!bundledFrame && state.templateReady && mockEl.querySelector('[data-uig-balanced-cards]')) UIGEditorDeletion.attachCardBalance(mockEl);
       if ($('#generatorFlow').classList.contains('stage-edit')) beginCanvasEdit();
       const slug = state.brand.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'brand';
       $('#deviceUrl').textContent = state.application || state.templateReady ? `${slug}.id/${page.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : `${slug}.id/${TEMPLATES[validTemplateType(state.type)].url}`;
@@ -2697,19 +3588,71 @@
 
   function renderContrast() {
     const c = state.colors;
-    const checks = [
-      ['Teks di background', c.text, c.background],
-      ['Teks di tombol primary', Color.on(c.primary), c.primary],
-      ['Primary di background', c.primary, c.background],
-      ['Teks di secondary', Color.on(c.secondary), c.secondary],
-      ['Teks di accent', Color.on(c.accent), c.accent]
-    ];
-    $('#contrastList').innerHTML = checks.map(([label, fg, bg]) => {
-      const r = Color.contrast(fg, bg);
-      const [cls, txt] = r >= 7 ? ['pass', 'AAA'] : r >= 4.5 ? ['pass', 'AA'] : r >= 3 ? ['warn', 'AA Besar'] : ['fail', 'Gagal'];
+    $('#contrastList').innerHTML = PaletteSystem.checks(c).map(({ label, fg, bg, ratio: r, pass }) => {
+      const [cls, txt] = pass ? ['pass', 'Terbaca'] : ['fail', 'Perlu diperiksa'];
       return `<div class="contrast-row tw:flex tw:items-center tw:gap-2.5 tw:text-[13px]"><span class="demo tw:grid tw:size-[34px] tw:shrink-0 tw:place-items-center tw:rounded-[7px] tw:border tw:border-solid tw:border-black/5 tw:text-xs tw:font-extrabold" style="background:${bg};color:${fg}">Aa</span>
         <span class="lbl tw:flex-1 tw:font-semibold tw:text-[var(--ink-2)]">${label}</span><span class="ratio tw:font-mono tw:text-xs tw:font-semibold">${r.toFixed(2)}:1</span><span class="badge ${cls} tw:rounded-full tw:px-2 tw:py-0.5 tw:text-[11px] tw:font-extrabold">${txt}</span></div>`;
     }).join('');
+    renderMockupContrast();
+  }
+
+  function renderMockupContrast() {
+    const panel = $('#mockupContrastPanel');
+    if (!panel) return;
+    const frame = mockEl.querySelector('iframe[data-ai-code-page]');
+    const doc = frame?.contentDocument;
+    panel.hidden = !isAiGeneratedProject() || !doc?.body || doc.URL === 'about:blank';
+    if (panel.hidden || !window.MockupContrast) return;
+    const { results, unknown, indicators } = MockupContrast.inspect(doc);
+    const failures = results.filter(item => !item.pass);
+    const borderReview = indicators.filter(item => item.ratio < 3).length;
+    $('#mockupContrastNote').textContent = `Pratinjau halaman ini: ${results.length} teks diperiksa, ${failures.length} perlu diperjelas. ${unknown} teks belum dapat diperiksa. ${borderReview} batas kontrol perlu ditinjau. Foto, gradasi, dan kondisi interaksi memerlukan pemeriksaan manual.`;
+    const list = $('#mockupContrastSuggestions');
+    list.replaceChildren();
+    failures.slice(0, 12).forEach(item => {
+      const row = document.createElement('div');
+      const label = document.createElement('p');
+      label.textContent = `“${item.el.textContent.trim().slice(0, 55)}” · ${item.ratio.toFixed(2)}:1`;
+      row.append(label);
+      if (item.suggestion) {
+        const accept = document.createElement('button');
+        accept.type = 'button';
+        accept.textContent = 'Gunakan warna teks saran';
+        accept.addEventListener('click', () => {
+          // The streaming preview can replace its iframe after suggestions were rendered.
+          const liveDoc = mockEl.querySelector('iframe[data-ai-code-page]')?.contentDocument;
+          const index = Array.from(doc.body.querySelectorAll('*')).indexOf(item.el);
+          const target = liveDoc?.body?.querySelectorAll('*')[index];
+          if (!target || target.tagName !== item.el.tagName || target.textContent !== item.el.textContent) {
+            renderMockupContrast();
+            return;
+          }
+          const current = MockupContrast.inspect(liveDoc).results.find(result => result.el === target);
+          if (!current?.suggestion) { renderMockupContrast(); return; }
+          const name = target.closest('[data-generated-page]')?.dataset.generatedPage || state.currentPage;
+          const page = state.application?.aiMockup?.pages?.find(p => p.name === name);
+          if (!page) return;
+          const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+          target.setAttribute('data-ug-contrast-id', id);
+          const rule = `[data-ug-contrast-id="${id}"]{color:${current.suggestion}!important}`;
+          page.css = (page.css || '') + String.fromCharCode(10) + rule;
+          const section = target.closest('[data-generated-page]');
+          page.html = section ? section.innerHTML : liveDoc.body.innerHTML;
+          const style = liveDoc.createElement('style');
+          style.textContent = rule;
+          liveDoc.head.append(style);
+          saveDraft();
+          renderMockupContrast();
+        });
+        row.append(accept);
+      }
+      const dismiss = document.createElement('button');
+      dismiss.type = 'button';
+      dismiss.textContent = 'Pertahankan';
+      dismiss.addEventListener('click', () => row.remove());
+      row.append(dismiss);
+      list.append(row);
+    });
   }
 
   /* ---------- 10. KODE PALET WARNA ---------- */
@@ -2862,6 +3805,7 @@
     $('#appCategory').value = appBrief.category || '';
     $('#appStyle').value = appBrief.style || '';
     $('#siteStructure').value = appBrief.site_structure || 'multi_page';
+    updateStructureLabels();
     renderCategoryOptions(appBrief.category || '', appBrief.pages || [], appBrief.features || []);
     syncControls(); syncSwatches();
     openRequestedProject = location.hash !== '#generator';
@@ -2887,7 +3831,6 @@
     $('#appStyle').value = '';
     $('#siteStructure').value = 'multi_page';
     $('#siteStructureHint').textContent = 'Setiap halaman dibuka terpisah melalui navigasi.';
-    $('#templateBrandInput').value = '';
     generatorMode = null;
     customPageChoices = [];
     renderCategoryOptions('', [], []);
@@ -3064,7 +4007,7 @@
       editingId = payload.editingId || state.projectId || record.projectId || null;
       if (editingId && !state.projectId) state.projectId = editingId;
       appBrief = payload.appBrief || {};
-      generatorMode = appBrief.generationMode || (appBrief.category ? 'ai' : state.templateReady ? 'template' : null);
+      generatorMode = appBrief.generationMode || (state.templateReady || state.templatePending || state.selectedTemplateKey ? 'template' : appBrief.category ? 'ai' : null);
       $('#appNameInput').value = appBrief.name || '';
       $('#appCategory').value = appBrief.category || '';
       $('#appStyle').value = appBrief.style || '';
@@ -3072,9 +4015,31 @@
       $('#siteStructureHint').textContent = $('#siteStructure').value === 'single_page'
         ? 'Semua bagian tampil memanjang; navigasi menggulir ke bagian yang dipilih.'
         : 'Setiap halaman dibuka terpisah melalui navigasi.';
+      updateStructureLabels();
       customPageChoices = (appBrief.pages || []).filter(page => !CATEGORY_FIELDS[appBrief.category]?.pages.includes(page));
       renderCategoryOptions($('#appCategory').value, appBrief.pages || [], appBrief.features || []);
       restorePaletteUi(payload);
+      // Older template drafts could stop at palette or summary before applying
+      // the selected palette. Carry that selection into the preview in memory.
+      if (generatorMode === 'template' && !state.templateReady && appBrief.name
+          && ['palette', 'framework', 'design'].includes(payload.flowStep)) {
+        const key = state.selectedTemplateKey || appBrief.templateKey || state.type;
+        if (TEMPLATES[key]) {
+          const palette = payload.paletteUi?.selected != null ? getSelectedPalette() : null;
+          if (palette?.colors) {
+            state.colors = { ...state.colors, ...palette.colors };
+            state.mode = Color.isDark(state.colors.background) ? 'dark' : 'light';
+          }
+          state.selectedTemplateKey = key;
+          state.templatePages = state.templatePages?.length ? [...state.templatePages]
+            : [...(appBrief.pages?.length ? appBrief.pages : TEMPLATES[key].pages)];
+          state.currentPage = state.templatePages.includes(state.currentPage) ? state.currentPage : state.templatePages[0];
+          state.brand = appBrief.name;
+          state.templateReady = true;
+          state.templatePending = false;
+          state.application = { ...(state.application || appBrief), generationMode: 'template', templateKey: key };
+        }
+      }
       syncLogoPreview(); syncControls(); syncSwatches(); applyColors();
       savedFlowStep = payload.flowStep || 'form';
       resumeDraftAfterRoute = true;
@@ -3499,6 +4464,12 @@
   updateCount();
   Store.remove('uig_stats');
   route();
+  const subscriptionUrl = new URL(location.href);
+  if (subscriptionUrl.searchParams.get('packages') === '1') {
+    subscriptionUrl.searchParams.delete('packages');
+    history.replaceState(history.state, '', subscriptionUrl);
+    openModal('#upgradeModal');
+  }
   if (location.hash === '#generator' && ['template', 'ai'].includes(pendingGenerationMode)) {
     $('#methodSection [data-generation-mode="' + pendingGenerationMode + '"]')?.click();
   }

@@ -1470,3 +1470,22 @@
     }
   }
 }
+
+/* Keep the mobile brand and menu in separate columns. */
+@media (max-width: 767px) {
+  header:has(> div > button[aria-label*="menu navigasi"]) > div {
+    display: grid; grid-template-columns: minmax(0, 1fr) 40px;
+    align-items: center; gap: 8px; padding: 14px 12px;
+  }
+  header:has(> div > button[aria-label*="menu navigasi"]) > div > a { min-width: 0; }
+  header:has(> div > button[aria-label*="menu navigasi"]) > div > a > span:first-child {
+    font-size: clamp(20px, 7vw, 30px); overflow-wrap: anywhere;
+  }
+  header:has(> div > button[aria-label*="menu navigasi"]) > div > a > span:nth-child(2) {
+    gap: 5px; font-size: 9px; letter-spacing: .1em;
+  }
+  header:has(> div > button[aria-label*="menu navigasi"]) > div > a [aria-hidden=true] { width: 12px; }
+  header:has(> div > button[aria-label*="menu navigasi"]) > div > button {
+    position: static; transform: none; width: 40px; height: 40px;
+  }
+}

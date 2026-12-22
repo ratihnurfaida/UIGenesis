@@ -128,6 +128,8 @@ class ProjectController
             'application.css_framework' => ['nullable', 'in:css,tailwind'],
             'application.pages' => ['nullable', 'array', 'max:12'],
             'application.pages.*' => ['string', 'max:80'],
+            'application.deletedTemplatePages' => ['nullable', 'array', 'max:12'],
+            'application.deletedTemplatePages.*' => ['string', 'max:80'],
             'application.features' => ['nullable', 'array', 'max:16'],
             'application.features.*' => ['string', 'max:80'],
             'application.aiMockup' => ['nullable', 'array'],

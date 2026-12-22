@@ -1,0 +1,136 @@
+/* Palette controls in the design creation flow. */
+#generatorFlow .palette-colors {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: .65rem;
+}
+#generatorFlow .palette-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: 3.25rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+}
+#generatorFlow .palette-color-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(78px, 100%), 1fr));
+  gap: .4rem .65rem;
+}
+#generatorFlow .palette-color-label {
+  display: grid;
+  min-width: 0;
+  gap: .15rem;
+  color: var(--text-primary);
+  font-size: .75rem;
+  line-height: 1.35;
+}
+#generatorFlow .palette-color-label small { font-size: inherit; color: var(--text-secondary); }
+#generatorFlow .palette-color-label b { font-family: ui-monospace, monospace; font-size: .75rem; }
+#generatorFlow .palette-role-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+}
+#generatorFlow .palette-role-choice { flex-wrap: wrap; }
+#generatorFlow .palette-role-choice small { font-size: .75rem; }
+#generatorFlow .palette-custom-input {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin-top: 1rem;
+  font-size: .875rem;
+  font-weight: 600;
+}
+#generatorFlow .palette-custom-input input { width: 3rem; height: 2rem; cursor: pointer; }
+#generatorFlow .palette-advice {
+  display: grid;
+  gap: .6rem;
+  margin-top: 1rem;
+  padding: .85rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--primary-soft);
+  color: var(--text-primary);
+  font-size: .875rem;
+}
+#generatorFlow .palette-advice div { display: flex; flex-wrap: wrap; gap: .5rem; }
+#generatorFlow .palette-advice button {
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  padding: .45rem .7rem;
+  background: var(--surface);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+#generatorFlow .palette-edit-ai {
+  justify-self: start;
+  padding: .45rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: .6rem;
+  background: var(--primary-soft);
+  color: var(--text-primary);
+  font-size: .8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+#generatorFlow .palette-readability-note { color: var(--text-secondary); font-size: .75rem; }
+#generatorFlow .recommendation-heading { flex-wrap: wrap; }
+#generatorFlow .summary-palette { flex-wrap: wrap; }
+
+#generatorFlow .palette-card-shell {
+  align-self: start;
+  min-width: 0;
+  gap: .75rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+#generatorFlow .palette-card-shell:has(> .recommendation-card.active) {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+#generatorFlow .palette-card-shell > .recommendation-card {
+  gap: .75rem;
+  padding: 0;
+  border: 0;
+  border-radius: .5rem;
+  background: transparent;
+  box-shadow: none;
+}
+#generatorFlow .palette-card-shell .palette-strip { height: 3rem; }
+#generatorFlow .palette-details { min-width: 0; }
+#generatorFlow .palette-details summary {
+  width: fit-content;
+  max-width: 100%;
+  padding: .4rem .15rem;
+  color: var(--primary);
+  font-size: .8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+#generatorFlow .palette-details summary:focus-visible,
+#generatorFlow .palette-card-shell button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+#generatorFlow .palette-details .detail-close-label,
+#generatorFlow .palette-details[open] .detail-open-label { display: none; }
+#generatorFlow .palette-details[open] .detail-close-label { display: inline; }
+#generatorFlow .palette-details .palette-color-legend {
+  margin-top: .5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
+}
+#generatorFlow .palette-details .palette-color-label {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+#generatorFlow .palette-color-label > i {
+  flex: 0 0 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: .4rem;
+}
+#generatorFlow .palette-color-label > span { display: grid; min-width: 0; }
+#generatorFlow .palette-context-note { color: var(--text-secondary); font-size: .75rem; line-height: 1.4; }

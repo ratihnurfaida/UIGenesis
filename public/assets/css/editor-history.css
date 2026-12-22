@@ -1,0 +1,147 @@
+.editor-history-controls:not([hidden]) { display: inline-flex; gap: 4px; align-items: center; }
+.editor-history-controls[hidden] { display: none !important; }
+.editor-history-controls button {
+  display: inline-flex; align-items: center; gap: 5px; padding: 7px 10px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
+  color: var(--text-primary); font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.editor-history-controls button:disabled { opacity: .45; cursor: not-allowed; }
+.editor-history-controls button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.editor-page-switcher:not([hidden]) {
+  display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 4px 0;
+}
+.editor-page-switcher .prototype-pages-heading { color: var(--text-secondary); font-size: 13px; margin-right: 4px; }
+.editor-page-switcher button {
+  flex: none; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text-primary); background: var(--surface); font-size: 12px; cursor: pointer;
+}
+.editor-page-switcher button.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+.editor-page-switcher button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+/* Keep the shared preview controls unchanged outside the manual editor. */
+.stage-edit .device-screen.history-render-hold #mockup {
+  min-height: var(--history-preview-height) !important;
+  overflow-anchor: none;
+}
+.preview-toolbar > :is(.editor-toolbar-nav,.editor-toolbar-end,.editor-toolbar-history,.editor-toolbar-colors,.editor-toolbar-extra) {
+  display: contents;
+}
+.stage-edit .preview-toolbar {
+  display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  grid-template-areas: "nav end" "history colors";
+  align-items: center; justify-content: stretch; gap: 10px 16px;
+  padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface);
+}
+.stage-edit .editor-toolbar-nav { grid-area: nav; }
+.stage-edit .editor-toolbar-end { grid-area: end; justify-content: flex-end; }
+.stage-edit .editor-toolbar-history { grid-area: history; }
+.stage-edit .editor-toolbar-colors { grid-area: colors; }
+.stage-edit .preview-toolbar > :is(.editor-toolbar-nav,.editor-toolbar-end,.editor-toolbar-history,.editor-toolbar-colors) {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0;
+}
+.stage-edit .editor-toolbar-history, .stage-edit .editor-toolbar-colors {
+  border-top: 1px solid var(--border); padding-top: 10px; align-self: stretch;
+}
+.stage-edit .editor-toolbar-colors { justify-content: flex-start; }
+.stage-edit .preview-toolbar :is(button,.canvas-color-tool) {
+  min-height: 36px; box-sizing: border-box; border-radius: 10px; font-size: 13px; line-height: 1.2;
+}
+.stage-edit .preview-toolbar :is(button,.canvas-color-tool):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.stage-edit .preview-toolbar .canvas-color-tool:not([hidden]) { display: inline-flex; align-items: center; gap: 8px; }
+.stage-edit .preview-toolbar .canvas-color-tool input { flex: none; }
+.stage-edit .preview-toolbar #deviceSeg { flex: none; }
+.stage-edit .preview-toolbar #deviceSeg button { min-height: 30px; }
+.stage-edit .preview-toolbar #editMockupBtn { margin-left: 0; background: var(--primary); color: var(--text-on-primary, white); border-color: var(--primary); }
+.stage-edit .preview-toolbar #editMockupBtn:hover { background: var(--primary-hover); }
+.stage-edit #canvasEditHint { display: block; margin: 0 0 2px; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+.stage-edit .editor-page-switcher { display: flex; align-items: center; gap: 6px; padding: 3px 0; margin: 0; flex-wrap: wrap; overflow: visible; }
+.stage-edit .editor-page-switcher[hidden] { display: none; }
+.stage-edit .editor-page-switcher .prototype-pages-heading { color: var(--text-secondary) !important; }
+.stage-edit .editor-page-switcher button { min-height: 32px; }
+.editor-page-item { display: inline-flex; align-items: center; gap: 2px; position: relative; }
+.editor-page-menu { position: relative; }
+.editor-page-menu summary { cursor: pointer; list-style: none; padding: 5px 8px; border-radius: 8px; color: var(--text-secondary); }
+.editor-page-menu summary::-webkit-details-marker { display: none; }
+.editor-page-menu[open] { z-index: 10; }
+.editor-page-menu button { position: absolute; top: 100%; left: 0; white-space: nowrap; background: var(--surface); color: var(--error); border: 1px solid var(--border); box-shadow: 0 4px 12px #0002; }
+.editor-delete-actions:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px; }
+.editor-delete-actions button { padding: 7px 10px; border: 1px solid var(--border); border-radius: 9px; color: var(--error); background: var(--surface); cursor: pointer; font-size: 13px; }
+.editor-delete-actions button[hidden] { display: none; }
+.editor-selection-parents:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px; }
+.editor-selection-parents button[hidden] { display: none; }
+.editor-selection-parents button {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+.editor-selection-parents button:hover { color: var(--primary); border-color: var(--primary); }
+.editor-delete-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 26px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: 0 20px 55px #0f172a30;
+}
+.editor-delete-dialog::backdrop { background: #0f172a75; }
+.editor-delete-dialog-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  color: #b91c1c;
+  background: #fee2e2;
+}
+.editor-delete-dialog-icon svg { width: 21px; height: 21px; }
+.editor-delete-dialog h2 { margin: 16px 0 8px; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.editor-delete-dialog p { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.editor-delete-dialog p strong { font-weight: 600; color: var(--text-primary); }
+.editor-delete-dialog .editor-delete-dialog-note { margin-top: 10px; }
+.editor-delete-dialog [hidden] { display: none; }
+.editor-delete-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.editor-delete-dialog-actions button {
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.editor-delete-dialog #editorDeleteConfirmBtn { background: #b91c1c; color: white; border-color: #b91c1c; }
+.editor-delete-dialog #editorDeleteConfirmBtn:hover { background: #991b1b; }
+.editor-delete-dialog #editorDeleteConfirmBtn.is-notice { background: var(--primary); border-color: var(--primary); }
+.editor-delete-dialog button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.editor-delete-dialog.is-notice .editor-delete-dialog-icon { color: #4338ca; background: #e0e7ff; }
+@media (max-width: 420px) {
+  .editor-delete-dialog { padding: 18px; }
+  .editor-delete-dialog-actions button { flex: 1; }
+}
+@media (max-width: 700px) {
+  .stage-edit .preview-toolbar { grid-template-columns: minmax(0, 1fr); grid-template-areas: "nav" "end" "history" "colors"; gap: 8px; }
+  .stage-edit .editor-toolbar-end { justify-content: space-between; }
+  .stage-edit .preview-toolbar #editMockupBtn { margin-left: auto; }
+  .stage-edit .editor-toolbar-history, .stage-edit .editor-toolbar-colors { padding-top: 8px; }
+  .stage-edit .editor-toolbar-colors { border-top: 0; padding-top: 0; }
+}
+@media (max-width: 480px) {
+  .stage-edit .preview-toolbar { padding: 9px; }
+  .stage-edit .editor-toolbar-end { gap: 6px; }
+  .stage-edit .preview-toolbar #deviceSeg { max-width: 100%; }
+  .stage-edit .preview-toolbar #deviceSeg button { padding-inline: 7px; }
+}

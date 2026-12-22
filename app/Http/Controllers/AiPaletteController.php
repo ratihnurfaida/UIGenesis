@@ -55,7 +55,7 @@ class AiPaletteController
             ? ' Template acuan: "'.$input['template_name'].'". Buat warna yang sesuai dengan karakter template ini.'
             : '';
         $prompt = sprintf(
-            'Buat tepat 3 rekomendasi palet warna untuk aplikasi bernama "%s". Kategori aplikasi: "%s". Gaya desain: "%s".%s Balas hanya JSON valid dengan format persis %s. Warna harus hex 6 digit. Pastikan teks kontras dan palet berbeda satu sama lain.',
+            'Buat tepat 3 rekomendasi palet warna untuk aplikasi bernama "%s". Kategori aplikasi: "%s". Gaya desain: "%s".%s Balas hanya JSON valid dengan format persis %s. Gunakan kode HEX enam digit untuk peran primary, secondary, accent, background, text. Beri nama singkat yang informatif. Pilih keluarga warna dan latar yang berbeda secara visual sesuai kategori dan gaya. Jaga harmoni tiap palet dan keterbacaan teks pada latar dengan rasio minimal 4.5:1. Hindari palet identik atau hampir identik.',
             $input['app_name'] ?? 'Aplikasi Baru',
             $input['category'],
             $input['style'],
@@ -96,8 +96,9 @@ class AiPaletteController
             }
 
             $roles = ['primary', 'secondary', 'accent', 'background', 'text'];
+            $acceptedColors = [];
             foreach ($palettes as $palette) {
-                if (!is_array($palette) || !is_string($palette['name'] ?? null) || !is_array($palette['colors'] ?? null)) {
+                if (!is_array($palette) || !is_string($palette['name'] ?? null) || trim($palette['name']) === '' || !is_array($palette['colors'] ?? null)) {
                     return response()->json(['message' => 'Respons palet AI tidak valid. Coba lagi.'], 502);
                 }
 
@@ -106,6 +107,12 @@ class AiPaletteController
                         return response()->json(['message' => 'AI menghasilkan kode warna yang tidak valid. Coba lagi.'], 502);
                     }
                 }
+                foreach ($acceptedColors as $previous) {
+                    if ($this->paletteDistance($previous, $palette['colors'], $roles) < 12) {
+                        return response()->json(['message' => 'AI menghasilkan palet yang terlalu mirip. Coba lagi.'], 502);
+                    }
+                }
+                $acceptedColors[] = $palette['colors'];
             }
 
             $result = DB::transaction(function () use ($input, $palettes, $roles, $userId, $model, $startedAt): array {
@@ -182,5 +189,17 @@ class AiPaletteController
 
             return response()->json(['message' => 'Terjadi kesalahan saat membuat palet AI.'], 500);
         }
+    }
+
+    private function paletteDistance(array $a, array $b, array $roles): float
+    {
+        $sum = 0.0;
+        foreach ($roles as $role) {
+            $x = sscanf(substr($a[$role], 1), '%2x%2x%2x');
+            $y = sscanf(substr($b[$role], 1), '%2x%2x%2x');
+            $sum += sqrt((($x[0] - $y[0]) ** 2 + ($x[1] - $y[1]) ** 2 + ($x[2] - $y[2]) ** 2) / 3);
+        }
+
+        return $sum / count($roles);
     }
 }

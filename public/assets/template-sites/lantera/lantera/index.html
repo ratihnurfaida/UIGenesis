@@ -111,7 +111,7 @@ summary::-webkit-details-marker{display:none}
 summary::after{content:"+";color:var(--red);font-family:var(--mono)}
 details[open] summary::after{content:"\00d7"}
 details p{margin:0 0 24px;color:var(--mute);max-width:640px}
-@media(max-width:900px){.ph .top,.come .top,.faq .top,.tf,.cg,.two{grid-template-columns:1fr}}
+@media(max-width:900px){.ph .top,.come .top,.faq .top,.tf,.cg,.two{grid-template-columns:minmax(0,1fr)}.tf>*,.two>*,.fld{min-width:0}.ct b{min-width:0;overflow-wrap:anywhere}}
 .cp{padding:70px 0 30px}.cp h1{font-weight:400;font-size:clamp(3rem,8vw,5rem);margin:0 0 18px;line-height:1}
 .crumb{border-top:3px solid var(--ink);padding:18px 0 80px}
 .sh{display:grid;grid-template-columns:1fr 2.4fr;gap:30px;border-top:3px solid var(--ink);padding-top:30px}
@@ -152,6 +152,19 @@ details p{margin:0 0 24px;color:var(--mute);max-width:640px}
 @media(max-width:900px){.hero,.wards .top,.cols{grid-template-columns:1fr}.strip{grid-template-columns:repeat(2,1fr)}.cell:nth-child(2n){border-right:0}.cell{border-bottom:1px solid var(--line)}.mast{grid-template-columns:1fr auto}.mast .l{display:none}.btn{padding:12px 14px}}
 </style>
 <style id="iv">:root{--i-pasar:url(images/pasar.jpg);--i-bata:url(images/bata.jpg);--i-jalan:url(images/jalan.jpg);--i-gedung:url(images/gedung.jpg);--i-taman:url(images/taman.jpg);--i-tani:url(images/tani.jpg);--i-motor:url(images/motor.jpg);--i-redaksi:url(images/redaksi.jpg);--i-dokumen:url(images/dokumen.jpg);}</style>
+<style>
+@media (max-width: 520px) {
+  .mast { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .mast .logo { font-size: clamp(30px, 10vw, 48px); }
+  .mast .r { gap: 0; }
+  nav #nav { display: flex; flex-wrap: wrap; gap: 8px 14px; overflow: visible; padding-block: 10px; }
+  .strip, .strip.s4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cell { min-width: 0; overflow-wrap: anywhere; padding-inline: 10px; }
+  .hero { gap: 24px; padding-block: 28px; }
+  .hero h1 { font-size: clamp(32px, 10vw, 50px); }
+  .vt .r { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}
+</style>
 </head>
 <body>
 <div class="w"><div class="mast">
