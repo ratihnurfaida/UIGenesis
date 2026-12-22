@@ -72,7 +72,7 @@ function concurrentDraftUpdates(array $jobs): array
     $processes = [];
     foreach ($jobs as $job) {
         $pipes = [];
-        $process = proc_open([PHP_BINARY, __FILE__, '--worker'],
+        $process = proc_open([PHP_BINARY, '-d', 'error_reporting=0', '-d', 'display_errors=0', __FILE__, '--worker'],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, null, ['bypass_shell' => true]);
         checkDraftTest(is_resource($process), 'Cannot start concurrency worker');
         fwrite($pipes[0], json_encode($job, JSON_THROW_ON_ERROR));

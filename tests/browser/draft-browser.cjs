@@ -81,11 +81,11 @@ async function main() {
   let dev;
   async function launchChrome() {
     chrome = spawn(process.env.DRAFT_CHROME || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', [
-      '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
+      '--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
       '--disable-component-update', '--disable-sync', '--no-proxy-server', '--remote-debugging-port=0',
       '--user-data-dir=' + profile, 'about:blank'
     ], { windowsHide: true, stdio: 'ignore' });
-    const port = await until(() => fs.existsSync(activePort) && Number(fs.readFileSync(activePort, 'utf8').split('\n')[0]), 'Chrome startup');
+    const port = await until(() => fs.existsSync(activePort) && Number(fs.readFileSync(activePort, 'utf8').split('\n')[0]), 'Chrome startup', 30000);
     dev = 'http://127.0.0.1:' + port;
   }
   await launchChrome();
