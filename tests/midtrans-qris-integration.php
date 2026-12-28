@@ -2,6 +2,7 @@
 
 require dirname(__DIR__).'/vendor/autoload.php';
 require_once __DIR__.'/Support/IsolatedDraftDatabase.php';
+require_once __DIR__.'/Support/IsolatedPlanDatabase.php';
 
 use App\Support\MidtransQrisPayments;
 use App\Support\SimulatedPayments;
@@ -21,9 +22,10 @@ function verify(bool $condition, string $label): void
 }
 
 try {
-    Tests\Support\IsolatedDraftDatabase::boot();
+    if (getenv('PLAN_BROWSER_TEST') === '1') Tests\Support\IsolatedPlanDatabase::boot();
+    else Tests\Support\IsolatedDraftDatabase::boot();
     verify(app()->environment('testing'), 'Testing environment');
-    config(['midtrans.server_key' => 'fake-server-key', 'midtrans.signature_secret_key' => 'fake-signature-key',
+    config(['midtrans.ca_bundle' => null, 'midtrans.core_api_base_url' => 'https://api.sandbox.midtrans.com', 'midtrans.server_key' => 'fake-server-key', 'midtrans.signature_secret_key' => 'fake-signature-key',
         'midtrans.is_production' => false, 'midtrans.qris_enabled' => true]);
     Http::swap(new Factory());
     Http::preventStrayRequests();

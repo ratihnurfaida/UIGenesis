@@ -28,7 +28,7 @@ let chrome, ws; const results=[];
   await send('Network.setExtraHTTPHeaders',{headers:{'X-Draft-Test-Token':token}});
   await size(1280,900);
   await send('Page.navigate',{url:base+'/__draft_test/login'});
-  await until(()=>ev('location.pathname==="/dashboard" && document.readyState==="complete" && !!document.querySelector("#sidebarUpgradeBtn")'),'free dashboard');
+  await until(()=>ev('location.pathname==="/dashboard" && document.readyState==="complete" && !!document.querySelector("#sidebarQuotaText")'),'free dashboard');
   if(phase==='after') assert.ok(await ev(`getComputedStyle(document.querySelector('.subscription-sidebar')).display==='grid'`));
   await shot('sidebar-free');
   await nav('/subscription/checkout/pro');
@@ -85,7 +85,7 @@ let chrome, ws; const results=[];
   await until(()=>ev('location.pathname==="/dashboard" && document.readyState==="complete" && !!document.querySelector(".subscription-sidebar-status, .subscription-active")'),'pro dashboard');
   await shot('sidebar-pro');
   if(phase==='after'){
-    assert.ok(await ev(`!!document.querySelector('.subscription-sidebar progress') && document.querySelector('.subscription-sidebar-action').textContent.includes('Lihat Langganan')`));
+    assert.ok(await ev(`!!document.querySelector('.subscription-sidebar progress') && document.querySelector('.subscription-sidebar').children.length===2 && !!document.querySelector('#subscriptionManageLink')`));
     await size(390,844);
     await ev(`document.querySelector('#menuBtn').click()`);
     await shot('sidebar-pro-390');

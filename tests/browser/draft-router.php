@@ -4,6 +4,11 @@
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/';
 $colorTest = getenv('COLOR_TEST_SIMULATION') === '1';
 $imageTest = getenv('IMAGE_TEST_INTEGRATION') === '1';
+$sectionTest = getenv('SECTION_TEST_SIMULATION') === '1';
+$planTest = getenv('PLAN_BROWSER_TEST') === '1';
+$mobilePage = getenv('UIG_MOBILE_TEST') === '1'
+    && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET'
+    && preg_match('#^/(?:register|forgot-password|reset-password/mobile-fixture|subscription|subscription/checkout/pro|plan-usage|subscription/payments/SIM-[A-Z0-9]{26}(?:/status)?)$#D', $path);
 if ($imageTest && preg_match('#^/__draft_test/images/(portrait|landscape|square)\.(png|jpg|webp)$#D', $path, $match)) {
     if (!getenv('DRAFT_BROWSER_TOKEN') || !hash_equals(getenv('DRAFT_BROWSER_TOKEN'), $_SERVER['HTTP_X_DRAFT_TEST_TOKEN'] ?? '')) {
         http_response_code(403); exit;
@@ -30,21 +35,72 @@ if ($colorTest && str_starts_with($path, '/generated-ai/')) {
     header('Content-Type: image/jpeg'); readfile($asset); exit;
 }
 $public = realpath(dirname(__DIR__, 2).'/public');
+if (getenv('UIG_MOBILE_TEST') === '1' && $path === '/favicon.ico') { http_response_code(204); exit; }
 $file = realpath($public.$path);
+if (getenv('UIG_MOBILE_TEST') === '1' && str_starts_with($path, '/assets/template-sites/')
+    && $file && str_starts_with($file, $public.DIRECTORY_SEPARATOR.'assets'.DIRECTORY_SEPARATOR.'template-sites'.DIRECTORY_SEPARATOR)
+    && is_dir($file) && is_file($file.DIRECTORY_SEPARATOR.'index.html')) {
+    return false;
+}
 if ($file && str_starts_with($file, $public.DIRECTORY_SEPARATOR) && is_file($file) && $path !== '/index.php') {
     return false;
 }
 if (!getenv('DRAFT_BROWSER_TOKEN') || !hash_equals(getenv('DRAFT_BROWSER_TOKEN'), $_SERVER['HTTP_X_DRAFT_TEST_TOKEN'] ?? '')
-    || !(getenv('PAYMENT_TEST_SIMULATION') === '1' && preg_match('#^/subscription/payments(?:/SIM-[A-Z0-9]{26}(?:/(?:cancel|status))?)?$#D', $path)) && !($imageTest && $path === '/user-assets/images') && !($colorTest && $path === '/mockup-usage') && !preg_match($colorTest
+    || !$mobilePage && !(getenv('PAYMENT_TEST_SIMULATION') === '1' && preg_match('#^/subscription/payments(?:/SIM-[A-Z0-9]{26}(?:/(?:cancel|status))?)?$#D', $path)) && !($planTest && $path === '/plan-usage') && !($imageTest && $path === '/user-assets/images') && !($colorTest && $path === '/mockup-usage') && !($sectionTest && preg_match('#^/ai/(?:section|element)/(preview|confirm)$#D', $path)) && !preg_match($colorTest
         ? '#^/(?:|dashboard|login|logout|user-drafts(?:/\d+)?|projects(?:/PRJ-\d+(?:/export/(?:html|react|next|laravel))?)?|palettes|activity|ai/(?:palette|mockup)|__draft_test/(?:login|expire))$#D'
-        : '#^/(?:|dashboard|subscription/checkout/pro|login|logout|user-drafts(?:/\d+)?|projects(?:/PRJ-\d+(?:/export/(?:html|react|next|laravel))?)?|palettes|activity|__draft_test/(?:login|expire))$#D', $path)) {
+        : '#^/(?:|dashboard|prototype/bundle-source|subscription/checkout/pro|login|logout|user-drafts(?:/\d+)?|projects(?:/PRJ-\d+(?:/export/(?:html|react|next|laravel))?)?|palettes|activity|__draft_test/(?:login|expire))$#D', $path)) {
     http_response_code(403); exit;
 }
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 require_once dirname(__DIR__).'/Support/IsolatedDraftDatabase.php';
 try {
-    Tests\Support\IsolatedDraftDatabase::boot();
+    if ($sectionTest && getenv('UIG_PROTOTYPE_PLAN_TEST') === '1') {
+        require_once dirname(__DIR__).'/Support/IsolatedPrototypeDatabase.php';
+        Tests\Support\IsolatedPrototypeDatabase::boot();
+    } elseif ($planTest) {
+        require_once dirname(__DIR__).'/Support/IsolatedPlanDatabase.php';
+        Tests\Support\IsolatedPlanDatabase::boot();
+    } else {
+        Tests\Support\IsolatedDraftDatabase::boot();
+    }
+    if ($sectionTest) {
+        app()->instance(App\Support\AiElementProvider::class, new class extends App\Support\AiElementProvider {
+            public function propose(array $target, string $instruction): array
+            {
+                return ['text' => $target['textEditable'] ? 'Teks elemen uji' : null,
+                    'styles' => [['property' => 'color', 'value' => '#123456']]];
+            }
+            public function proposeSection(array $target, string $instruction): array
+            {
+                $leaves = array_values(array_filter($target['nodes'], fn ($node) => isset($node['text'])));
+                $leaf = $leaves[0] ?? null;
+                if (!$leaf) throw new RuntimeException('No editable fixture target.');
+                $value = match ($target['kind']) {
+                    'product-grid' => 'Produk hasil AI uji',
+                    'pricing' => 'Harga hasil AI uji',
+                    default => 'Judul hasil AI uji',
+                };
+                $operations = [
+                    ['type' => 'text', 'target' => $leaf['id'], 'property' => '', 'value' => $value],
+                    ['type' => 'style', 'target' => $leaf['id'], 'property' => 'color', 'value' => '#123456'],
+                ];
+                if (isset($leaves[1])) $operations[] = ['type' => 'text', 'target' => $leaves[1]['id'],
+                    'property' => '', 'value' => 'Isi hasil AI uji'];
+                return ['operations' => $operations];
+            }
+        });
+    }
     $storage = getenv('DRAFT_TEST_DIR').'/browser-storage';
+    if (getenv('PLAN_BROWSER_TEST') === '1') {
+        $token = getenv('DRAFT_BROWSER_TOKEN') ?: '';
+        if (!preg_match('/^[a-f0-9]{32}$/D', $token)) throw new RuntimeException('Invalid plan test token.');
+        $storage = getenv('DRAFT_TEST_DIR').'/plan-browser-'.$token;
+    }
+    if ($sectionTest) {
+        $suffix = getenv('DRAFT_SECTION_STORAGE') ?: '';
+        if (!preg_match('/^section-run-[a-f0-9]{32}$/D', $suffix)) throw new RuntimeException('Invalid section test storage.');
+        $storage = getenv('DRAFT_TEST_DIR').'/'.$suffix;
+    }
     app()->useStoragePath($storage);
     if ($colorTest) {
         app()->usePublicPath($storage.'/public');
@@ -75,6 +131,7 @@ try {
     });
     app()->handleRequest(Illuminate\Http\Request::capture());
 } catch (Throwable $e) {
+    if ($sectionTest) error_log('Section test router: '.get_class($e).' at '.basename($e->getFile()).':'.$e->getLine());
     http_response_code(500);
     echo 'Isolated browser test failed.';
 }

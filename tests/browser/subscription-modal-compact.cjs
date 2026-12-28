@@ -27,8 +27,10 @@ let chrome,ws;const results=[];
   await send('Network.setBlockedURLs',{urls:['https://*']});
   await send('Network.setExtraHTTPHeaders',{headers:{'X-Draft-Test-Token':token}});
   await size(1440,900);await send('Page.navigate',{url:base+'/__draft_test/login'});
-  await until(()=>ev('document.readyState === "complete" && !!document.querySelector("#sidebarUpgradeBtn")'),'dashboard');
-  await ev('document.querySelector("#sidebarUpgradeBtn").click()');
+  await until(()=>ev('document.readyState === "complete" && !!document.querySelector("#subscriptionPlansBtn")'),'dashboard');
+  await ev('document.querySelector("[data-view=settings]").click()');
+  await until(()=>ev('document.querySelector("#view-settings").classList.contains("active")'),'settings');
+  await ev('document.querySelector("#subscriptionPlansBtn").click()');
   await until(()=>ev('document.querySelector("#upgradeModal").classList.contains("open")'),'modal');
   for(const [width,height] of [[1920,1080],[1440,900],[1366,768],[768,1024],[390,844],[320,700]]){
     await size(width,height);await sleep(200);

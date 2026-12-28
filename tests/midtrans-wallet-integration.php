@@ -2,6 +2,7 @@
 
 require dirname(__DIR__).'/vendor/autoload.php';
 require_once __DIR__.'/Support/IsolatedDraftDatabase.php';
+require_once __DIR__.'/Support/IsolatedPlanDatabase.php';
 
 use App\Support\MidtransBankPayments;
 use App\Support\MidtransQrisPayments;
@@ -19,11 +20,12 @@ function walletCheck(bool $ok, string $label): void {
 }
 
 try {
-    Tests\Support\IsolatedDraftDatabase::boot();
+    if (getenv('PLAN_BROWSER_TEST') === '1') Tests\Support\IsolatedPlanDatabase::boot();
+    else Tests\Support\IsolatedDraftDatabase::boot();
     walletCheck(app()->environment('testing'), 'Isolated MySQL');
     walletCheck(Artisan::call('migrate', ['--path' => 'database/migrations/2026_12_25_000000_create_midtrans_wallet_orders.php', '--force' => true]) === 0, 'Wallet migration isolated');
     walletCheck(Artisan::call('subscription:prepare-simulated-pro') === 0, 'Pro test reference');
-    config(['midtrans.server_key' => 'fake-key', 'midtrans.signature_secret_key' => 'fake-signature',
+    config(['midtrans.ca_bundle' => null, 'midtrans.core_api_base_url' => 'https://api.sandbox.midtrans.com', 'midtrans.server_key' => 'fake-key', 'midtrans.signature_secret_key' => 'fake-signature',
         'midtrans.is_production' => false, 'midtrans.qris_enabled' => true, 'midtrans.bank_enabled' => true, 'midtrans.wallet_enabled' => true]);
     app('view')->share('errors', new Illuminate\Support\ViewErrorBag());
     $remote = []; $charges = 0;

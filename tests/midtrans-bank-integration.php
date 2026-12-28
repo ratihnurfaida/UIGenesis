@@ -2,6 +2,7 @@
 
 require dirname(__DIR__).'/vendor/autoload.php';
 require_once __DIR__.'/Support/IsolatedDraftDatabase.php';
+require_once __DIR__.'/Support/IsolatedPlanDatabase.php';
 
 use App\Support\MidtransBankPayments;
 use App\Support\MidtransQrisPayments;
@@ -18,13 +19,14 @@ function bankCheck(bool $value, string $label): void {
 }
 
 try {
-    Tests\Support\IsolatedDraftDatabase::boot();
+    if (getenv('PLAN_BROWSER_TEST') === '1') Tests\Support\IsolatedPlanDatabase::boot();
+    else Tests\Support\IsolatedDraftDatabase::boot();
     // Controller-level rendering does not run the web middleware that shares errors.
     app('view')->share('errors', new \Illuminate\Support\ViewErrorBag());
     bankCheck(app()->environment('testing'), 'Isolated testing environment');
     bankCheck(Artisan::call('migrate', ['--path' => 'database/migrations/2026_12_24_000000_create_midtrans_bank_orders.php', '--force' => true]) === 0, 'Isolated bank migration');
     Artisan::call('subscription:prepare-simulated-pro');
-    config(['midtrans.server_key' => 'fake-server-key', 'midtrans.signature_secret_key' => 'fake-signature-key',
+    config(['midtrans.ca_bundle' => null, 'midtrans.core_api_base_url' => 'https://api.sandbox.midtrans.com', 'midtrans.server_key' => 'fake-server-key', 'midtrans.signature_secret_key' => 'fake-signature-key',
         'midtrans.is_production' => false, 'midtrans.qris_enabled' => true, 'midtrans.bank_enabled' => true]);
     $remote = []; $charges = 0; $chargeMode = 'normal';
     Http::swap(new \Illuminate\Http\Client\Factory());

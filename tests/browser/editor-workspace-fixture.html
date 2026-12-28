@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="../../public/assets/css/tailwind.css">
+  <link rel="stylesheet" href="../../public/assets/css/editor-workspace.css">
+  <link rel="stylesheet" href="../../public/assets/css/creation-flow.css">
+  <link rel="stylesheet" href="../../public/assets/css/palette-system.css">
+  <link rel="stylesheet" href="../../public/assets/css/editor-history.css">
+  <link rel="stylesheet" href="../../public/assets/css/editor-responsive.css">
+  <title>Editor workspace fixture</title>
+</head>
+<body class="app-theme">
+  <div class="app"><aside class="sidebar">Dashboard</aside><div class="main">
+    <header class="topbar">Dashboard</header><main class="content"><section id="view-generator" class="view active">
+      <div id="generatorFlow" class="gen stage-edit"><div id="flowSteps">Langkah</div>
+        <div id="mockupSection" class="preview-wrap">
+          <div class="workspace-heading"><strong>Proyek</strong><span id="workspaceSaveStatus">Tersimpan</span>
+            <button id="workspacePagesToggle">Halaman</button><button id="workspacePanelToggle">Panel</button>
+          </div>
+          <div class="preview-toolbar"><div class="editor-toolbar-end"><button>Desktop</button></div></div>
+          <nav id="prototypePages"><button>Home</button></nav>
+          <div class="stage">
+            <div class="device" data-device="desktop"><div class="device-bar"></div>
+              <div class="device-screen"><div id="mockup"></div></div></div>
+            <aside class="canvas-inspector" hidden>Properti</aside>
+            <aside class="workspace-ai-panel">Edit dengan AI</aside>
+          </div>
+        </div>
+      </div>
+    </section></main></div></div>
+  <div id="picker" hidden><button id="targetPickerToggle"></button><div id="targetPickerControls" hidden>
+    <select id="targetPickerMode"><option value="element">Elemen</option></select>
+    <button id="targetPickerPrev"></button><button id="targetPickerNext"></button><span id="targetPickerStatus"></span>
+  </div></div>
+  <pre id="results">RUNNING</pre>
+  <script src="../../public/assets/js/editor-targets.js"></script>
+  <script src="../../public/assets/js/editor-ai-element.js"></script>
+  <script src="../../public/assets/js/editor-hybrid-layout.js"></script>
+  <script src="../../public/assets/js/editor-history.js"></script>
+  <script src="editor-workspace-fixture.js"></script>
+</body></html>

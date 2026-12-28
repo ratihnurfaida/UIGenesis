@@ -29,8 +29,10 @@ async function until(fn){for(let i=0;i<200;i++){try{const v=await fn();if(v)retu
   await send('Network.setBlockedURLs',{urls:['https://*']});
   await send('Network.setExtraHTTPHeaders',{headers:{'X-Draft-Test-Token':token}});
   await size(1280);await send('Page.navigate',{url:base+'/__draft_test/login'});
-  await until(()=>ev('document.readyState==="complete" && !!document.querySelector("#sidebarUpgradeBtn")'));
-  await ev('document.querySelector("#sidebarUpgradeBtn").focus();document.querySelector("#sidebarUpgradeBtn").click()');
+  await until(()=>ev('document.readyState==="complete" && !!document.querySelector("#subscriptionPlansBtn")'));
+  await click('[data-view="settings"]');
+  await until(()=>ev('document.querySelector("#view-settings").classList.contains("active")'));
+  await ev('document.querySelector("#subscriptionPlansBtn").focus();document.querySelector("#subscriptionPlansBtn").click()');
   await until(()=>ev('document.querySelector("#upgradeModal").classList.contains("open")'));
   if(phase==='before'){await shot('sebelum-desktop');return;}
   for(const width of [320,375,390,768,1024,1280,1440]){
@@ -53,8 +55,8 @@ async function until(fn){for(let i=0;i<200;i++){try{const v=await fn();if(v)retu
   await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   assert.ok(await ev('!document.querySelector("#upgradeModal").classList.contains("open")'));
-  assert.ok(await ev('document.activeElement.id==="sidebarUpgradeBtn"'));
-  await click('#sidebarUpgradeBtn');
+  assert.ok(await ev('document.activeElement.id==="subscriptionPlansBtn"'));
+  await click('#subscriptionPlansBtn');
   await click('#upgradeModal [data-close]');
   assert.ok(await ev('!document.querySelector("#upgradeModal").classList.contains("open")'));
   results.push({scenario:'Tautan checkout Pro, Studio nonaktif, tutup, tanpa permintaan AI atau pembayaran',status:'PASS'});
