@@ -2,15 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\OpenverseImages;
 use App\Support\PageLayoutBlueprint;
 use App\Support\DraftProjectManager;
 use App\Support\ReadableCode;
 use App\Support\WorkersAiResponse;
 use App\Support\MockupPaletteUsage;
+use App\Support\AiUsage;
+use App\Support\MockupQuota;
+use App\Support\PlanPolicy;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\File;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -22,8 +24,6 @@ use UnexpectedValueException;
 
 class AiMockupController
 {
-    private const FREE_MOCKUP_LIMIT = 5;
-    private array $generatedAssetFiles = [];
 
     public function __invoke(Request $request)
     {
@@ -36,8 +36,11 @@ class AiMockupController
             'framework' => ['nullable', 'in:html,react,next,laravel'],
             'css_framework' => ['nullable', 'in:css,tailwind'],
             'pages' => ['required', 'array', 'min:1', 'max:12'],
-            'pages.*' => ['required', 'string', 'max:80'],
+            'pages.*' => ['required', 'string', 'max:80', 'distinct'],
             'regenerate_page' => ['nullable', 'string', 'max:80'],
+            'existing_image_url' => ['nullable', 'string', 'max:2048'],
+            'refresh_image' => ['sometimes', 'boolean'],
+            'use_legacy_image' => ['sometimes', 'boolean'],
             'features' => ['nullable', 'array', 'max:16'],
             'features.*' => ['string', 'max:80'],
             'project_id' => ['nullable', 'string', 'regex:/^PRJ-[0-9]{6,}$/'],
@@ -55,41 +58,30 @@ class AiMockupController
         }
 
         $userId = (string) $request->session()->get('uig_user_id', '');
-        $usage = DB::transaction(function () use ($userId): array {
-            $user = DB::table('users')->where('id', $userId)->lockForUpdate()->first();
-            if (!$user || !$user->email_verified_at) {
-                return ['authorized' => false];
-            }
-
-            if ($user->plan === 'free' && (int) $user->mockups_used >= self::FREE_MOCKUP_LIMIT) {
-                return [
-                    'authorized' => true,
-                    'limit_reached' => true,
-                    'used' => (int) $user->mockups_used,
-                    'limit' => self::FREE_MOCKUP_LIMIT,
-                ];
-            }
-
-            DB::table('users')->where('id', $userId)->increment('mockups_used');
-
-            return [
-                'authorized' => true,
-                'limit_reached' => false,
-                'used' => (int) $user->mockups_used + 1,
-                'limit' => $user->plan === 'free' ? self::FREE_MOCKUP_LIMIT : null,
-            ];
-        });
+        $plan = PlanPolicy::current($userId);
+        if (empty($input['regenerate_page']) && count($input['pages']) > PlanPolicy::get($plan, 'max_pages')) {
+            return response()->json(['message' => 'Paket aktif mengizinkan maksimal '.PlanPolicy::get($plan, 'max_pages').' halaman per generate.'], 422);
+        }
+        if (!empty($input['regenerate_page']) && (empty($input['project_id']) || !DB::table('projects')
+            ->where('id', $input['project_id'])->where('user_id', $userId)->exists())) {
+            return response()->json(['message' => 'Proyek untuk regenerasi tidak ditemukan.'], 404);
+        }
+        $requestId = (string) $request->attributes->get('ai_request_id');
+        if ($requestId === '') return response()->json(['message' => 'Identitas permintaan tidak tersedia.'], 400);
+        $quota = app(MockupQuota::class);
+        $usage = $quota->reserve($userId, $requestId);
 
         if (!$usage['authorized']) {
             return response()->json(['message' => 'Sesi login tidak valid. Silakan masuk kembali.'], 401);
         }
 
-        if ($usage['limit_reached']) {
+        if (!$usage['allowed']) {
             return response()->json([
                 'limit_reached' => true,
                 'used' => $usage['used'],
                 'limit' => $usage['limit'],
-                'message' => 'Kuota gratis 5 mockup sudah habis. Upgrade akun untuk melanjutkan.',
+                'plan' => $usage['plan'],
+                'message' => 'Kuota mockup sudah habis untuk paket aktif Anda.',
             ], 429);
         }
 
@@ -102,12 +94,19 @@ class AiMockupController
                 $input['project_id'] ?? null,
             );
         } catch (Throwable $exception) {
-            $this->refundUsage($userId);
+            $quota->finish($userId, $requestId, false);
             throw $exception;
         }
 
         $generationStartedAt = now();
-        return response()->stream(function () use ($input, $userId, $usage, $generationStartedAt): void {
+        return response()->stream(function () use ($input, $userId, $usage, $generationStartedAt, $request, $quota, $requestId): void {
+            $settled = false;
+            register_shutdown_function(static function () use (&$settled, $quota, $userId, $requestId): void {
+                if (!$settled) {
+                    try { $quota->finish($userId, $requestId, false); }
+                    catch (Throwable $e) { report($e); }
+                }
+            });
             @ini_set('output_buffering', 'off');
             @ini_set('zlib.output_compression', '0');
             while (ob_get_level() > 0) @ob_end_flush();
@@ -117,7 +116,7 @@ class AiMockupController
                 if (ob_get_level() > 0) @ob_flush();
                 flush();
             };
-            $send(['type' => 'start', 'project_id' => $input['project_id'], 'used' => $usage['used'], 'limit' => $usage['limit'], 'total' => !empty($input['regenerate_page']) ? 1 : count($input['pages'])]);
+            $send(['type' => 'start', 'project_id' => $input['project_id'], 'used' => $usage['used'], 'limit' => $usage['limit'], 'plan' => $usage['plan'], 'total' => !empty($input['regenerate_page']) ? 1 : count($input['pages'])]);
 
             try {
                 $mockup = $this->generate($input, $userId, function (string $type, array $payload) use ($send, &$generatedPages): void {
@@ -125,26 +124,32 @@ class AiMockupController
                     $send(['type' => $type, ...$payload]);
                 });
                 $this->recordGenerationRun($userId, $input, $mockup, 'completed', true, null, $generationStartedAt);
-                $send(['type' => 'complete', 'project_id' => $input['project_id'], 'used' => $usage['used'], 'limit' => $usage['limit'], 'total' => count($mockup['pages'])]);
+                $finalQuota = $quota->finish($userId, $requestId, true);
+                $settled = true;
+                $send(['type' => 'complete', 'project_id' => $input['project_id'], ...$finalQuota, 'total' => count($mockup['pages'])]);
             } catch (ConnectionException $exception) {
-                if ($generatedPages === 0) $this->removeGeneratedAssets();
-                $this->refundUsage($userId);
+                $request->attributes->set('ai_failed', true);
+                $finalQuota = $quota->finish($userId, $requestId, false);
+                $settled = true;
                 $this->recordGenerationRun($userId, $input, null, 'failed', false, $exception->getMessage(), $generationStartedAt);
                 report($exception);
-                $send(['type' => 'error', 'message' => 'Tidak dapat menghubungi penyedia AI saat ini. Coba lagi.', 'used' => (int) DB::table('users')->where('id', $userId)->value('mockups_used'), 'limit' => $usage['limit']]);
+                $send(['type' => 'error', 'message' => 'Tidak dapat menghubungi penyedia AI saat ini. Coba lagi.', ...$finalQuota]);
             } catch (JsonException|UnexpectedValueException $exception) {
-                if ($generatedPages === 0) $this->removeGeneratedAssets();
-                $this->refundUsage($userId);
+                $request->attributes->set('ai_failed', true);
+                $finalQuota = $quota->finish($userId, $requestId, false);
+                $settled = true;
                 $this->recordGenerationRun($userId, $input, null, 'failed', false, $exception->getMessage(), $generationStartedAt);
                 report($exception);
-                $send(['type' => 'error', 'message' => 'AI mengirim struktur mockup yang tidak valid. Coba lagi.', 'used' => (int) DB::table('users')->where('id', $userId)->value('mockups_used'), 'limit' => $usage['limit']]);
+                $send(['type' => 'error', 'message' => 'AI mengirim struktur mockup yang tidak valid. Coba lagi.', ...$finalQuota]);
             } catch (Throwable $exception) {
-                if ($generatedPages === 0) $this->removeGeneratedAssets();
-                $this->refundUsage($userId);
+                $request->attributes->set('ai_failed', true);
+                $finalQuota = $quota->finish($userId, $requestId, false);
+                $settled = true;
                 $this->recordGenerationRun($userId, $input, null, 'failed', false, $exception->getMessage(), $generationStartedAt);
                 report($exception);
                 $error = $exception->getMessage();
                 $message = match (true) {
+                    $exception instanceof \App\Support\AiBudgetException => $error,
                     str_contains($error, 'OPENAI_API_KEY is not configured') => 'Tambahkan OPENAI_API_KEY ke file .env, lalu bersihkan konfigurasi Laravel.',
                     str_contains($error, 'OpenAI returned HTTP 401') => 'Kunci API OpenAI tidak valid. Periksa OPENAI_API_KEY di file .env.',
                     str_contains($error, 'OpenAI returned HTTP 403') => 'Akses model gambar OpenAI ditolak. Periksa verifikasi organisasi dan izin model di API Platform.',
@@ -154,7 +159,7 @@ class AiMockupController
                     str_contains($error, 'Workers AI returned HTTP 503') => 'Layanan Workers AI sedang tidak tersedia (503). Tunggu sebentar lalu coba lagi.',
                     default => 'Mockup AI belum dapat dibuat. Coba lagi sebentar.',
                 };
-                $send(['type' => 'error', 'message' => $message, 'used' => (int) DB::table('users')->where('id', $userId)->value('mockups_used'), 'limit' => $usage['limit']]);
+                $send(['type' => 'error', 'message' => $message, ...$finalQuota]);
             }
         }, 200, [
             'Content-Type' => 'application/x-ndjson; charset=UTF-8',
@@ -166,25 +171,18 @@ class AiMockupController
     private function generate(array $input, string $userId, ?callable $onProgress = null): array
     {
         $textProvider = config('ai.mockup_text_provider', 'cloudflare');
-        $imageProvider = config('ai.mockup_image_provider', 'cloudflare');
         $accountId = config('cloudflare.account_id');
         $apiToken = config('cloudflare.api_token');
         $model = $textProvider === 'openai'
             ? config('openai.mockup_model')
             : config('cloudflare.workers_ai_model');
-        $imageModel = $imageProvider === 'openai'
-            ? config('openai.image_model')
-            : config('cloudflare.workers_ai_image_model');
         if (!in_array($textProvider, ['cloudflare', 'openai'], true) || !$model) {
             throw new RuntimeException('AI mockup text provider is not configured.');
         }
-        if (!in_array($imageProvider, ['cloudflare', 'openai'], true) || !$imageModel) {
-            throw new RuntimeException('AI mockup image provider is not configured.');
-        }
-        if (($textProvider === 'openai' || $imageProvider === 'openai') && !config('openai.api_key')) {
+        if ($textProvider === 'openai' && !config('openai.api_key')) {
             throw new RuntimeException('OPENAI_API_KEY is not configured.');
         }
-        if (($textProvider === 'cloudflare' || $imageProvider === 'cloudflare') && (!$accountId || !$apiToken)) {
+        if ($textProvider === 'cloudflare' && (!$accountId || !$apiToken)) {
             throw new RuntimeException('Cloudflare text generation is not configured.');
         }
 
@@ -292,81 +290,92 @@ class AiMockupController
             }
         }
 
-        $assetFolder = 'public/generated-ai/'.substr(hash('sha256', $userId), 0, 16).'/'.bin2hex(random_bytes(8));
-        $assetDirectory = public_path(str_replace('public/', '', $assetFolder));
-        File::ensureDirectoryExists($assetDirectory);
+        $images = app(OpenverseImages::class);
+        $projectImages = $this->projectImages($userId, $input['project_id'] ?? null);
         $pages = [];
         if ($onProgress) $onProgress('images-start', ['total' => count($designPages)]);
-        foreach (array_chunk(array_keys($designPages), 4) as $imageBatch) {
-            $batchResponses = Http::pool(function (Pool $pool) use ($designPages, $imageBatch, $imageProvider, $accountId, $apiToken, $imageModel): array {
-                $requests = [];
-                foreach ($imageBatch as $index) {
-                    $page = $designPages[$index];
-                    $request = $pool->as('image'.$index)->acceptJson()->timeout(180);
-                    $requests['image'.$index] = $imageProvider === 'openai'
-                        ? $request->withToken(config('openai.api_key'))
-                            ->post('https://api.openai.com/v1/images/generations', [
-                                'model' => $imageModel,
-                                'prompt' => $page['image_prompt'],
-                                'size' => config('openai.image_size', '1024x1024'),
-                                'quality' => config('openai.image_quality', 'low'),
-                                'output_format' => 'jpeg',
-                                'n' => 1,
-                            ])
-                        : $request->withToken($apiToken)
-                            ->post("https://api.cloudflare.com/client/v4/accounts/{$accountId}/ai/run/{$imageModel}", [
-                                'prompt' => $page['image_prompt'], 'steps' => 4,
-                            ]);
+        foreach ($designPages as $index => $page) {
+            $existing = empty($input['refresh_image'])
+                ? (!empty($input['regenerate_page'])
+                    ? ($input['existing_image_url'] ?? $projectImages[$page['name']] ?? null)
+                    : ($projectImages[$page['name']] ?? null))
+                : null;
+            $context = [
+                'category' => $input['category'], 'page' => $page['name'],
+                'prompt' => $page['image_prompt'], 'app_name' => $input['app_name'],
+                'image_shape' => OpenverseImages::shapeForPage($page),
+            ];
+            $asset = $images->resolve($context, $userId, $existing);
+            $pages[] = $this->attachImage($page, $asset, OpenverseImages::wantsImage($context));
+            if ($onProgress) $onProgress('image', ['page' => end($pages), 'index' => $index + 1, 'total' => count($designPages)]);
+        }
+        return ['pages' => $pages];
+
+    }
+
+    private function projectImages(string $user, ?string $project): array
+    {
+        if (!$project) return [];
+        $owned = DB::table('projects')->where('id', $project)->where('user_id', $user)->exists();
+        if (!$owned) return [];
+        $snapshots = [];
+        $version = DB::table('project_versions')->where('project_id', $project)->orderByDesc('version_number')->value('snapshot');
+        $draft = DB::table('user_drafts')->where('user_id', $user)->where('project_id', $project)->value('payload');
+        foreach ([$version, $draft] as $json) {
+            if (!is_string($json)) continue;
+            $data = json_decode($json, true);
+            if (!is_array($data)) continue;
+            $snapshots[] = $data['state'] ?? $data;
+        }
+        $result = [];
+        foreach ($snapshots as $snapshot) {
+            foreach (($snapshot['application']['aiMockup']['pages'] ?? []) as $page) {
+                if (is_string($page['name'] ?? null) && is_string($page['image_url'] ?? null)) {
+                    $result[$page['name']] = $page['image_url'];
                 }
-                return $requests;
-            });
-            foreach ($imageBatch as $index) {
-                $page = $designPages[$index];
-                $response = $batchResponses['image'.$index] ?? null;
-                if (!$response || !$response->successful()) {
-                    if ($imageProvider === 'openai' && $response) {
-                        throw $this->openAiRequestException($response);
-                    }
-                    throw new RuntimeException('Workers AI image generation failed for page '.$page['name'].'.');
+            }
+            foreach (($snapshot['customPages'] ?? []) as $name => $html) {
+                if (is_string($html) && preg_match('~<img\b[^>]*\bsrc=["\']([^"\']+)["\']~i', $html, $match)) {
+                    $result[$name] = html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 }
-                $imageBase64 = $imageProvider === 'openai'
-                    ? $response->json('data.0.b64_json')
-                    : $response->json('result.image');
-                if (!is_string($imageBase64) || $imageBase64 === '') {
-                    throw new UnexpectedValueException(ucfirst($imageProvider).' did not return an image for page '.$page['name'].'.');
-                }
-                if (str_starts_with($imageBase64, 'data:image/')) {
-                    $imageBase64 = substr($imageBase64, (int) strpos($imageBase64, ',') + 1);
-                }
-                $binary = base64_decode($imageBase64, true);
-                if ($binary === false || $binary === '' || strlen($binary) > 8_000_000) {
-                    throw new UnexpectedValueException(ucfirst($imageProvider).' returned an invalid or oversized image.');
-                }
-                $filename = 'page-'.($index + 1).'.jpg';
-                $path = $assetDirectory.DIRECTORY_SEPARATOR.$filename;
-                if (File::put($path, $binary) === false) {
-                    throw new RuntimeException('Could not save a generated mockup image.');
-                }
-                $this->generatedAssetFiles[] = $path;
-                $assetUrl = url(str_replace('public/', '', $assetFolder).'/'.$filename);
-                $safeAssetUrl = htmlspecialchars($assetUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-                $imageMarkup = '<img class="ai-generated-visual" src="'.$safeAssetUrl.'" alt="Visual yang dibuat AI untuk '.htmlspecialchars($page['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'">';
-                $page['html'] = str_replace('{{AI_IMAGE}}', $safeAssetUrl, $page['html']);
-                $imageCount = 0;
-                $page['html'] = preg_replace_callback('/<img\b[^>]*>/i', function () use (&$imageCount, $imageMarkup): string {
-                    return $imageCount++ === 0 ? $imageMarkup : '';
-                }, $page['html']) ?? $page['html'];
-                if ($imageCount === 0) $page['html'] = $imageMarkup.$page['html'];
-                unset($page['image_prompt']);
-                $page['image_url'] = $assetUrl;
-                $pages[$index] = $page;
-                if ($onProgress) $onProgress('image', ['page' => $page, 'index' => $index + 1, 'total' => count($designPages)]);
             }
         }
+        return $result;
+    }
 
-        $this->generatedAssetFiles = [];
-        ksort($pages);
-        return ['pages' => array_values($pages)];
+    private function attachImage(array $page, ?array $asset, bool $visual = true): array
+    {
+        $needsImage = $visual && OpenverseImages::needsImage($page['name']);
+        $escape = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $markup = '';
+        if ($asset) {
+            $markup = '<img class="ai-generated-visual" src="'.$escape($asset['url']).'" alt="'.$escape($page['name']).'">';
+            $meta = $asset['metadata'];
+            if (($meta['license'] ?? '') === 'by') {
+                $creator = $escape($meta['creator']);
+                if (OpenverseImages::httpsUrl($meta['creator_url'] ?? null)) {
+                    $creator = '<a href="'.$escape($meta['creator_url']).'">'.$creator.'</a>';
+                }
+                $markup .= '<small class="ug-image-credit"><a href="'.$escape($meta['foreign_landing_url']).'">'
+                    .$escape((string) ($meta['title'] ?? 'Image')).'</a> · '.$creator
+                    .' · <a href="'.$escape($meta['license_url']).'">CC BY</a></small>';
+            }
+        } elseif ($needsImage) {
+            $markup = '<div class="ai-generated-visual ug-image-placeholder" role="img" aria-label="Ilustrasi pengganti"><svg viewBox="0 0 160 100" aria-hidden="true" focusable="false"><circle cx="116" cy="25" r="12" fill="currentColor" opacity=".55"/><path d="M12 86 54 40 83 69 103 51 148 86Z" fill="currentColor" opacity=".65"/></svg></div>';
+        }
+        $count = 0;
+        $page['html'] = preg_replace_callback('/<img\b[^>]*>/i', static function () use (&$count, $markup): string {
+            return $count++ === 0 ? $markup : '';
+        }, $page['html']) ?? $page['html'];
+        if ($count === 0 && $markup !== '') $page['html'] .= $markup;
+        if (!$asset && $needsImage) {
+            $page['css'] .= "\n.ug-image-placeholder{display:grid;place-items:center;min-height:160px;background:linear-gradient(135deg,var(--secondary),var(--background));color:var(--primary);border-radius:12px}.ug-image-placeholder svg{width:38%;max-width:180px;opacity:.7}";
+        }
+        $page['css'] .= "\n.ug-image-credit{display:block;font-size:11px;line-height:1.4;color:var(--text)}.ug-image-credit a{color:inherit;text-decoration:underline}";
+        unset($page['image_prompt']);
+        $page['image_url'] = $asset['url'] ?? null;
+        $page['image_source'] = $asset ? ['type' => $asset['source'], 'metadata' => $asset['metadata']] : null;
+        return $page;
     }
 
     /**
@@ -381,7 +390,7 @@ class AiMockupController
     {
         $usedLayouts = array_map(
             static fn (array $item): string => $item['name'].' => '.$item['layout_id'].' ('.$item['layout_title'].')',
-            $previousSummaries,
+            array_slice($previousSummaries, -6),
         );
         $templateDirection = !empty($input['template_name'])
             ? 'Template pilihan pengguna: "'.$input['template_name'].'". Pertahankan ciri visual template sebagai satu sistem desain di semua halaman: karakter navigasi, tipografi, bentuk komponen, treatment gambar, dan ritme layout. Susun struktur tiap halaman sesuai fungsinya dan blueprint halaman tersebut. Isi konten harus dibuat dari kategori, nama aplikasi, halaman, serta fitur pada formulir; jangan menyalin teks demo atau membatasi hasil menjadi isi template contoh. Palet yang dipilih pengguna tetap menjadi sumber semua warna.'
@@ -393,22 +402,22 @@ class AiMockupController
             ($input['site_structure'] ?? 'multi_page') === 'single_page'
                 ? 'STRUKTUR SITUS: SATU HALAMAN PANJANG. Halaman ini adalah satu bagian/section di dalam satu dokumen yang bisa di-scroll. Jangan buat navigasi global atau pembungkus website penuh yang berulang. Beri section id="ug-section-'.Str::slug($blueprint['page_name']).'". Link ke bagian lain harus memakai href="#ug-section-NAMA-BAGIAN".'
                 : 'STRUKTUR SITUS: MULTI-PAGE. Halaman ini adalah dokumen/layar terpisah. Navigasi antarhalaman gunakan data-prototype-page dengan nama halaman persis.',
-            'PENTING - VARIASI ANTARHALAMAN: Setiap halaman di aplikasi ini WAJIB memiliki struktur HTML, komposisi CSS grid, dan komponen UI yang BERBEDA. DILARANG menggunakan template single-page yang sama (misal header + hero besar + 3 kartu yang sama) untuk halaman ini.',
+            'Setiap halaman wajib memiliki struktur DOM, grid, dan komponen berbeda sesuai perannya. Hindari pola hero + tiga kartu yang berulang.',
             'Blueprint layout WAJIB untuk halaman ini -> ID: '.$blueprint['id'].' ('.$blueprint['title'].').',
             'Pola navigasi: '.$blueprint['navigation_style'].'.',
             'Struktur grid & komposisi wajib: '.$blueprint['grid_structure'],
             'Komponen HTML wajib ada di halaman ini: '.implode('; ', $blueprint['required_components']).'.',
-            'Penempatan visual AI: '.$blueprint['image_placement'],
+            'Penempatan visual bila relevan: '.$blueprint['image_placement'],
             $usedLayouts !== []
                 ? 'Layout yang SUDAH dipakai halaman sebelumnya (JANGAN diulang struktur & susunan DOM-nya): '.implode(' | ', $usedLayouts).'.'
                 : 'Ini halaman pertama; jadikan tampilannya khas sesuai perannya tanpa mendominasi gaya halaman transaksi/dashboard.',
             'Keluarkan JSON {"pages":[{"name":"'.$blueprint['page_name'].'","html":"fragmen HTML halaman","css":"CSS lengkap halaman ini","image_prompt":"prompt bahasa Inggris spesifik sesuai peran halaman: '.$blueprint['image_prompt_style'].'"}]}. HTML harus fragmen, jangan bungkus dengan doctype/html/head/body.',
-            'Gunakan kelas tata letak bawaan berikut agar grid selalu rapi dan responsif: .ug-shell (pembungkus utama), .ug-nav (header), .ug-hero (hero 2 kolom), .ug-toolbar (bar pencarian & filter), .ug-catalog (sidebar + grid katalog), .ug-sidebar (panel filter/menu kiri), .ug-grid-3 / .ug-grid-2 (grid kartu), .ug-detail (galeri + spesifikasi), .ug-cart + .ug-cart-list + .ug-cart-row + .ug-summary (keranjang), .ug-dash + .ug-kpi (dashboard), .ug-stepper + .ug-form-grid (checkout/form), .ug-badge, .ug-chip, .ug-price, .ug-breadcrumb. Kamu tetap bebas menambahkan gaya CSS tambahan pada elemen-elemen ini.',
-            'Setiap HTML wajib memuat <img class="ai-generated-visual" src="{{AI_IMAGE}}" alt="..."> TEPAT SATU KALI. DILARANG membuat tag <img> kedua (untuk thumbnail kartu lain gunakan <div class="ug-thumb-placeholder"></div>). Untuk MULTI-PAGE, tautan navigasi utama wajib memakai <a href="#" data-prototype-page="NAMA HALAMAN"> dengan nama persis dari all_pages; jangan gunakan URL dashboard, route, atau pathname. Untuk SATU HALAMAN, tautan navigasi wajib menuju id section dengan href="#ug-section-slug".',
-            'DILARANG keras memakai Bootstrap (class="row", "col-md-*"), FontAwesome (class="fa*"), teks generik seperti "Kategori 1", "Produk 2", "Nama Produk", JavaScript, event handler, inline style="...", iframe, script, form action eksternal, font eksternal, URL eksternal, atau lorem ipsum. Tulis nama produk/konten nyata berbahasa Indonesia sesuai '.$input['app_name'].'.',
-            'Jangan pernah menulis position:fixed, position:absolute, width:100vw, height:100vh, atau margin negatif; dan JANGAN menimpa rule grid desktop (misal grid-template-columns: 1.6fr 1fr) dengan 1fr di luar @media(max-width:768px).',
-            'Gunakan CSS mandiri tanpa @import dan tanpa url(). Gunakan variabel palet pengguna: --primary untuk tindakan utama dan identitas, --secondary untuk elemen pendukung, --accent untuk penekanan terbatas, --background untuk kanvas, --text untuk teks utama. Pertahankan kelima nilai pada semua halaman. Gunakan color-mix dengan variabel untuk hover, border, surface dan teks pendukung sesuai kebutuhan. Warna foto, logo dan status semantik boleh tetap alami. Panduan komposisi 60-30-10 bersifat fleksibel, utamakan kebutuhan dan keterbacaan. Pastikan teks, tautan dan label tombol terbaca pada latar aktual. Pilih foreground terang atau gelap yang kontras untuk tombol dan permukaan khusus. Jangan ubah nilai palet untuk memenuhi kontras. Batas ringkas: HTML maksimal 3600 karakter, CSS maksimal 3800 karakter.',
-            'Konten UI berbahasa Indonesia, image_prompt berbahasa Inggris tanpa teks/logo di dalam gambar.',
+            'Kelas opsional: ug-shell, ug-nav, ug-hero (2 kolom), ug-toolbar, ug-catalog, ug-sidebar, ug-grid-3/ug-grid-2, ug-detail, ug-cart/ug-cart-list/ug-cart-row/ug-summary, ug-dash/ug-kpi, ug-stepper/ug-form-grid, ug-badge, ug-chip, ug-price, ug-breadcrumb.',
+            'Jika halaman membutuhkan foto, sertakan satu <img class="ai-generated-visual" src="{{AI_IMAGE}}" alt="...">. Untuk halaman UI seperti checkout atau dashboard, gambar tidak wajib. Gunakan div.ug-thumb-placeholder untuk gambar lain. Navigasi multi-page memakai <a href="#" data-prototype-page="NAMA HALAMAN"> sesuai all_pages; single-page memakai href ke id section.',
+            'Dilarang Bootstrap, FontAwesome, placeholder generik, lorem ipsum, JavaScript, event handler, inline style, iframe, script, form action eksternal, font atau URL eksternal. Gunakan konten nyata berbahasa Indonesia sesuai nama aplikasi.',
+            'Hindari position:fixed/absolute, width:100vw, height:100vh, margin negatif. Grid desktop tetap di luar media query max-width:768px.',
+            'CSS mandiri tanpa @import atau url(). Gunakan --primary untuk aksi/identitas, --secondary pendukung, --accent penekanan, --background kanvas, --text teks. Pertahankan nilai palet; color-mix boleh untuk hover, border, surface, teks pendukung. Warna foto/logo/status boleh alami. Komposisi 60-30-10 fleksibel. Pastikan kontras teks, tautan, dan tombol. HTML maksimal 3600 karakter, CSS maksimal 3800.',
+            'image_prompt berisi subjek visual spesifik dalam bahasa Inggris, singkat tanpa teks atau logo; gunakan "none" jika tidak membutuhkan foto.',
             'Konteks: '.json_encode([
                 'app_name' => $input['app_name'],
                 'category' => $input['category'],
@@ -463,13 +472,13 @@ class AiMockupController
 
     private function requestJson(string $provider, string $model, array $prompt): array
     {
+        if (strlen(implode("\n", $prompt)) > 32768) throw new UnexpectedValueException('Konteks halaman terlalu besar.');
         for ($attempt = 0; $attempt < 2; $attempt++) {
             $attemptPrompt = $prompt;
             if ($attempt === 1) $attemptPrompt[] = 'Perbaiki dan ringkas keluaran. Pastikan JSON valid dan tiap halaman memiliki name, html, css, image_prompt.';
 
             if ($provider === 'openai') {
-                $response = Http::withToken(config('openai.api_key'))->acceptJson()->timeout(90)
-                    ->post('https://api.openai.com/v1/responses', [
+                $payload = [
                         'model' => $model,
                         'instructions' => 'Kamu adalah desainer produk dan frontend developer senior. Rancang setiap halaman dengan arsitektur layout dan komponen UI yang berbeda sesuai perannya, bukan satu template hero+kartu yang diulang. Keluarkan JSON sesuai skema.',
                         'input' => implode("\n", $attemptPrompt),
@@ -503,7 +512,9 @@ class AiMockupController
                                 ],
                             ],
                         ],
-                    ]);
+                    ];
+                $response = AiUsage::capture('mockup', $provider, $model, $payload, fn () => Http::withToken(config('openai.api_key'))->acceptJson()->timeout(90)
+                    ->post('https://api.openai.com/v1/responses', $payload));
                 if (!$response->successful()) {
                     throw $this->openAiRequestException($response);
                 }
@@ -534,8 +545,7 @@ class AiMockupController
             } else {
                 $accountId = config('cloudflare.account_id');
                 $apiToken = config('cloudflare.api_token');
-                $response = Http::withToken($apiToken)->acceptJson()->timeout(90)
-                    ->post("https://api.cloudflare.com/client/v4/accounts/{$accountId}/ai/run/{$model}", [
+                $payload = [
                         'messages' => [
                             ['role' => 'system', 'content' => 'Kamu adalah desainer produk dan frontend developer senior. Rancang setiap halaman dengan arsitektur layout dan komponen UI yang berbeda sesuai perannya, bukan satu template hero+kartu yang diulang. Keluarkan JSON saja.'],
                             ['role' => 'user', 'content' => implode("\n", $attemptPrompt)],
@@ -543,7 +553,9 @@ class AiMockupController
                         'response_format' => ['type' => 'json_object'],
                         'chat_template_kwargs' => ['enable_thinking' => false],
                         'max_tokens' => 4096, 'temperature' => 0.9, 'top_p' => 0.95,
-                    ]);
+                    ];
+                $response = AiUsage::capture('mockup', $provider, $model, $payload, fn () => Http::withToken($apiToken)->acceptJson()->timeout(90)
+                    ->post("https://api.cloudflare.com/client/v4/accounts/{$accountId}/ai/run/{$model}", $payload));
                 if (!$response->successful()) throw new RuntimeException('Workers AI returned HTTP '.$response->status());
                 $decoded = WorkersAiResponse::decodeObject($response->json() ?? [], 'pages');
             }
@@ -620,14 +632,6 @@ class AiMockupController
         return trim($css);
     }
 
-    private function removeGeneratedAssets(): void
-    {
-        foreach ($this->generatedAssetFiles as $path) {
-            if (is_file($path)) @unlink($path);
-        }
-        $this->generatedAssetFiles = [];
-    }
-
     private function pageKey(string $value): string
     {
         return mb_strtolower(preg_replace('/[^\pL\pN]+/u', '', trim($value)) ?? trim($value));
@@ -639,11 +643,6 @@ class AiMockupController
         return '';
     }
 
-    private function refundUsage(string $userId): void
-    {
-        DB::table('users')->where('id', $userId)->where('mockups_used', '>', 0)->decrement('mockups_used');
-    }
-
     private function recordGenerationRun(string $userId, array $input, ?array $response, string $status, bool $consumesQuota, ?string $error = null, $startedAt = null): void
     {
         try {
@@ -653,8 +652,9 @@ class AiMockupController
                 'user_id' => $userId,
                 'project_id' => $input['project_id'],
                 'generation_type' => 'mockup',
-                'provider' => 'cloudflare-workers-ai',
-                'model' => config('cloudflare.workers_ai_model'),
+                'provider' => config('ai.mockup_text_provider', 'cloudflare') === 'openai' ? 'openai' : 'cloudflare-workers-ai',
+                'model' => config('ai.mockup_text_provider', 'cloudflare') === 'openai'
+                    ? config('openai.mockup_model') : config('cloudflare.workers_ai_model'),
                 'status' => $status,
                 'consumes_quota' => $consumesQuota,
                 'request_payload' => json_encode([

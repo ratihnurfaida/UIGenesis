@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Ilustrasi meja restoran dan hidangan">
+<defs>
+<linearGradient id="bg" x2="1" y2="1"><stop stop-color="#e8c9a4"/><stop offset="1" stop-color="#a06b4c"/></linearGradient>
+<radialGradient id="plate"><stop stop-color="#fff4dd"/><stop offset=".8" stop-color="#e8d6b7"/><stop offset="1" stop-color="#b99a76"/></radialGradient>
+</defs>
+<path fill="url(#bg)" d="M0 0h800v500H0z"/>
+<path fill="#e8d6b9" d="M0 0h267l-74 500H0z"/>
+<g fill="none" stroke="#c0a78b" opacity=".45" stroke-width="3"><path d="m24 0-24 190m68-190L0 466M117 0 43 500M167 0 92 500M216 0l-75 500"/></g>
+<ellipse cx="425" cy="266" rx="210" ry="196" fill="#70482f" opacity=".22"/>
+<ellipse cx="413" cy="245" rx="203" ry="190" fill="url(#plate)"/>
+<ellipse cx="413" cy="245" rx="158" ry="147" fill="#f0dfc2" stroke="#cbb494" stroke-width="3"/>
+<g fill="none" stroke="#dbab61" stroke-width="10" stroke-linecap="round"><path d="M314 215q41-57 105-18t77 17m-180 20q56-51 104-9t87 12m-188 17q57-43 100-5t78 19m-167 4q44-28 86 3t69 9m-142 10q43-20 80 6"/></g>
+<g fill="#a44c37"><circle cx="338" cy="201" r="13"/><circle cx="452" cy="209" r="15"/><circle cx="394" cy="283" r="12"/><circle cx="473" cy="261" r="13"/></g>
+<g fill="#637f53"><ellipse cx="365" cy="184" rx="24" ry="10" transform="rotate(-35 365 184)"/><ellipse cx="386" cy="196" rx="22" ry="9" transform="rotate(32 386 196)"/><ellipse cx="455" cy="292" rx="23" ry="9" transform="rotate(-30 455 292)"/></g>
+<path d="M679 69q-39 55 0 83 39-28 0-83z" fill="#f4e7d0" opacity=".7" stroke="#e9d9be" stroke-width="4"/>
+<path d="M679 152v62m-23 4h46" stroke="#ebd8b8" stroke-width="6" stroke-linecap="round"/>
+</svg>

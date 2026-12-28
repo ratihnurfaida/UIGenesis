@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{{ asset('assets/css/tailwind.css') }}?v={{ filemtime(public_path('assets/css/tailwind.css')) }}">
   <link rel="stylesheet" href="{{ asset('assets/css/checkout-ui.css') }}?v={{ filemtime(public_path('assets/css/checkout-ui.css')) }}">
   <link rel="stylesheet" href="{{ asset('assets/css/payment-simulation.css') }}?v={{ filemtime(public_path('assets/css/payment-simulation.css')) }}">
+  <link rel="stylesheet" href="{{ asset('assets/css/mobile-ux.css') }}?v={{ filemtime(public_path('assets/css/mobile-ux.css')) }}">
 </head>
 <body class="app-theme checkout-page payment-page">
   @php

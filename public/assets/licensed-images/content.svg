@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Ilustrasi editorial">
+<defs><linearGradient id="b" x2="1" y2="1"><stop stop-color="#f4e4d8"/><stop offset="1" stop-color="#d7aa98"/></linearGradient></defs>
+<path fill="url(#b)" d="M0 0h640v420H0z"/><path d="M150 80h330v264H150z" fill="#9b6e62" opacity=".25" transform="rotate(7 315 212)"/>
+<path d="M145 69h330v264H145z" fill="#fff3e6" transform="rotate(7 310 201)"/>
+<path d="M176 105h268v101H176z" fill="#bf7968" transform="rotate(7 310 201)"/>
+<path d="M178 228h224v9H178zm0 21h245v7H178zm0 17h211v7H178z" fill="#b99b8b" transform="rotate(7 310 201)"/>
+</svg>

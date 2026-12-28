@@ -35,7 +35,7 @@ final class MidtransWalletPayments
         abort_unless($this->enabled() && isset(self::PROVIDERS[$data['provider'] ?? '']), 404);
         [$order, $created] = DB::transaction(function () use ($userId, $data): array {
             $user = DB::table('users')->where('id', $userId)->lockForUpdate()->first();
-            if (!$user || !$user->email_verified_at || $user->plan !== 'free'
+            if (!$user || !$user->email_verified_at
                 || app(SimulatedSubscriptions::class)->current($userId)) throw new ConflictHttpException('Akun belum memenuhi syarat pembayaran.');
             $existing = DB::table('midtrans_wallet_orders')->where('user_id', $userId)->where('request_id', $data['request_id'])->first();
             if ($existing && ($existing->provider !== $data['provider'] || $existing->billing_name !== trim($data['billing_name'])
@@ -56,7 +56,7 @@ final class MidtransWalletPayments
             DB::table('midtrans_wallet_orders')->insert(['reference' => $reference, 'user_id' => $userId,
                 'request_id' => $data['request_id'], 'billing_name' => trim($data['billing_name']),
                 'billing_email' => trim($data['billing_email']), 'provider' => $data['provider'],
-                'amount' => SimulatedPayments::AMOUNT, 'currency' => 'IDR', 'status' => 'pending',
+                'amount' => config('plans.pro.price'), 'currency' => 'IDR', 'status' => 'pending',
                 'expires_at' => now()->addMinutes(30), 'created_at' => now(), 'updated_at' => now()]);
             return [$this->owned($reference, $userId), true];
         }, 3);
@@ -86,8 +86,8 @@ final class MidtransWalletPayments
         if (!$valid || ($charge && $status !== 'pending') || ($payload['order_id'] ?? null) !== $order->reference
             || ($payload['payment_type'] ?? null) !== $order->provider || !isset(self::PROVIDERS[$order->provider])
             || ($payload['currency'] ?? null) !== 'IDR' || $order->currency !== 'IDR'
-            || (int) $order->amount !== SimulatedPayments::AMOUNT
-            || !preg_match('/^49000(?:\.0+)?$/D', (string) ($payload['gross_amount'] ?? ''))) {
+            || (int) $order->amount !== config('plans.pro.price')
+            || !PlanPolicy::matchesProPrice($payload['gross_amount'] ?? null)) {
             throw new RuntimeException('Data transaksi tidak sesuai.');
         }
     }

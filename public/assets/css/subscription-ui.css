@@ -196,3 +196,9 @@ body.app-theme #upgradeModal {
 @media (min-width: 961px) and (max-height: 720px) {
   #sidebar { overflow-y: auto; }
 }
+
+.plan-export-dialog { width: min(440px, 100%); }
+.plan-export-dialog p { color: var(--text-secondary); line-height: 1.5; }
+.plan-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+.plan-dialog-actions button, .plan-export-dialog .modal-head button { border: 1px solid var(--border); border-radius: 10px; padding: 9px 14px; font: inherit; font-weight: 600; cursor: pointer; background: var(--surface); color: var(--text-primary); }
+.plan-dialog-actions #exportProPlans { background: var(--primary); border-color: var(--primary); color: white; }

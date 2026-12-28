@@ -14,6 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ asset('assets/css/tailwind.css') }}?v={{ filemtime(public_path('assets/css/tailwind.css')) }}">
+  <link rel="stylesheet" href="{{ asset('assets/css/mobile-ux.css') }}?v={{ filemtime(public_path('assets/css/mobile-ux.css')) }}">
 </head>
 <body class="home-theme">
 @include('partials.uigenesis-mark')
@@ -233,6 +234,25 @@
         <a href="#pilihan" class="link-rose">Mulai desain →</a>
       </div>
       <div id="paletteGrid"></div>
+    </div>
+  </section>
+
+  <section id="paket" class="section">
+    <div class="wrap">
+      <div class="section-head"><h2>Paket UIGenesis</h2><p>Pilih paket sesuai kebutuhan desain Anda.</p></div>
+      <div class="features">
+        @foreach(['free' => 'Gratis', 'pro' => 'Pro'] as $code => $label)
+          <article class="feature">
+            <h3>{{ $label }}</h3>
+            <p>Rp{{ number_format(config('plans.'.$code.'.price'), 0, ',', '.') }}
+              @if(config('plans.'.$code.'.duration_days'))
+                / {{ config('plans.'.$code.'.duration_days') }} hari
+              @endif
+            </p>
+            @include('partials.plan-benefits', ['plan' => $code])
+          </article>
+        @endforeach
+      </div>
     </div>
   </section>
 

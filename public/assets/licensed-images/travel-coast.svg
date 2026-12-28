@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Ilustrasi pantai tropis dan teluk">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#75a5b8"/><stop offset="1" stop-color="#f1d7ae"/></linearGradient>
+<linearGradient id="sea" x2="0" y2="1"><stop stop-color="#82bcb8"/><stop offset="1" stop-color="#397d83"/></linearGradient>
+</defs>
+<path fill="url(#sky)" d="M0 0h800v500H0z"/>
+<circle cx="585" cy="105" r="41" fill="#ffe4b1"/>
+<path fill="#788d79" d="M0 235q70-67 136-47t138 25q69-38 124 8t120 17q83-56 156-30t126-13v86H0z"/>
+<path fill="url(#sea)" d="M0 246h800v254H0z"/>
+<path fill="#e6ca9e" d="M800 287q-115 10-200 69t-195 83q-85 27-158 61h553z"/>
+<path fill="#f0dfbb" d="M800 307q-109 14-183 68t-196 82q-67 21-103 43h482z"/>
+<g fill="none" stroke="#c0d7c8" opacity=".65" stroke-width="3"><path d="M35 283h131m68 30h152m-300 39h147m107 40h78m118-119h98"/></g>
+<path d="M700 400q-5-110-36-180m68 166q-12-104 12-166" fill="none" stroke="#6d5540" stroke-width="11"/>
+<g fill="#53775b"><path d="M665 221q-61-34-111 6 67-13 111-6m0 0q-49-57-99-36 62 11 99 36m0 0q-8-57 42-79-24 39-42 79m0 0q46-52 100-32-61 12-100 32m0 0q62-10 99 35-61-23-99-35"/>
+<path d="M744 221q-39-33-78-15 47 1 78 15m0 0q-13-50 24-70-14 35-24 70m0 0q32-37 56-28v16q-29 2-56 12m0 0q35-2 56 22v12q-36-24-56-34"/></g>
+</svg>

@@ -71,7 +71,8 @@
       const button = doc.createElement('button');
       button.type = 'button'; button.title = label; button.setAttribute('aria-label', label);
       button.textContent = symbol;
-      button.style.cssText = 'position:absolute;pointer-events:auto;touch-action:none;width:26px;height:26px;padding:0;border:1px solid white;border-radius:6px;background:#5146df;color:white;font: bold 16px/1 sans-serif;cursor:grab;display:grid;place-items:center;'+position;
+      const handleSize = win.matchMedia('(pointer: coarse)').matches ? 44 : 26;
+      button.style.cssText = 'position:absolute;pointer-events:auto;touch-action:none;width:'+handleSize+'px;height:'+handleSize+'px;padding:0;border:1px solid white;border-radius:6px;background:#5146df;color:white;font: bold 16px/1 sans-serif;cursor:grab;display:grid;place-items:center;'+position;
       box.append(button); return button;
     };
     const move = makeHandle('Pindahkan elemen (panah; Shift + panah untuk urutan)', '✥', 'left:0;top:0');
@@ -80,6 +81,10 @@
     indicator.style.cssText = 'position:absolute;display:none;pointer-events:none;box-sizing:border-box;border:2px solid #6558ed;background:#6558ed18;border-radius:3px';
     const guide = doc.createElement('div');
     guide.style.cssText = 'position:absolute;display:none;pointer-events:none;background:#6558ed';
+    const alignmentX = doc.createElement('div'), alignmentY = doc.createElement('div');
+    for (const line of [alignmentX, alignmentY]) {
+      line.style.cssText = 'position:absolute;display:none;pointer-events:none;background:#4f46e5;box-shadow:0 0 0 1px #ffffff80';
+    }
     const label = doc.createElement('div');
     label.style.cssText = 'position:absolute;display:none;pointer-events:none;background:#5146df;color:white;border-radius:5px;padding:4px 7px;font:12px sans-serif';
     const sectionActions=doc.createElement('div');
@@ -95,7 +100,7 @@
       });
       sectionActions.append(button);return button;
     });
-    overlay.append(box, indicator, guide, label, sectionActions);
+    overlay.append(box, indicator, guide, alignmentX, alignmentY, label, sectionActions);
     doc.body.append(overlay);
     let selected = null, drag = null, raf = 0, scrollRaf=0, lastScrollTime=0;
     const rect = el => el.getBoundingClientRect();
@@ -225,7 +230,9 @@
       overlay.style.display='block'; place(box,r);
       const bounds=previewBounds(), a=fromTop(win,bounds.left,bounds.top), b=fromTop(win,bounds.right,bounds.bottom);
       move.style.top=Math.max(0, a.y-r.top)+'px';
-      resize.style.bottom=Math.max(0, r.bottom-win.innerHeight)+'px';
+      move.style.left=Math.max(0, a.x-r.left)+'px';
+      resize.style.right=Math.max(0, r.right-b.x)+'px';
+      resize.style.bottom=Math.max(0, r.bottom-b.y)+'px';
       resize.style.display = resizeAllowed(selected,root) ? 'grid' : 'none';
       move.style.display=kind(selected) && !managed(selected) ? 'grid' : 'none';
       const section=kind(selected)==='section' && !managed(selected);
@@ -247,7 +254,7 @@
       if (!el && drag) { drag=null; stopAutoScroll(); clearMarks(); }
       selected=el; refresh();
     }
-    function clearMarks() { indicator.style.display=guide.style.display=label.style.display='none'; }
+    function clearMarks() { indicator.style.display=guide.style.display=alignmentX.style.display=alignmentY.style.display=label.style.display='none'; }
     function planLocal(el, dx, dy) {
       if (managed(el)) return null;
       const parent=el.parentElement, r=rect(el), p=rect(parent);
@@ -256,10 +263,30 @@
       if (!existing && win.getComputedStyle(el).translate !== 'none') return null;
       if (existing && existing !== 'none' && !/^-?[\d.]+px(?:\s+-?[\d.]+px)?$/.test(existing)) return null;
       const nums=(existing||'').match(/-?[\d.]+(?=px)/g)?.map(Number)||[0,0];
-      const x=clamp(dx,Math.max(-24,p.left-r.left),Math.min(24,p.right-r.right));
-      const y=clamp(dy,Math.max(-24,p.top-r.top),Math.min(24,p.bottom-r.bottom));
+      const minX=Math.min(0,p.left-r.left), maxX=Math.max(0,p.right-r.right);
+      const minY=Math.min(0,p.top-r.top), maxY=Math.max(0,p.bottom-r.bottom);
+      let x=clamp(dx,minX,maxX), y=clamp(dy,minY,maxY);
+      const centerX=r.left+r.width/2, centerY=r.top+r.height/2;
+      const candidatesX=[p.left+p.width/2], candidatesY=[p.top+p.height/2];
+      for (const sibling of parent.children) {
+        if (sibling===el || sibling.matches(ui) || !sibling.getClientRects().length) continue;
+        const s=rect(sibling);
+        if (!s.width || !s.height) continue;
+        candidatesX.push(s.left+s.width/2, s.left, s.right);
+        candidatesY.push(s.top+s.height/2, s.top, s.bottom);
+      }
+      function snap(value, center, candidates, min, max) {
+        let best=7, delta=value, line=null;
+        for (const candidate of candidates) {
+          const shift=candidate-center, distance=Math.abs(shift-value);
+          if (distance<best && shift>=min && shift<=max) { best=distance;delta=shift;line=candidate; }
+        }
+        return {delta,line};
+      }
+      const sx=snap(x,centerX,candidatesX,minX,maxX), sy=snap(y,centerY,candidatesY,minY,maxY);
+      x=sx.delta; y=sy.delta;
       const scaleX=r.width/(el.offsetWidth||r.width)||1, scaleY=r.height/(el.offsetHeight||r.height)||1;
-      return {x,y,value:(nums[0]+x/scaleX)+'px '+((nums[1]||0)+y/scaleY)+'px'};
+      return {x,y,guideX:sx.line,guideY:sy.line,value:(nums[0]+x/scaleX)+'px '+((nums[1]||0)+y/scaleY)+'px'};
     }
     function planResize(el, dx) {
       const target=resizeTarget(el,root);
@@ -302,8 +329,12 @@
       for (const n of stack) {
         for (let target=n;target && target!==root;target=target.parentElement) {
           if (canPlace(el,target,root)) {
-            const r=rect(target), horizontal=win.getComputedStyle(target.parentElement).display.includes('flex')
-              && win.getComputedStyle(target.parentElement).flexDirection.startsWith('row');
+            const r=rect(target), parent=target.parentElement, layout=win.getComputedStyle(parent);
+            const horizontal=(layout.display.includes('flex') && layout.flexDirection.startsWith('row'))
+              || (layout.display.includes('grid') && [...parent.children].some(sibling => {
+                if (sibling===target || sibling===el || sibling.matches(ui)) return false;
+                const s=rect(sibling); return Math.abs(s.top-r.top)<Math.min(12,r.height/3) && Math.abs(s.left-r.left)>12;
+              }));
             const before=horizontal ? x<r.left+r.width/2 : y<r.top+r.height/2;
             return {target,before,horizontal,r};
           }
@@ -336,13 +367,12 @@
         label.textContent=valid?'Posisi lokal':'Lokasi tidak valid';
         Object.assign(label.style,{left:clamp(x+12,0,Math.max(0,win.innerWidth-130))+'px',top:Math.max(0,y-26)+'px',display:'block'});
         if (valid && d.plan) {
-          for (const sibling of d.el.parentElement.children) {
-            if (sibling===d.el || sibling.matches(ui)) continue;
-            const s=rect(sibling), next=r.left+d.plan.x;
-            if (Math.abs(next-s.left)<6) {
-              place(guide,{left:s.left,top:Math.min(r.top,s.top),width:2,height:Math.max(r.bottom,s.bottom)-Math.min(r.top,s.top)});
-              guide.style.display='block';break;
-            }
+          const p=rect(d.el.parentElement);
+          if (d.plan.guideX!==null) {
+            place(alignmentX,{left:d.plan.guideX,top:p.top,width:2,height:p.height});alignmentX.style.display='block';
+          }
+          if (d.plan.guideY!==null) {
+            place(alignmentY,{left:p.left,top:d.plan.guideY,width:p.width,height:2});alignmentY.style.display='block';
           }
         }
         if (!valid) d.plan=null;
@@ -352,7 +382,7 @@
       if (!element || managed(element) || !options.enabled() || e.button!==0 || drag) return;
       e.preventDefault();e.stopPropagation();options.identify(element);
       selected=element; options.select?.(element);
-      drag={el:element,mode,id:e.pointerId,x:e.clientX,y:e.clientY,rect:rect(element),plan:null,destination:null,
+      drag={el:element,mode,id:e.pointerId,pointerType:e.pointerType,x:e.clientX,y:e.clientY,rect:rect(element),plan:null,destination:null,
         pointer:toTop(win,e.clientX,e.clientY),active:false};
       // A card's pointerdown bubbles to the canvas root. Capturing on the
       // root retargets pointerup/click to the body and replaces the card
@@ -363,7 +393,7 @@
     function motion(e) {
       if (!drag || drag.id!==e.pointerId) return;
       e.preventDefault();
-      if (Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4 && !drag.plan && !drag.destination) return;
+      if (Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<(drag.pointerType==='touch'?8:4) && !drag.plan && !drag.destination) return;
       drag.pointer=toTop(win,e.clientX,e.clientY);drag.active=true;
       if (drag.mode==='move' && !scrollRaf) scrollRaf=win.requestAnimationFrame(autoScroll);
       showPlan(drag,e.clientX,e.clientY);
@@ -394,6 +424,8 @@
       return true;
     }
     const directStart=e=>{
+      // Touching the canvas must allow native scrolling. Move using the selected element's handle.
+      if (e.pointerType==='touch') return;
       const target=e.target;
       if (target.closest(ui+',input,textarea,select,button,a,[contenteditable=true]') || kind(target)!=='card') return;
       start(e,'move',target);

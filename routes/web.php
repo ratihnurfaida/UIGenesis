@@ -3,9 +3,11 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AiPaletteController;
 use App\Http\Controllers\AiMockupController;
+use App\Http\Controllers\AiElementEditController;
+use App\Http\Controllers\AiSectionEditController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MockupUsageController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\StorePaletteController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectExportController;
@@ -46,6 +48,7 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // Halaman yang hanya bisa dibuka setelah login
 Route::middleware('auth.session')->group(function (): void {
+    Route::get('/prototype/bundle-source', \App\Http\Controllers\PrototypeBundleController::class)->name('prototype.bundle-source');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/subscription', [SubscriptionManagementController::class, 'index'])->name('subscription.manage');
     Route::get('/subscription/history/{source}/{reference}', [SubscriptionManagementController::class, 'detail'])
@@ -67,7 +70,8 @@ Route::middleware('auth.session')->group(function (): void {
     Route::get('/subscription/midtrans-wallet/{reference}', [MidtransWalletPaymentController::class, 'show'])->where('reference', 'MEW-[A-Z0-9]{26}')->name('subscription.midtrans-wallet.show');
     Route::get('/subscription/midtrans-wallet/{reference}/status', [MidtransWalletPaymentController::class, 'status'])->where('reference', 'MEW-[A-Z0-9]{26}')->middleware('throttle:12,1')->name('subscription.midtrans-wallet.status');
     Route::post('/subscription/midtrans-wallet/{reference}/cancel', [MidtransWalletPaymentController::class, 'cancel'])->where('reference', 'MEW-[A-Z0-9]{26}')->name('subscription.midtrans-wallet.cancel');
-    Route::post('/ai/palette', AiPaletteController::class)->name('ai.palette');
+    Route::get('/plan-usage', [MockupUsageController::class, 'show'])->middleware('throttle:30,1')->name('plan.usage');
+    Route::post('/ai/palette', AiPaletteController::class)->middleware(['throttle:ai-actions', \App\Http\Middleware\GuardAiRequest::class.':palette'])->name('ai.palette');
     Route::post('/palettes', StorePaletteController::class)->name('palettes.store');
     Route::post('/projects', [ProjectController::class, 'store'])->name('projects.store');
     Route::get('/projects/{project}/export/{framework}', ProjectExportController::class)->where('project', 'PRJ-[0-9]{6,}')->where('framework', 'html|react|next|laravel')->name('projects.export');
@@ -85,6 +89,9 @@ Route::middleware('auth.session')->group(function (): void {
     Route::post('/user-assets/images', UserAssetController::class)->name('user-assets.images.store');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('/activity', [ActivityController::class, 'store'])->name('activity.store');
-    Route::post('/ai/mockup', AiMockupController::class)->name('ai.mockup');
-    Route::post('/mockup-usage', [MockupUsageController::class, 'consume'])->name('mockup-usage.consume');
+    Route::post('/ai/mockup', AiMockupController::class)->middleware(['throttle:ai-actions', \App\Http\Middleware\GuardAiRequest::class.':mockup'])->name('ai.mockup');
+    Route::post('/ai/element/preview', [AiElementEditController::class, 'preview'])->middleware(['throttle:ai-element-preview', 'throttle:ai-actions', \App\Http\Middleware\GuardAiRequest::class.':element_edit'])->name('ai.element.preview');
+    Route::post('/ai/element/confirm', [AiElementEditController::class, 'confirm'])->middleware('throttle:ai-element-confirm')->name('ai.element.confirm');
+    Route::post('/ai/section/preview', [AiSectionEditController::class, 'preview'])->middleware(['throttle:ai-element-preview', 'throttle:ai-actions', \App\Http\Middleware\GuardAiRequest::class.':section_edit'])->name('ai.section.preview');
+    Route::post('/ai/section/confirm', [AiSectionEditController::class, 'confirm'])->middleware('throttle:ai-element-confirm')->name('ai.section.confirm');
 });

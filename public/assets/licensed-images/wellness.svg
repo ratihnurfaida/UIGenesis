@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Ilustrasi wellness">
+<defs><linearGradient id="b" x2="1" y2="1"><stop stop-color="#e2ece2"/><stop offset="1" stop-color="#99b5a3"/></linearGradient></defs>
+<path fill="url(#b)" d="M0 0h640v420H0z"/><circle cx="322" cy="173" r="115" fill="#f4e9d5" opacity=".8"/>
+<path d="M103 337q108-31 219-9 111-27 218 9v29H103z" fill="#789482" opacity=".6"/>
+<path d="M320 307q-84-58-71-151 67 34 71 151m0 0q77-64 67-158-62 41-67 158" fill="#557d68"/>
+<path d="M320 300q-43-105 1-183 43 78-1 183" fill="#729982"/><path d="M245 303h151l-22 55H267z" fill="#d7a78d"/>
+</svg>

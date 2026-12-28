@@ -33,7 +33,7 @@ final class MidtransBankPaymentController
             ->where('midtrans_bank_reference', $reference)->where('user_id', $user)->first()) : null;
         $order->method = 'bank';
         $order->provider = $order->bank;
-        $order->duration_days = SimulatedPayments::DAYS;
+        $order->duration_days = config('plans.pro.duration_days');
         return response()->view('subscription-payment', ['order' => $order, 'methods' => SimulatedPayments::METHODS,
             'providers' => SimulatedPayments::PROVIDERS, 'statuses' => SimulatedPayments::STATUSES,
             'subscription' => $subscription, 'hasActiveSubscription' => $subscriptions->current($user) !== null,

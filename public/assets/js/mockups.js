@@ -1151,8 +1151,8 @@ function restoreDeletedTemplateExport(config) {
 function buildMockupHtml(st) {
   const tpl = TEMPLATES[st.type] || TEMPLATES.velora;
   const isTemplateProject = Boolean(st.templateReady || st.application?.generationMode === 'template');
-  const exportCanvas = html => isTemplateProject && typeof html === 'string'
-    ? html.replace(/\sdata-uig-editor-id=(?:"[^"]*"|'[^']*')/g, '') : html;
+  const exportCanvas = html => window.UIGEditorTargets ? UIGEditorTargets.stripMetadata(html)
+    : typeof html === 'string' ? html.replace(/\sdata-uig-(?:editor-id|target-selected)=(?:"[^"]*"|'[^']*')/gi, '') : html;
   const pageList = st.application?.pages || (isTemplateProject ? st.templatePages || tpl.pages : []) || [];
   const removedTemplatePages = isTemplateProject ? (st.application?.deletedTemplatePages || []) : [];
   const savedPrefix = '<!-- UIGenesis bundled template edit v1 -->';
@@ -1160,7 +1160,7 @@ function buildMockupHtml(st) {
     Object.values(st.customPages || {}).some(html => typeof html === 'string' && html.startsWith(savedPrefix))));
   const currentPage = st.currentPage || pageList[0] || 'Home';
   const isMultiPageSite = Boolean(pageList.length && st.application?.site_structure !== 'single_page' && (isTemplateProject || st.application));
-  const pageSwitcher = `<nav class="mk-export-switcher" aria-label="Halaman situs">${pageList.map(page => `<button type="button" data-export-page="${esc(page)}" aria-pressed="${page === currentPage}">${esc(page)}</button>`).join('')}</nav>`;
+  const pageSwitcher = `<nav class="mk-export-switcher" aria-label="Halaman situs">${pageList.map(page => `<button type="button" data-export-page="${esc(page)}" aria-pressed="${page === currentPage}">${esc(st.application?.prototypePageLabels?.[page] || page)}</button>`).join('')}</nav>`;
   const pageSections = pageList.map(page => `<section class="mk-export-page" data-export-page-content="${esc(page)}"${page === currentPage ? '' : ' hidden'}>${bundledExport ? renderTemplatePage(st, page) : exportCanvas(st.customPages?.[page]) || (isTemplateProject ? renderTemplatePage(st, page) : renderPrototypePage(st, page))}</section>`).join('');
   const deletionConfig = (removedTemplatePages.length || bundledExport) ? {
     removed: removedTemplatePages, pages: pageList, bundle: tpl.bundle, files: tpl.pageFiles || Object.fromEntries((tpl.pages || []).map(name => [name, '/__uig_pages__/' + encodeURIComponent(name)])),
@@ -1173,6 +1173,42 @@ function buildMockupHtml(st) {
     ? `${pageSwitcher}${pageSections}${pageNavigationScript}${deletionScript}`
     : exportCanvas(st.customPages?.[currentPage]) || (!pageList.length ? exportCanvas(st.customHtml) : null)
       || (st.application ? renderPrototypePage(st, currentPage) : tpl.render(st.brand, st));
+  // The same allowlisted interactions work in a standalone export and in
+  // React/Next client mounts. No editor state or application endpoints are used.
+  const interactiveScript = window.UIGInteractivePrototype ? `<script>/* UIGENESIS_PROTOTYPE_RUNTIME data-export-page-content */
+    (function(){
+      var attach = ${UIGInteractivePrototype.attach.toString()};
+      var pages = ${JSON.stringify(pageList).replace(/</g, '\\u003c')};
+      var bundleFiles = ${JSON.stringify(isTemplateProject ? (tpl.pageFiles || {}) : {}).replace(/</g, '\\u003c')};
+      var current = ${JSON.stringify(currentPage).replace(/</g, '\\u003c')}, stack = [], restoring = false;
+      document.addEventListener('click', function(event){
+        var button=event.target.closest('[data-export-page]');
+        if(button && button.dataset.exportPage!==current) {
+          if(!restoring) stack.push(current); current=button.dataset.exportPage;
+        }
+      },true);
+      function navigate(name){
+        if(!pages.includes(name) || name===current) return;
+        var button = Array.from(document.querySelectorAll('[data-export-page]')).find(function(b){return b.dataset.exportPage===name});
+        if(button) button.click();
+        else {
+          var section=Array.from(document.querySelectorAll('[data-generated-page]')).find(function(s){return s.dataset.generatedPage===name});
+          if(section){if(!restoring) stack.push(current);current=name;section.scrollIntoView({behavior:'smooth'});}
+        }
+      }
+      function back(){if(!stack.length)return;var previous=stack.pop();restoring=true;try{navigate(previous)}finally{restoring=false}}
+      function action(kind){ if(kind==='add-cart') { var cart=pages.find(function(p){return /^(cart|keranjang)$/i.test(p)}); if(cart) navigate(cart); } }
+      attach(document,{pages:pages,navigate:navigate,back:back,action:action});
+      document.querySelectorAll('iframe[data-ai-code-page],iframe[data-bundled-template]').forEach(function(frame){
+        function init(){ try {
+          var doc=frame.contentDocument, base=frame.src, marker='/assets/template-sites/', pos=base.indexOf(marker), files={};
+          if(pos>=0){ var end=base.indexOf('/',pos+marker.length); var root=base.slice(0,end+1);
+            Object.keys(bundleFiles).forEach(function(name){files[name]=new URL(bundleFiles[name],root).href}); }
+          if(doc) attach(doc,{pages:pages,files:files,base:base,navigate:navigate,back:back,action:action});
+        } catch(e){} }
+        frame.addEventListener('load',init); if(frame.contentDocument?.readyState==='complete') init();
+      });
+    })();<\/script>` : '';
   return `<!doctype html>
 <html lang="id">
 <head>
@@ -1195,6 +1231,7 @@ ${!isTemplateProject ? '.ai-prototype-nav{display:none!important}' : ''}
 <body>
 <div class="mk${isTemplateProject ? ' mk-template-flat' : ''}" style="${mockupVars(st)}">
 ${pageHtml}
+${interactiveScript}
 </div>
 </body>
 </html>`;

@@ -34,7 +34,7 @@ final class MidtransCoreApi
             'payment_type' => 'qris',
             'qris' => ['acquirer' => 'gopay'],
             'transaction_details' => ['order_id' => $this->reference($reference),
-                'gross_amount' => SimulatedPayments::AMOUNT],
+                'gross_amount' => config('plans.pro.price')],
             'custom_expiry' => ['expiry_duration' => 30, 'unit' => 'minute'],
             'customer_details' => ['first_name' => $name, 'email' => $email],
         ]);
@@ -61,7 +61,7 @@ final class MidtransCoreApi
         }
         return $this->send('post', '/v2/charge', [
             'payment_type' => 'bank_transfer', 'bank_transfer' => ['bank' => $bank],
-            'transaction_details' => ['order_id' => $this->reference($reference), 'gross_amount' => SimulatedPayments::AMOUNT],
+            'transaction_details' => ['order_id' => $this->reference($reference), 'gross_amount' => config('plans.pro.price')],
             'custom_expiry' => ['expiry_duration' => 30, 'unit' => 'minute'],
             'customer_details' => ['first_name' => $name, 'email' => $email],
         ], true);
@@ -79,7 +79,7 @@ final class MidtransCoreApi
         }
         $body = [
             'payment_type' => $provider,
-            'transaction_details' => ['order_id' => $this->reference($reference), 'gross_amount' => SimulatedPayments::AMOUNT],
+            'transaction_details' => ['order_id' => $this->reference($reference), 'gross_amount' => config('plans.pro.price')],
             'custom_expiry' => ['expiry_duration' => 30, 'unit' => 'minute'],
             'customer_details' => ['first_name' => $name, 'email' => $email],
         ];

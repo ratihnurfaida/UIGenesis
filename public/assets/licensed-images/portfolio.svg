@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Ilustrasi studio kreatif">
+<defs><linearGradient id="b" x2="1" y2="1"><stop stop-color="#e9e2f7"/><stop offset="1" stop-color="#b5a1d2"/></linearGradient></defs>
+<path fill="url(#b)" d="M0 0h640v420H0z"/><path d="M119 94h310v225H119z" fill="#f5e7d7" transform="rotate(-8 274 206)"/>
+<path d="M154 119h238v157H154z" fill="#9080ba" transform="rotate(-8 274 206)"/><circle cx="271" cy="195" r="51" fill="#e6b592"/>
+<path d="m371 220 119-35 37 128-119 35z" fill="#f6e8d9"/><path d="m391 233 80-24 9 27-80 24z" fill="#d2977e"/>
+<path d="m454 82 16 6-49 131-16-6z" fill="#6a5685"/><path d="m405 213 16 6-15 20z" fill="#e9bf91"/>
+</svg>

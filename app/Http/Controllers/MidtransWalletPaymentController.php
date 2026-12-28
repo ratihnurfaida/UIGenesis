@@ -31,7 +31,7 @@ final class MidtransWalletPaymentController
         $order = $payments->owned($reference, $user);
         $subscription = $order->status === 'success' ? $subscriptions->summary(DB::table('subscriptions')
             ->where('midtrans_wallet_reference', $reference)->where('user_id', $user)->first()) : null;
-        $order->method = 'wallet'; $order->duration_days = SimulatedPayments::DAYS;
+        $order->method = 'wallet'; $order->duration_days = config('plans.pro.duration_days');
         $providers = SimulatedPayments::PROVIDERS; $providers['wallet'] = MidtransWalletPayments::PROVIDERS;
         return response()->view('subscription-payment', ['order' => $order, 'methods' => SimulatedPayments::METHODS,
             'providers' => $providers, 'statuses' => SimulatedPayments::STATUSES, 'subscription' => $subscription,

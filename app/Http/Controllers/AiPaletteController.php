@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\ReadableCode;
+use App\Support\AiUsage;
 use App\Support\DraftProjectManager;
 use App\Support\WorkersAiResponse;
 use Illuminate\Http\Client\ConnectionException;
@@ -14,8 +15,6 @@ use Throwable;
 
 class AiPaletteController
 {
-    private const FREE_MOCKUP_LIMIT = 5;
-
     public function __invoke(Request $request)
     {
         $input = $request->validate([
@@ -31,15 +30,6 @@ class AiPaletteController
         if (!$user || !$user->email_verified_at) {
             return response()->json(['message' => 'Sesi login tidak valid. Silakan masuk kembali.'], 401);
         }
-        if ($user->plan === 'free' && (int) $user->mockups_used >= self::FREE_MOCKUP_LIMIT) {
-            return response()->json([
-                'limit_reached' => true,
-                'used' => (int) $user->mockups_used,
-                'limit' => self::FREE_MOCKUP_LIMIT,
-                'message' => 'Kuota gratis 5 mockup sudah habis. Upgrade akun untuk melanjutkan.',
-            ], 429);
-        }
-
         $accountId = config('cloudflare.account_id');
         $apiToken = config('cloudflare.api_token');
         $model = config('cloudflare.workers_ai_model');
@@ -50,32 +40,21 @@ class AiPaletteController
             ], 503);
         }
 
-        $schema = '{"palettes":[{"name":"Nama palet","colors":{"primary":"#112233","secondary":"#223344","accent":"#334455","background":"#F5F5F5","text":"#222222"}}]}';
-        $templateContext = !empty($input['template_name'])
-            ? ' Template acuan: "'.$input['template_name'].'". Buat warna yang sesuai dengan karakter template ini.'
-            : '';
-        $prompt = sprintf(
-            'Buat tepat 3 rekomendasi palet warna untuk aplikasi bernama "%s". Kategori aplikasi: "%s". Gaya desain: "%s".%s Balas hanya JSON valid dengan format persis %s. Gunakan kode HEX enam digit untuk peran primary, secondary, accent, background, text. Beri nama singkat yang informatif. Pilih keluarga warna dan latar yang berbeda secara visual sesuai kategori dan gaya. Jaga harmoni tiap palet dan keterbacaan teks pada latar dengan rasio minimal 4.5:1. Hindari palet identik atau hampir identik.',
-            $input['app_name'] ?? 'Aplikasi Baru',
-            $input['category'],
-            $input['style'],
-            $templateContext,
-            $schema,
-        );
+        $prompt = \App\Support\AiPalettePrompt::build($input);
         $startedAt = now();
 
         try {
-            $response = Http::withToken($apiToken)
-                ->acceptJson()
-                ->timeout(45)
-                ->post("https://api.cloudflare.com/client/v4/accounts/{$accountId}/ai/run/{$model}", [
+            $body = [
                     'messages' => [
                         ['role' => 'system', 'content' => 'Kamu adalah desainer UI/UX. Ikuti instruksi dan keluarkan JSON saja.'],
                         ['role' => 'user', 'content' => $prompt],
                     ],
                     'response_format' => ['type' => 'json_object'],
+                    'max_tokens' => 1024,
                     'chat_template_kwargs' => ['enable_thinking' => false],
-                ]);
+                ];
+            $response = AiUsage::capture('palette', 'cloudflare', (string) $model, $body, fn () => Http::withToken($apiToken)
+                ->acceptJson()->timeout(45)->post("https://api.cloudflare.com/client/v4/accounts/{$accountId}/ai/run/{$model}", $body));
 
             if (!$response->successful()) {
                 report(new \RuntimeException('Workers AI returned HTTP '.$response->status()));
@@ -184,6 +163,8 @@ class AiPaletteController
             report($exception);
 
             return response()->json(['message' => 'Workers AI mengirim respons yang bukan JSON valid. Coba generate lagi.'], 502);
+        } catch (\App\Support\AiBudgetException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 503);
         } catch (Throwable $exception) {
             report($exception);
 

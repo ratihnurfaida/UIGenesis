@@ -5,6 +5,7 @@
   <title>Langganan dan Pembayaran — UIGenesis</title>
   <link rel="stylesheet" href="{{ asset('assets/css/tailwind.css') }}?v={{ filemtime(public_path('assets/css/tailwind.css')) }}">
   <link rel="stylesheet" href="{{ asset('assets/css/subscription-management.css') }}?v={{ filemtime(public_path('assets/css/subscription-management.css')) }}">
+  <link rel="stylesheet" href="{{ asset('assets/css/mobile-ux.css') }}?v={{ filemtime(public_path('assets/css/mobile-ux.css')) }}">
 </head>
 <body class="app-theme manage-page">
   @include('partials.subscription-page-header')
@@ -18,8 +19,9 @@
       </div>
       <p class="manage-plan">{{ $subscription['plan'] }}</p>
       @if(strtolower($subscription['plan']) === 'pro')
-        <p class="manage-price">Rp{{ number_format(\App\Support\SimulatedPayments::AMOUNT, 0, ',', '.') }} <span>/ {{ \App\Support\SimulatedPayments::DAYS }} hari</span></p>
+        <p class="manage-price">Rp{{ number_format(config('plans.pro.price'), 0, ',', '.') }} <span>/ {{ config('plans.pro.duration_days') }} hari</span></p>
       @endif
+      @include('partials.plan-benefits', ['plan' => $subscription['plan'] === 'Pro' ? 'pro' : 'free'])
       <dl class="manage-facts">
         @if($subscription['start'])
           <div><dt>Tanggal aktivasi</dt><dd>{{ \Illuminate\Support\Carbon::parse($subscription['start'])->locale('id')->translatedFormat('j F Y') }}</dd></div>

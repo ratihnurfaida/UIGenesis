@@ -8,8 +8,6 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 final class SimulatedPayments
 {
-    public const AMOUNT = 49000;
-    public const DAYS = 30;
     public const METHODS = ['qris' => 'QRIS', 'bank' => 'Transfer bank / virtual account', 'wallet' => 'Dompet digital'];
     public const PROVIDERS = [
         'bank' => ['bca' => 'BCA', 'bni' => 'BNI', 'bri' => 'BRI', 'mandiri' => 'Mandiri'],
@@ -38,7 +36,7 @@ final class SimulatedPayments
     private function insertOrder(string $userId, array $data): object
     {
         $provider = $data['provider'] ?? null;
-        $values = ['plan_code' => 'pro', 'amount' => self::AMOUNT, 'duration_days' => self::DAYS,
+        $values = ['plan_code' => 'pro', 'amount' => config('plans.pro.price'), 'duration_days' => config('plans.pro.duration_days'),
             'billing_name' => trim($data['billing_name']), 'billing_email' => trim($data['billing_email']),
             'method' => $data['payment_method'], 'provider' => $provider];
         $reference = 'SIM-'.strtoupper((string) Str::ulid());

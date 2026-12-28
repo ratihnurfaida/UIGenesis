@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Ilustrasi hidangan restoran dengan sayuran dan alat makan">
+<defs>
+<linearGradient id="table" x2="1" y2="1"><stop stop-color="#bd8b65"/><stop offset="1" stop-color="#75503b"/></linearGradient>
+<radialGradient id="plate"><stop stop-color="#fff6e2"/><stop offset=".8" stop-color="#e8d3ae"/><stop offset="1" stop-color="#c5a57e"/></radialGradient>
+<linearGradient id="roast" x2="1" y2="1"><stop stop-color="#e6a064"/><stop offset="1" stop-color="#995437"/></linearGradient>
+</defs>
+<path fill="url(#table)" d="M0 0h800v500H0z"/>
+<g stroke="#e6b389" opacity=".23"><path d="M0 90h800M0 192h800M0 294h800M0 396h800"/></g>
+<path fill="#e3c9a8" d="m0 0 228 0L0 291z" opacity=".8"/>
+<ellipse cx="414" cy="270" rx="246" ry="202" fill="#4b3529" opacity=".25"/>
+<ellipse cx="401" cy="245" rx="237" ry="202" fill="url(#plate)"/>
+<ellipse cx="401" cy="245" rx="197" ry="165" fill="#f1dfbf" stroke="#cbb18e" stroke-width="3"/>
+<path fill="url(#roast)" stroke="#995a38" stroke-width="3" d="M305 210q54-65 142-36t76 86q-29 66-120 82t-118-36q-18-49 20-96z"/>
+<g stroke="#82462f" stroke-width="5" opacity=".6"><path d="m327 206 132 103m-104-124 134 105m-97-110 117 91"/></g>
+<g fill="#718657"><ellipse cx="281" cy="199" rx="26" ry="12" transform="rotate(-40 281 199)"/><ellipse cx="261" cy="231" rx="23" ry="12" transform="rotate(25 261 231)"/><ellipse cx="297" cy="178" rx="22" ry="11" transform="rotate(-15 297 178)"/><ellipse cx="480" cy="324" rx="25" ry="11" transform="rotate(-30 480 324)"/><ellipse cx="508" cy="302" rx="24" ry="12" transform="rotate(-55 508 302)"/></g>
+<g fill="#b6553e"><circle cx="290" cy="269" r="13"/><circle cx="270" cy="294" r="12"/><circle cx="307" cy="320" r="13"/><circle cx="518" cy="191" r="12"/></g>
+<g stroke="#e9d6bb" stroke-width="8" fill="none" stroke-linecap="round"><path d="M104 176v188m-14-188v43q14 16 28 0v-43m-14 0v45M696 174v190m0-190q-31 40 0 90"/></g>
+</svg>

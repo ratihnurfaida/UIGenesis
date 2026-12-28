@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Ilustrasi buku belajar">
+<defs><linearGradient id="b" x2="1" y2="1"><stop stop-color="#dbeafe"/><stop offset="1" stop-color="#93b6dc"/></linearGradient></defs>
+<path fill="url(#b)" d="M0 0h640v420H0z"/><ellipse cx="316" cy="339" rx="220" ry="28" fill="#486b9a" opacity=".2"/>
+<path d="m122 264 179-39 200 43-180 48z" fill="#f1bf67"/><path d="m122 264 199 52v24l-199-52z" fill="#c98a43"/><path d="m321 316 180-48v24l-180 48z" fill="#f6e8cf"/>
+<path d="M126 172q86-32 183 22 92-58 188-23v80q-92-29-188 24-94-49-183-21z" fill="#fdf6e8" stroke="#6889b1" stroke-width="5"/>
+<path d="M309 194v81M148 194q70-16 139 18m-139 3q70-16 139 18m48-21q74-36 140-22m-140 44q74-36 140-22" fill="none" stroke="#a7b9d1" stroke-width="5"/>
+<circle cx="495" cy="80" r="26" fill="#f4c66d"/>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Ilustrasi aksesori dan kain koleksi busana">
+<defs>
+<linearGradient id="bg" x2="1" y2="1"><stop stop-color="#f5e6d4"/><stop offset="1" stop-color="#b99882"/></linearGradient>
+<linearGradient id="bag" x2="1" y2="1"><stop stop-color="#9e6049"/><stop offset=".5" stop-color="#c88663"/><stop offset="1" stop-color="#794832"/></linearGradient>
+</defs>
+<path fill="url(#bg)" d="M0 0h800v500H0z"/>
+<path fill="#c8a08a" d="M0 110q170 44 285 13t220 31L444 500H0z"/>
+<g fill="none" stroke="#9f7968" opacity=".4" stroke-width="4"><path d="M0 174q143 60 302 6M0 246q159 43 280-13M0 326q137 25 270-18M0 407q124-10 228-37"/></g>
+<ellipse cx="463" cy="409" rx="204" ry="36" fill="#674434" opacity=".25"/>
+<path d="M356 258q-3-146 103-146t109 146" fill="none" stroke="#764632" stroke-width="22"/>
+<path d="M356 256q-3-137 103-137t109 137" fill="none" stroke="#c98a66" stroke-width="9"/>
+<path d="M317 246q145 25 293 0l-20 145q-118 46-251 0z" fill="url(#bag)" stroke="#805039" stroke-width="4"/>
+<path d="M319 251q145 24 288 0l-12 52q-130 32-267 0z" fill="#b67352" stroke="#8e533a" stroke-width="3"/>
+<rect x="446" y="287" width="39" height="23" rx="5" fill="#e7bc78" stroke="#9f7744" stroke-width="3"/>
+<path d="M358 368q102 30 211 0" fill="none" stroke="#e2a47f" stroke-width="2" stroke-dasharray="5 5"/>
+<g fill="none" stroke="#b78c4d" stroke-width="6"><ellipse cx="142" cy="365" rx="24" ry="15" transform="rotate(-20 142 365)"/><ellipse cx="191" cy="385" rx="24" ry="15" transform="rotate(20 191 385)"/></g>
+</svg>

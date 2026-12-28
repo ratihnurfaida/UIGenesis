@@ -1,0 +1,8 @@
+.target-picker:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.target-picker [hidden] { display: none !important; }
+.target-picker #targetPickerControls:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.target-picker button, .target-picker select { border: 1px solid var(--border, #cbd5e1); background: var(--surface, #fff); color: var(--text-primary, #172033); border-radius: 10px; padding: 7px 12px; font: inherit; font-size: 13px; }
+.target-picker button { cursor: pointer; font-weight: 600; }
+.target-picker button[aria-pressed="true"] { background: var(--primary-soft, #e0e7ff); border-color: var(--primary, #4f46e5); }
+.target-picker button:focus-visible, .target-picker select:focus-visible { outline: 2px solid var(--primary, #4f46e5); outline-offset: 2px; }
+.target-picker label, #targetPickerStatus { color: var(--text-secondary, #475569); font-size: 13px; }

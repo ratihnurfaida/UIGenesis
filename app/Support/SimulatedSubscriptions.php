@@ -26,20 +26,20 @@ final class SimulatedSubscriptions
     public function activate(object $order, CarbonInterface $verifiedAt): void
     {
         if (!$this->enabled() || DB::transactionLevel() < 1 || $order->status !== 'pending'
-            || $order->plan_code !== 'pro' || (int) $order->amount !== SimulatedPayments::AMOUNT
-            || (int) $order->duration_days !== SimulatedPayments::DAYS
+            || $order->plan_code !== 'pro' || (int) $order->amount !== config('plans.pro.price')
+            || (int) $order->duration_days !== config('plans.pro.duration_days')
             || $verifiedAt->gte(\Illuminate\Support\Carbon::parse($order->expires_at))) {
             throw new RuntimeException('Aktivasi simulasi tidak tersedia untuk pesanan ini.');
         }
         $user = DB::table('users')->where('id', $order->user_id)->lockForUpdate()->first();
-        if (!$user || !$user->email_verified_at || $user->plan !== 'free') {
-            throw new RuntimeException('Aktivasi simulasi hanya tersedia untuk akun Gratis terverifikasi.');
+        if (!$user || !$user->email_verified_at) {
+            throw new RuntimeException('Aktivasi simulasi memerlukan akun terverifikasi.');
         }
         if ($this->current($order->user_id)) {
             throw new RuntimeException('Langganan simulasi masih aktif.');
         }
         $plan = DB::table('plans')->where('code', 'pro')->where('is_active', true)->first();
-        if (!$plan || (float) $plan->price !== (float) SimulatedPayments::AMOUNT) {
+        if (!$plan || (float) $plan->price !== (float) config('plans.pro.price')) {
             throw new RuntimeException('Paket Pro belum disiapkan atau harganya tidak sesuai.');
         }
         $existing = DB::table('subscriptions')->where('user_id', $order->user_id)
@@ -54,10 +54,10 @@ final class SimulatedSubscriptions
             'id' => ReadableCode::nextId('subscriptions'), 'user_id' => $order->user_id,
             'plan_id' => $plan->id, 'simulated_payment_reference' => $order->reference,
             'status' => 'active', 'starts_at' => $verifiedAt,
-            'ends_at' => $verifiedAt->copy()->addDays(SimulatedPayments::DAYS),
+            'ends_at' => $verifiedAt->copy()->addDays(config('plans.pro.duration_days')),
             'created_at' => $verifiedAt, 'updated_at' => $verifiedAt,
         ]);
-        // Never change users.plan or mockups_used. AI entitlement remains unchanged.
+        // Entitlement is derived from the active subscription; preserve the free counter.
     }
 
     // Called only after the provider response has been validated under the order lock.
@@ -70,26 +70,26 @@ final class SimulatedSubscriptions
         [$table] = self::REFERENCES[$referenceColumn];
         $stored = DB::table($table)->where('reference', $order->reference)->where('user_id', $order->user_id)->first();
         if (!$stored || $stored->status !== 'pending' || $stored->currency !== 'IDR'
-            || (int) $stored->amount !== SimulatedPayments::AMOUNT
+            || (int) $stored->amount !== config('plans.pro.price')
             || !$stored->expires_at || $at->gte(\Illuminate\Support\Carbon::parse($stored->expires_at))) {
             throw new RuntimeException('Pesanan tidak dapat diaktifkan. Periksa status pembayaran.');
         }
         $user = DB::table('users')->where('id', $stored->user_id)->lockForUpdate()->first();
-        if (!$user || !$user->email_verified_at || $user->plan !== 'free' || $this->current($stored->user_id)
+        if (!$user || !$user->email_verified_at || $this->current($stored->user_id)
             || DB::table('subscriptions')->where($referenceColumn, $stored->reference)->exists()) {
             throw new RuntimeException('Akun atau pesanan sudah memiliki langganan.');
         }
         $plan = DB::table('plans')->where('code', 'pro')->where('is_active', true)->first();
-        if (!$plan || (float) $plan->price !== (float) SimulatedPayments::AMOUNT) {
+        if (!$plan || (float) $plan->price !== (float) config('plans.pro.price')) {
             throw new RuntimeException('Referensi paket Pro belum sesuai.');
         }
         DB::table('subscriptions')->insert([
             'id' => ReadableCode::nextId('subscriptions'), 'user_id' => $stored->user_id,
             'plan_id' => $plan->id, $referenceColumn => $stored->reference, 'status' => 'active',
-            'starts_at' => $at, 'ends_at' => $at->copy()->addDays(SimulatedPayments::DAYS),
+            'starts_at' => $at, 'ends_at' => $at->copy()->addDays(config('plans.pro.duration_days')),
             'created_at' => $at, 'updated_at' => $at,
         ]);
-        // Sandbox activation never changes users.plan or mockups_used.
+        // Sandbox activation never changes the free counter.
     }
 
     public function source(object $subscription): ?string
@@ -136,6 +136,7 @@ final class SimulatedSubscriptions
             if ($hasWallet) $query->orWhereNotNull('midtrans_wallet_reference');
         });
         return $query
+            ->whereIn('plan_id', DB::table('plans')->where('code', 'pro')->where('price', config('plans.pro.price'))->select('id'))
             ->where('status', 'active')->where('starts_at', '<=', now())->where('ends_at', '>', now())
             ->orderByDesc('ends_at')->first();
     }

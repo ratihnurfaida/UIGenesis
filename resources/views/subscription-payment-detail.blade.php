@@ -5,6 +5,7 @@
   <title>Rincian Pembayaran — UIGenesis</title>
   <link rel="stylesheet" href="{{ asset('assets/css/tailwind.css') }}?v={{ filemtime(public_path('assets/css/tailwind.css')) }}">
   <link rel="stylesheet" href="{{ asset('assets/css/subscription-management.css') }}?v={{ filemtime(public_path('assets/css/subscription-management.css')) }}">
+  <link rel="stylesheet" href="{{ asset('assets/css/mobile-ux.css') }}?v={{ filemtime(public_path('assets/css/mobile-ux.css')) }}">
 </head>
 <body class="app-theme manage-page">
   @include('partials.subscription-page-header')

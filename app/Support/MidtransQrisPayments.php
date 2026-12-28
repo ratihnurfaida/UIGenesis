@@ -45,7 +45,7 @@ final class MidtransQrisPayments
         [$order, $created] = DB::transaction(function () use ($userId, $data): array {
             $user = DB::table('users')->where('id', $userId)->lockForUpdate()->first();
             abort_unless($user, 404);
-            if (!$user->email_verified_at || $user->plan !== 'free') {
+            if (!$user->email_verified_at) {
                 throw new ConflictHttpException('Akun belum memenuhi syarat pembayaran.');
             }
             $active = app(SimulatedSubscriptions::class)->current($userId);
@@ -71,7 +71,7 @@ final class MidtransQrisPayments
             DB::table('midtrans_qris_orders')->insert([
                 'reference' => $reference, 'user_id' => $userId, 'request_id' => $data['request_id'],
                 'billing_name' => trim($data['billing_name']), 'billing_email' => trim($data['billing_email']),
-                'amount' => SimulatedPayments::AMOUNT, 'currency' => 'IDR', 'status' => 'pending',
+                'amount' => config('plans.pro.price'), 'currency' => 'IDR', 'status' => 'pending',
                 'expires_at' => now()->addMinutes(30), 'created_at' => now(), 'updated_at' => now(),
             ]);
             return [$this->owned($reference, $userId), true];
@@ -126,8 +126,8 @@ final class MidtransQrisPayments
             || ($payload['order_id'] ?? null) !== $order->reference
             || ($payload['currency'] ?? null) !== 'IDR' || $order->currency !== 'IDR'
             || ($payload['payment_type'] ?? null) !== 'qris'
-            || !preg_match('/^49000(?:\\.0+)?$/D', $amount)
-            || (int) $order->amount !== SimulatedPayments::AMOUNT) {
+            || !PlanPolicy::matchesProPrice($amount)
+            || (int) $order->amount !== config('plans.pro.price')) {
             throw new RuntimeException('Data transaksi tidak sesuai.');
         }
     }

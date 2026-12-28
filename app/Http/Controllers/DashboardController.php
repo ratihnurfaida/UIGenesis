@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Support\MultipleDraftManager as Drafts;
 use App\Support\SimulatedSubscriptions;
+use App\Support\MockupQuota;
 
 class DashboardController
 {
@@ -75,7 +76,7 @@ class DashboardController
         return view('dashboard', [
             'user' => session('uig_user'),
             'userId' => $userId,
-            'usage' => ['used' => (int) $account->mockups_used, 'limit' => $account->plan === 'free' ? 5 : null, 'plan' => $account->plan],
+            'usage' => app(MockupQuota::class)->snapshot($account),
             'simulatedSubscription' => $simulatedSubscription,
             'expiredSubscription' => $expiredSubscription,
             'expiredSubscriptionSource' => $expiredSubscription ? $subscriptions->source($expiredSubscription) : null,

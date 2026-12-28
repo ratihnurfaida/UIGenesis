@@ -11,6 +11,54 @@
   // The creation method is the welcome screen, before the numbered workflow.
   $('#view-generator').insertBefore($('#methodSection'), $('#flowSteps'));
   const endpoints = window.UIGENESIS_ENDPOINTS || {};
+  const pendingAiKeys = new Map();
+  function newAiRequestId() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
+    const hex = [...bytes].map(n => n.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  async function aiFetch(url, options) {
+    const fingerprint = url + '\0' + options.body;
+    let entry = pendingAiKeys.get(fingerprint);
+    if (!entry || Date.now() - entry.created > 7200000) {
+      entry = { id: newAiRequestId(), created: Date.now() };
+      pendingAiKeys.set(fingerprint, entry);
+    }
+    const response = await fetch(url, { ...options, headers: { ...options.headers, 'X-AI-Request-ID': entry.id } });
+    // Keep the key if the connection or streamed body is lost, so a retry cannot charge twice.
+    if (response.status !== 409) {
+      response.clone().arrayBuffer().then(() => {
+        if (pendingAiKeys.get(fingerprint) === entry) pendingAiKeys.delete(fingerprint);
+      }).catch(() => {});
+    }
+    return response;
+  }
+  const currentPlan = () => quotaEl.dataset.plan === 'pro' ? 'pro' : 'free';
+  const planPolicy = () => window.UIGENESIS_PLAN_POLICIES?.[currentPlan()] || {};
+  const maxAiPages = () => Number(planPolicy().max_pages) || 1;
+  const pageSelectionLimit = () => generatorMode === 'template' ? 12 : maxAiPages();
+  function featureHint(operation) {
+    const limit = planPolicy().daily?.[operation];
+    return Number(limit) > 0 ? 'Maksimal ' + limit + ' kali/hari. Reset pukul 00.00 WIB.' : 'Penggunaan fitur ini terpisah dari kuota mockup.';
+  }
+  function installAiCreditHints() {
+    const add = (selector, message) => {
+      const button = $(selector);
+      if (!button) return;
+      const hint = document.createElement('small');
+      hint.className = 'tw:text-xs tw:text-[var(--text-secondary)]';
+      hint.textContent = message;
+      button.insertAdjacentElement('afterend', hint);
+      return hint;
+    };
+    const paletteHint = add('#recommendBtn', featureHint('palette'));
+    if (paletteHint) paletteHint.id = 'aiPaletteLimitHint';
+    const mockupHint = add('#buildAppBtn', 'Menggunakan 1 kuota mockup jika berhasil.');
+    if (mockupHint) { mockupHint.id = 'aiMockupCreditEstimate'; mockupHint.hidden = true; }
+  }
+  installAiCreditHints();
   const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
   async function uploadUserImage(file, filename = file.name || 'image.webp') {
     if (!endpoints.imageUpload) throw new Error('Endpoint penyimpanan gambar belum tersedia.');
@@ -26,20 +74,37 @@
     return result.url;
   }
 
-  function updateMockupQuota(used, limit) {
+  function updateMockupQuota(used, limit, plan = null) {
     quotaEl.dataset.used = used;
     quotaEl.dataset.limit = limit ?? '';
-    const sidebarQuota = $('#sidebarQuotaText');
-    if (limit === null) {
-      quotaEl.textContent = 'Paket Pro: mockup tanpa batas.';
-      if (sidebarQuota) sidebarQuota.textContent = 'Nikmati mockup tanpa batas dan semua template.';
-      return;
-    }
-    quotaEl.textContent = used >= limit
-      ? `Kuota gratis habis: ${used} dari ${limit} mockup.`
-      : `Mockup gratis tersisa: ${limit - used} dari ${limit}.`;
-    if (sidebarQuota) sidebarQuota.textContent = `Paket gratis: ${Math.max(0, limit - used)} dari ${limit} mockup tersisa.`;
+    if (plan === 'pro' || plan === 'free') quotaEl.dataset.plan = plan;
+    else if (Number(limit) === Number(window.UIGENESIS_PLAN_POLICIES?.pro?.generations)) quotaEl.dataset.plan = 'pro';
+    else if (Number(limit) === Number(window.UIGENESIS_PLAN_POLICIES?.free?.generations)) quotaEl.dataset.plan = 'free';
+    const remaining = Math.max(0, Number(limit) - Number(used));
+    quotaEl.textContent = 'Kuota AI ' + remaining + '/' + limit;
+    const sidebarQuota = $('#sidebarQuotaText'), progress = $('#sidebarQuotaProgress');
+    if (sidebarQuota) sidebarQuota.textContent = quotaEl.textContent;
+    if (progress) { progress.max = Number(limit); progress.value = remaining; }
+    renderExportPolicy();
+    updatePagePolicy();
+    const paletteHint = $('#aiPaletteLimitHint');
+    if (paletteHint) paletteHint.textContent = featureHint('palette');
+    $('#setPlanBadge').textContent = currentPlan() === 'pro' ? 'Pro' : 'Gratis';
+    $('#setPlanHint').textContent = quotaEl.textContent;
+    $$('[data-plan-detail]').forEach(detail => { detail.hidden = detail.dataset.planDetail !== currentPlan(); });
   }
+  let lastPlanRefresh = 0;
+  async function refreshPlanUsage() {
+    if (!endpoints.planUsage || Date.now() - lastPlanRefresh < 10000) return;
+    lastPlanRefresh = Date.now();
+    try {
+      const response = await fetch(endpoints.planUsage, { headers: { Accept: 'application/json' } });
+      if (!response.ok) return;
+      const usage = await response.json();
+      if (Number.isFinite(usage.used) && Number.isFinite(usage.limit)) updateMockupQuota(usage.used, usage.limit, usage.plan);
+    } catch (_) { /* Keep the last known plan while offline. */ }
+  }
+  window.addEventListener('focus', refreshPlanUsage);
 
   /* ---------- 01. DATA DRAFT & STATE ---------- */
   const defaultState = () => ({
@@ -80,6 +145,10 @@
   const editorHistory = new UIGEditorHistory.EditorHistory();
   let editorHistorySuspended = false, editorHistoryGroup = null, editorGroupSequence = 0;
   let editorViewportRestore = 0, pendingEditorViewport = null;
+  let targetPicker = null;
+  let workspaceZoom = 'fit';
+  let previewReturnStep = null, previewPageKey = '';
+  let aiElementRequest = null, aiElementProposal = null, aiElementGeneration = 0;
   function captureEditorViewport() {
     const frame = mockEl.querySelector('iframe[data-bundled-template]');
     const root = frame?.contentDocument?.body || mockEl;
@@ -198,12 +267,12 @@
   function editorDesign() {
     const { customPages, customHtml, colors, font, radius, mode, harmony, brand, logo } = state;
     return { customPages: customPages || {}, customHtml: customHtml || '', colors, font, radius, mode, harmony, brand, logo,
-      templatePages: state.templatePages, application: state.application };
+      templatePages: state.templatePages, application: state.application || null };
   }
   function updateEditorHistoryControls() {
     const controls = $('#editorHistoryControls');
     if (!controls) return;
-    const visible = $('#generatorFlow').classList.contains('stage-edit') && state.templateReady && !isAiGeneratedProject();
+    const visible = $('#generatorFlow').classList.contains('stage-edit') && (state.templateReady || isAiGeneratedProject());
     controls.hidden = !visible;
     $('#editorUndoBtn').disabled = !editorHistory.undoStack.length;
     $('#editorRedoBtn').disabled = !editorHistory.redoStack.length;
@@ -214,7 +283,7 @@
     updateEditorHistoryControls();
   }
   function recordEditorHistory() {
-    if (editorHistorySuspended || !editorHistory.current || !state.templateReady || isAiGeneratedProject()
+    if (editorHistorySuspended || !editorHistory.current || !(state.templateReady || isAiGeneratedProject())
         || !$('#generatorFlow').classList.contains('stage-edit')) return;
     editorHistory.record(editorDesign(), state.currentPage, editorHistoryGroup);
     updateEditorHistoryControls();
@@ -226,25 +295,12 @@
   }
   function ensureEditorIdentity(element) {
     if (!element || !state.templateReady || isAiGeneratedProject()) return null;
-    if (!element.hasAttribute('data-uig-editor-id')) {
-      // Recreate the same identity when undo returns to untouched template
-      // markup. Subsequent HTML edits retain the attribute on the replacement.
-      const path = [];
-      const root = element.ownerDocument === document ? mockEl : element.ownerDocument.body;
-      for (let node = element; node && node !== root; node = node.parentElement) {
-        const index = node.parentElement ? [...node.parentElement.children].indexOf(node) : 0;
-        path.unshift(node.tagName.toLowerCase() + '-' + index);
-      }
-      let identity = ['uig', state.type, encodeURIComponent(state.currentPage || 'Home'), ...path].join('_');
-      if (root.querySelector('[data-uig-editor-id="' + CSS.escape(identity) + '"]')) {
-        identity = 'uig-' + uuid();
-      }
-      element.setAttribute('data-uig-editor-id', identity);
-    }
-    return element.getAttribute('data-uig-editor-id');
+    if (element.hasAttribute('data-uig-editor-id')) return element.getAttribute('data-uig-editor-id') || null;
+    const root = element.ownerDocument === document ? mockEl : element.ownerDocument.body;
+    return UIGEditorTargets.identify(element, root, state.type + '_' + (state.currentPage || 'Home'));
   }
   function moveEditorHistory(direction) {
-    if (!$('#generatorFlow').classList.contains('stage-edit') || !state.templateReady || isAiGeneratedProject()) return;
+    if (!$('#generatorFlow').classList.contains('stage-edit') || !(state.templateReady || isAiGeneratedProject())) return;
     const previousPage = state.currentPage;
     const previousPages = JSON.stringify(currentPrototypePages());
     const currentViewport = rememberEditorViewport();
@@ -254,6 +310,9 @@
     try {
       Object.assign(state, snapshot.design);
       if (snapshot.page) state.currentPage = snapshot.page;
+      if (isAiGeneratedProject()) {
+        resetAiElementReview(); renderMockup(true); saveDraft(); return;
+      }
       if (state.currentPage !== previousPage || previousPages !== JSON.stringify(currentPrototypePages()) || !restoreHistoryOnCurrentPage(currentViewport)) {
         selectCanvasElement(null, mockEl);
         screenEl.style.setProperty('--history-preview-height', mockEl.offsetHeight + 'px');
@@ -268,7 +327,7 @@
   }
   function editorHistoryShortcut(event, inCanvas = false) {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || !$('#generatorFlow').classList.contains('stage-edit')
-        || !state.templateReady || isAiGeneratedProject()) return;
+        || !(state.templateReady || isAiGeneratedProject())) return;
     const target = event.target;
     if (!inCanvas && target.closest?.('input,textarea,select,[contenteditable=true]')) return;
     if (inCanvas && target.closest?.('input,textarea,select')) return;
@@ -320,6 +379,14 @@
     } finally { clearTimeout(timer); }
   }
   function setDraftSaveStatus(message, stateName = 'saved') {
+    const workspaceStatus = $('#workspaceSaveStatus');
+    if (workspaceStatus) workspaceStatus.textContent = message || 'Perubahan tersimpan';
+    const previewStatus = $('#previewSaveStatus');
+    if (previewStatus) {
+      previewStatus.textContent = message || 'Perubahan tersimpan';
+      previewStatus.dataset.state = stateName;
+      $('#previewReview').hidden = stateName !== 'conflict';
+    }
     const status = $('#draftSaveStatus');
     if (!status) return;
     status.hidden = !message;
@@ -765,8 +832,9 @@
   /* ---------- 05. MODAL & SHORTCUT GLOBAL ---------- */
   let subscriptionReturnFocus = null;
   function openModal(id) {
+    if (id === '#exportModal' || id === '#upgradeModal') refreshPlanUsage();
     if (id === '#upgradeModal') {
-      subscriptionReturnFocus = document.activeElement === document.body ? $('#sidebarUpgradeBtn') : document.activeElement;
+      subscriptionReturnFocus = document.activeElement === document.body ? $('#viewTitle') : document.activeElement;
       $('#upgradeModal .subscription-panel').scrollTop = 0;
     }
     $(id).classList.add('open');
@@ -779,11 +847,11 @@
     const subscriptionWasOpen = $('#upgradeModal').classList.contains('open');
     $$('.modal-backdrop').forEach(m => m.classList.remove('open'));
     if (subscriptionWasOpen) {
-      (subscriptionReturnFocus?.isConnected ? subscriptionReturnFocus : $('#sidebarUpgradeBtn'))?.focus({ preventScroll: true });
+      (subscriptionReturnFocus?.isConnected && subscriptionReturnFocus.getClientRects().length ? subscriptionReturnFocus : $('#viewTitle'))?.focus({ preventScroll: true });
       subscriptionReturnFocus = null;
     }
   }
-  $('#sidebarUpgradeBtn')?.addEventListener('click', () => openModal('#upgradeModal'));
+  $('#subscriptionPlansBtn')?.addEventListener('click', () => openModal('#upgradeModal'));
   $('#upgradeModal').addEventListener('click', e => {
     if (e.target.closest('[data-subscription-checkout]')) closeModals();
   });
@@ -831,7 +899,6 @@
   $('#typeGrid').addEventListener('click', async e => {
     const b = e.target.closest('[data-type]');
     if (!b) return;
-    if (!await consumeMockupUse()) return;
     state.type = b.dataset.type;
     Stats.bump('mockups');
     syncControls(); renderMockup(true); saveDraft();
@@ -1039,6 +1106,7 @@
     });
   }
   function renderCategoryOptions(category, selectedPages = [], selectedFeatures = []) {
+    updatePagePolicy();
     if (!category || !CATEGORY_FIELDS[category]) {
       $('#pageOptions').innerHTML = '';
       $('#featureOptions').innerHTML = '';
@@ -1066,6 +1134,15 @@
   $('#appCategory').value = appBrief.category || '';
   $('#appStyle').value = appBrief.style || '';
   $('#siteStructure').value = appBrief.site_structure || 'multi_page';
+  function updatePagePolicy() {
+    const hint = $('#pagePolicyHint');
+    if (hint) {
+      hint.hidden = generatorMode === 'template';
+      hint.textContent = 'Paket aktif mendukung maksimal ' + maxAiPages() + ' halaman atau bagian per generate.';
+    }
+    if ($('#customPagePolicyHint')) $('#customPagePolicyHint').hidden = generatorMode === 'template';
+  }
+  updatePagePolicy();
   function updateStructureLabels() {
     $('#pageOptionsLegend').textContent = $('#siteStructure').value === 'single_page' ? 'Bagian yang dibutuhkan' : 'Halaman yang dibutuhkan';
   }
@@ -1448,14 +1525,14 @@
     const existing = [...CATEGORY_FIELDS[category].pages, ...customPageChoices].find(page => page.toLocaleLowerCase() === key);
     const selectedPages = $$('#pageOptions input:checked').map(item => item.value);
     if (existing) {
-      if (!selectedPages.includes(existing) && selectedPages.length >= 12) { message.textContent = 'Maksimal 12 halaman. Hapus pilihan lain untuk menambah halaman.'; return; }
+      if (!selectedPages.includes(existing) && selectedPages.length >= pageSelectionLimit()) { message.textContent = 'Maksimal ' + pageSelectionLimit() + ' halaman untuk paket aktif. Hapus pilihan lain untuk menambah halaman.'; return; }
       if (!selectedPages.includes(existing)) selectedPages.push(existing);
       renderCategoryOptions(category, selectedPages, $$('#featureOptions input:checked').map(item => item.value));
       saveDraft();
       input.value = '';
       return;
     }
-    if (selectedPages.length >= 12) { message.textContent = 'Maksimal 12 halaman. Hapus pilihan lain untuk menambah halaman.'; return; }
+    if (selectedPages.length >= pageSelectionLimit()) { message.textContent = 'Maksimal ' + pageSelectionLimit() + ' halaman untuk paket aktif. Hapus pilihan lain untuk menambah halaman.'; return; }
     customPageChoices.push(name);
     selectedPages.push(name);
     renderCategoryOptions(category, selectedPages, $$('#featureOptions input:checked').map(item => item.value));
@@ -1480,7 +1557,7 @@
   $('#pageOptions').addEventListener('change', event => {
     const category = $('#appCategory').value;
     let pages = $$('#pageOptions input:checked').map(input => input.value);
-    const exceededPageLimit = pages.length > 12;
+    const exceededPageLimit = pages.length > pageSelectionLimit();
     if (exceededPageLimit) {
       const changedInput = event.target;
       if (changedInput.matches('input[type="checkbox"]')) changedInput.checked = false;
@@ -1488,7 +1565,7 @@
     }
     const selectedFeatures = $$('#featureOptions input:checked').map(input => input.value);
     renderCategoryOptions(category, pages, selectedFeatures);
-    if (exceededPageLimit) $('#customPageMessage').textContent = 'Maksimal 12 halaman yang bisa dipilih.';
+    if (exceededPageLimit) $('#customPageMessage').textContent = 'Maksimal ' + pageSelectionLimit() + ' halaman untuk paket aktif.';
     saveDraft();
   });
   $('#featureOptions').addEventListener('change', saveDraft);
@@ -1496,11 +1573,26 @@
     && state.application?.generationMode !== 'template'
     && Boolean(state.application?.generationMode === 'ai' || state.application?.aiMockup);
   function setFlowStep(step) {
+    const mockupEstimate = $('#aiMockupCreditEstimate');
+    if (mockupEstimate) {
+      mockupEstimate.hidden = generatorMode !== 'ai';
+      if (!mockupEstimate.hidden) {
+        mockupEstimate.textContent = 'Menggunakan 1 kuota mockup jika berhasil.';
+      }
+    }
+    targetPicker?.reset();
     const wasEditing = $('#generatorFlow').classList.contains('stage-edit');
-    // AI mockups are changed by regenerating a page, never with the canvas editor.
-    if (step === 'edit' && isAiGeneratedProject()) step = 'finished';
+    const previousStep = $('#generatorFlow').className.match(/stage-([a-z]+)/)?.[1];
+    if (wasEditing && ['mockup', 'finished'].includes(step)) previewReturnStep = 'edit';
+    else if (!['mockup', 'finished'].includes(step) && step !== 'edit') previewReturnStep = null;
+    resetAiElementReview();
     $('#generatorFlow').className = `gen stage-${step}`;
-    if (step === 'edit' && state.templateReady && !isAiGeneratedProject() && !editorHistory.current) {
+    const aiMockup = state.application?.aiMockup;
+    const finalPreview = step === 'finished' || (step === 'mockup' && (state.templateReady ||
+      (isAiGeneratedProject() && aiMockup?.pages?.length && aiMockup.generationComplete !== false && !aiMockup.isGenerating)));
+    $('#generatorFlow').classList.toggle('is-final-preview', Boolean(finalPreview));
+    if (finalPreview && previousStep === 'form') previewReturnStep = null;
+    if (step === 'edit' && (state.templateReady || isAiGeneratedProject()) && !editorHistory.current) {
       editorHistory.start(editorDesign(), state.currentPage);
     }
     updateEditorHistoryControls();
@@ -1513,11 +1605,15 @@
       ? (step === 'form' ? (templateConfigStep ? 'Beri nama proyek, lalu lanjutkan ke pratinjau.' : 'Sesuaikan nama dan kebutuhan dasar. Tata letak mengikuti template pilihan Anda.') : ['mockup', 'edit', 'finished'].includes(step) ? 'Template siap disesuaikan langsung di pratinjau.' : 'Pilih warna dan tinjau template sebelum digunakan.')
       : GENERATOR_STEP_COPY[step] || VIEWS.generator[1];
     const previewStep = ['mockup', 'edit', 'finished'].includes(step);
+    $('#targetPicker').hidden = true;
+    $('.editor-workspace-heading').hidden = step !== 'edit';
+    $('#workspaceProjectName').textContent = state.brand || 'Proyek';
+    $('#workspaceSaveStatus').textContent = activeRecord?.dirty ? 'Menyimpan perubahan…' : 'Perubahan tersimpan';
     $('#menuBtn').hidden = false;
     if (previewStep) setSidebarCollapsed(true);
     const choosingMethod = formStep && !generatorMode;
     $('.main').classList.toggle('generator-intro', choosingMethod);
-    $('#flowSteps').hidden = choosingMethod;
+    $('#flowSteps').hidden = choosingMethod || Boolean(finalPreview);
     quotaEl.hidden = choosingMethod || generatorMode === 'template' || state.templateReady || state.templatePending;
     $('#methodSection').hidden = !choosingMethod;
     $('#templateSection').hidden = !formStep || generatorMode !== 'template' || templateConfigStep;
@@ -1540,26 +1636,32 @@
     $('#mockupSection').hidden = !['mockup', 'edit', 'finished'].includes(step);
     $('#chooseAnotherTemplateBtn').hidden = !['mockup', 'edit'].includes(step) || !state.templateReady;
     $('#editTemplateSettingsBtn').hidden = !['mockup', 'edit', 'finished'].includes(step) || !state.templateReady;
-    const aiMockup = state.application?.aiMockup;
     const hasCurrentAiPage = isAiGeneratedProject()
       && (aiMockup?.pages || []).some(page => page.name === state.currentPage);
     $('#regenerateAiPageBtn').hidden = !['mockup', 'finished'].includes(step)
       || !hasCurrentAiPage || Boolean(aiMockup?.isGenerating || aiMockup?.isRegenerating);
-    $('#editMockupBtn').hidden = isAiGeneratedProject() || !['mockup', 'edit', 'finished'].includes(step);
-    $('#editMockupBtn').textContent = step === 'edit' ? 'Selesai Edit' : step === 'finished' ? 'Edit Lagi' : 'Edit di Mockup';
+    $('#editMockupBtn').hidden = !['mockup', 'edit', 'finished'].includes(step);
+    $('#editMockupBtn').textContent = step === 'edit' ? 'Selesai Edit' : isAiGeneratedProject() ? 'Edit dengan AI' : step === 'finished' ? 'Edit Lagi' : 'Edit di Mockup';
     $('#editMockupBtn').className = `tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px tw:rounded-[10px] tw:px-3 tw:py-[7px] tw:text-[13px] ${step === 'edit' ? 'tw:border-transparent tw:bg-[var(--brand)] tw:text-[var(--text-primary)] tw:shadow-sm hover:tw:bg-[var(--primary-hover)] finish-edit-cta' : 'tw:border-[var(--border)] tw:bg-[var(--primary-soft)] tw:text-[var(--text-primary)] hover:tw:border-[var(--primary)] hover:tw:bg-[var(--primary-soft)]'}`;
-    $('#canvasColorTool').hidden = step !== 'edit';
-    $('#canvasBackgroundTool').hidden = step !== 'edit';
+    $('#canvasColorTool').hidden = step !== 'edit' || isAiGeneratedProject();
+    $('#canvasBackgroundTool').hidden = step !== 'edit' || isAiGeneratedProject();
     $('#canvasEditHint').hidden = step !== 'edit';
     $('#canvasEditHint').textContent = step === 'edit'
       ? 'Pilih elemen untuk mengedit. Tarik elemen yang dapat dipindahkan untuk mengatur posisinya.' : '';
-    $('#canvasInspector').hidden = !['edit', 'mockup'].includes(step);
+    $('#canvasInspector').hidden = isAiGeneratedProject() || !['edit', 'mockup'].includes(step);
+    $('#aiElementPanel').hidden = step !== 'edit' || !isAiGeneratedProject();
     $('#canvasInspector').classList.toggle('is-preview-only', step === 'mockup');
-    $('#codeBtn').hidden = step !== 'edit';
+    $('#codeBtn').hidden = step !== 'edit' || isAiGeneratedProject();
     $('#exportBtn').hidden = step !== 'finished';
     $('#openBtn').hidden = true;
     $('#saveBtn').hidden = step !== 'finished';
-    if (step === 'edit') beginCanvasEdit(); else if (wasEditing) finishCanvasEdit();
+    updateFinalPreview();
+    if (step === 'edit') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      if (isAiGeneratedProject()) targetPicker?.enable();
+      else { updateCanvasInspector(selectedCanvasElement); beginCanvasEdit(); }
+    } else if (wasEditing) finishCanvasEdit();
+    workspaceZoom = 'fit'; fitPreview();
     const templateFlow = generatorMode === 'template';
     const steps = templateFlow
       ? [['template', 'Pilih Template'], ['name', 'Nama Proyek'], ['mockup', 'Pratinjau'], ['edit', 'Edit Desain'], ['finished', 'Simpan']]
@@ -1582,7 +1684,7 @@
       el.classList.toggle('done', done);
       if (active) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
     });
-    saveDraft();
+    if (!(isAiGeneratedProject() && (step === 'edit' || wasEditing))) saveDraft();
   }
   const briefValues = () => {
     const pages = $$('#pageOptions input:checked').map(o => o.value);
@@ -1647,16 +1749,64 @@
     toast('Logo dihapus');
   });
   syncLogoPreview();
+  function updateFinalPreview() {
+    const flow = $('#generatorFlow'), isPreview = flow.classList.contains('is-final-preview');
+    $('.final-preview-header').hidden = !isPreview;
+    $('.final-preview-toolbar').hidden = !isPreview;
+    if (!isPreview) { $('#previewMore').open = false; return; }
+    const ai = isAiGeneratedProject();
+    $('#previewProjectName').textContent = state.brand || appBrief.name || 'Proyek';
+    $('#previewMethod').textContent = ai ? 'Generate AI' : 'Template';
+    const status = $('#previewSaveStatus'), draftStatus = $('#draftSaveStatus');
+    if (activeRecord?.conflict) {
+      status.textContent = 'Konflik penyimpanan — perlu ditinjau'; status.dataset.state = 'conflict';
+    } else if (activeRecord?.dirty) {
+      status.textContent = draftStatus.textContent || 'Menyimpan perubahan…'; status.dataset.state = draftStatus.dataset.state || 'saving';
+    } else {
+      status.textContent = editingId && !activeRecord ? 'Proyek tersimpan' : 'Draft tersimpan'; status.dataset.state = 'saved';
+    }
+    $('#previewReview').hidden = !activeRecord?.conflict;
+    $('#previewEdit span').textContent = ai ? 'Edit dengan AI' : 'Edit Desain';
+    $('#previewRegenerate').hidden = !ai || $('#regenerateAiPageBtn').hidden;
+    $('#previewRegenerate').disabled = $('#regenerateAiPageBtn').disabled;
+    $('#previewRename').hidden = ai || !state.templateReady;
+    $('#previewTemplate').hidden = ai || !state.templateReady;
+    $('#previewContrast').hidden = !ai || $('#mockupContrastPanel').hidden;
+    $('#previewMore').hidden = ![...$('#previewMore').querySelectorAll('.preview-more-menu button')].some(button => !button.hidden);
+    $$('#deviceSeg [data-device]').forEach(button => {
+      const previewButton = $(`[data-preview-device="${button.dataset.device}"]`);
+      previewButton.setAttribute('aria-pressed', String(button.dataset.device === device));
+    });
+    const pages = currentPrototypePages();
+    const key = JSON.stringify([pages, state.currentPage]);
+    if (key !== previewPageKey) {
+      previewPageKey = key;
+      $('#previewPageNav').innerHTML = pages.map(page => `<button type="button" data-preview-page="${escapeHtml(page)}" ${page === state.currentPage ? 'aria-current="page"' : ''}>${escapeHtml(prototypePageLabel(page))}</button>`).join('');
+    }
+    $('#previewPageNav').hidden = !pages.length;
+  }
   function renderPageSwitcher() {
     const bar = $('#prototypePages');
     if (!bar) return;
+    if (isAiGeneratedProject() && $('#generatorFlow').classList.contains('stage-edit')) {
+      const pages = (state.application?.aiMockup?.pages || []).map(page => page.name);
+      bar.hidden = !pages.length;
+      bar.innerHTML = '<strong class="prototype-pages-heading">Halaman</strong>' + pages.map(page =>
+        `<span class="editor-page-item"><button type="button" data-prototype-page="${escapeHtml(page)}" class="${page === state.currentPage ? 'active' : ''}" aria-pressed="${page === state.currentPage}">${escapeHtml(prototypePageLabel(page))}</button>${prototypeRenameMenu(page)}</span>`).join('');
+      return;
+    }
     const templatePages = state.templateReady ? (state.templatePages?.length ? state.templatePages : TEMPLATES[state.type]?.pages || []) : [];
     const allPages = state.application?.pages || templatePages;
     const generatedNames = new Set((state.application?.aiMockup?.pages || []).map(page => page.name));
     const pages = state.application?.aiMockup?.isGenerating ? allPages.filter(page => generatedNames.has(page)) : allPages;
-    bar.hidden = !state.templateReady || isAiGeneratedProject() || !$('#generatorFlow').classList.contains('stage-edit') || pages.length < 2;
+    bar.hidden = !state.templateReady || isAiGeneratedProject() || !$('#generatorFlow').classList.contains('stage-edit') || !pages.length;
     if (bar.hidden) return;
-    bar.innerHTML = `<strong class="prototype-pages-heading">Halaman</strong>${pages.map(page => `<span class="editor-page-item"><button type="button" data-prototype-page="${escapeHtml(page)}" class="${page === state.currentPage ? 'active' : ''}" aria-pressed="${page === state.currentPage}">${escapeHtml(page)}</button>${UIGEditorDeletion.canDeletePage(pages, page) ? `<details class="editor-page-menu"><summary aria-label="Menu halaman ${escapeHtml(page)}">⋯</summary><button type="button" data-delete-page="${escapeHtml(page)}">Hapus halaman</button></details>` : ''}</span>`).join('')}`;
+    bar.innerHTML = `<strong class="prototype-pages-heading">Halaman</strong>${pages.map(page => `<span class="editor-page-item"><button type="button" data-prototype-page="${escapeHtml(page)}" class="${page === state.currentPage ? 'active' : ''}" aria-pressed="${page === state.currentPage}">${escapeHtml(prototypePageLabel(page))}</button>${prototypeRenameMenu(page, UIGEditorDeletion.canDeletePage(pages, page))}</span>`).join('')}`;
+  }
+  // Page keys remain unchanged when the user changes the displayed name.
+  function prototypePageLabel(page) { return state.application?.prototypePageLabels?.[page] || page; }
+  function prototypeRenameMenu(page, canDelete = false) {
+    return `<details class="editor-page-menu"><summary aria-label="Menu halaman ${escapeHtml(prototypePageLabel(page))}">⋯</summary><button type="button" data-rename-page="${escapeHtml(page)}">Ubah nama halaman</button>${canDelete ? `<button type="button" data-delete-page="${escapeHtml(page)}">Hapus halaman</button>` : ''}</details>`;
   }
   function currentPrototypePages() {
     const templatePages = state.templateReady ? (state.templatePages?.length ? state.templatePages : TEMPLATES[state.type]?.pages || []) : [];
@@ -1795,7 +1945,12 @@
   }
   function whenPendopoMounted(frame, callback) {
     const doc = frame?.contentDocument;
-    if (!doc) return;
+    if (!doc || doc.URL === 'about:blank') {
+      frame?.addEventListener('load', () => {
+        if (frame.isConnected) whenPendopoMounted(frame, callback);
+      }, { once: true });
+      return;
+    }
     if (detachPendopoCanvas(doc)) { callback(doc); return; }
     const observer = new MutationObserver(() => {
       if (!frame.isConnected) { observer.disconnect(); return; }
@@ -1834,6 +1989,124 @@
     style.textContent = 'article > div[class~="aspect-[4/3]"] > div:has(> img){position:absolute;inset:0;width:100%;height:100%}';
     doc.head.appendChild(style);
   }
+  // Interaction settings are stored on the selected design node. For AI
+  // designs, edit the original page source only after verifying the node path.
+  let interactionElement = null, interactionDestinations = [];
+  function interactionNode(element) {
+    if (!element) return null;
+    for (let node = element; node && node !== node.ownerDocument.body; node = node.parentElement) {
+      if (UIGPrototypeInteractions.eligible(node)) return node;
+      if (node === mockEl) break;
+    }
+    return null;
+  }
+  function interactionRoot(element) {
+    if (!element) return null;
+    if (element.ownerDocument !== document) {
+      if (isAiGeneratedProject() && state.application?.site_structure === 'single_page') {
+        return [...element.ownerDocument.querySelectorAll('[data-generated-page]')]
+          .find(el => el.dataset.generatedPage === state.currentPage) || null;
+      }
+      return element.ownerDocument.body;
+    }
+    return mockEl;
+  }
+  function syncPrototypeInteractionPanel(element) {
+    const panel = $('#prototypeInteractionPanel');
+    const host = isAiGeneratedProject() ? $('#aiElementPanel') : $('#canvasInspector');
+    if (panel.parentElement !== host) host.prepend(panel);
+    interactionElement = interactionNode(element);
+    const editing = $('#generatorFlow').classList.contains('stage-edit');
+    panel.hidden = !editing || !interactionElement;
+    if (panel.hidden) return;
+    const rule = UIGPrototypeInteractions.read(interactionElement);
+    $('#prototypeInteractionAction').value = rule?.action || 'none';
+    $('#prototypeInteractionHint').textContent = rule
+      ? (rule.action === 'none' ? 'Interaksi bawaan dinonaktifkan untuk bagian ini.' : 'Interaksi pilihan Anda digunakan saat bagian ini diklik.')
+      : 'Interaksi bawaan tetap digunakan sampai Anda mengaturnya.';
+    $('#prototypeInteractionStatus').textContent = '';
+    $('#prototypeInteractionRemove').hidden = !rule;
+    renderInteractionTargets(rule?.target);
+  }
+  function renderInteractionTargets(preselected) {
+    const action = $('#prototypeInteractionAction').value;
+    const select = $('#prototypeInteractionTarget');
+    const needsTarget = ['page','scroll','modal'].includes(action);
+    $('#prototypeInteractionTargetLabel').hidden = !needsTarget;
+    select.replaceChildren();
+    interactionDestinations = [];
+    if (needsTarget) {
+      const placeholder = new Option('Pilih tujuan', '');
+      select.add(placeholder);
+      if (action === 'page') {
+        currentPrototypePages().forEach(page => select.add(new Option(prototypePageLabel(page), page)));
+        if (currentPrototypePages().includes(preselected)) select.value = preselected;
+      } else {
+        interactionDestinations = UIGPrototypeInteractions.destinations(interactionRoot(interactionElement), action);
+        interactionDestinations.forEach((item, index) => {
+          select.add(new Option(item.label, String(index)));
+          if (item.element.getAttribute(UIGPrototypeInteractions.ID) === preselected && preselected) select.value = String(index);
+        });
+      }
+      if (preselected && select.value === '') {
+        const missing = new Option('Tujuan tidak tersedia', '__missing', true, true);
+        missing.disabled = true; select.add(missing);
+      }
+    }
+    $('#prototypeInteractionApply').disabled = needsTarget && (!select.value || select.value === '__missing');
+  }
+  // AI source is modified by replacing only the verified element's opening
+  // attributes, preserving the rest of the original page.
+  function writeAiInteraction(changes, root) {
+    const page = state.application?.aiMockup?.pages?.find(item => item.name === state.currentPage);
+    if (!page || !root) throw Error('Halaman belum tersedia.');
+    const operations = changes.map(({ element, apply }) => {
+      const path = UIGAiElement.locate(element, root);
+      if (!path) throw Error('Bagian desain telah berubah.');
+      return { path, tag: element.tagName, apply };
+    });
+    let html = page.html;
+    for (const op of operations) {
+      const parsed = UIGAiElement.parse(html), node = UIGAiElement.atPath(parsed, op.path);
+      if (!node || node.tagName !== op.tag) throw Error('Bagian desain telah berubah.');
+      const [start, end] = UIGAiElement.sourceRange(html, op.path, node);
+      op.apply(node);
+      html = html.slice(0, start) + node.outerHTML + html.slice(end);
+    }
+    page.html = html;
+  }
+  function applyPrototypeInteraction(remove = false) {
+    if (!interactionElement?.isConnected || !$('#generatorFlow').classList.contains('stage-edit')) return;
+    const action = remove ? 'none' : $('#prototypeInteractionAction').value;
+    const select = $('#prototypeInteractionTarget');
+    if (['page','scroll','modal'].includes(action) && (!select.value || select.value === '__missing')) return;
+    const destination = ['scroll','modal'].includes(action) ? interactionDestinations[Number(select.value)]?.element : null;
+    if (['scroll','modal'].includes(action) && !destination?.isConnected) return;
+    if (action === 'page' && !currentPrototypePages().includes(select.value)) return;
+    try {
+      // Allocate an ID without mutating the live document before validation.
+      const targetId = destination?.getAttribute(UIGPrototypeInteractions.ID) || (destination ? 'uig-' + crypto.randomUUID() : null);
+      const rule = { action, target: action === 'page' ? select.value : targetId };
+      const changes = [];
+      if (destination) changes.push({ element: destination, apply: node => node.setAttribute(UIGPrototypeInteractions.ID, targetId) });
+      changes.push({ element: interactionElement, apply: node => UIGPrototypeInteractions.write(node, remove ? null : rule) });
+      if (isAiGeneratedProject()) {
+        writeAiInteraction(changes, interactionRoot(interactionElement));
+        saveDraft(); renderMockup(true);
+      } else {
+        changes.forEach(change => change.apply(change.element));
+        persistCanvasPage();
+      }
+      if (!isAiGeneratedProject()) syncPrototypeInteractionPanel(interactionElement);
+      $('#prototypeInteractionStatus').textContent = remove ? 'Interaksi dihapus.' : 'Interaksi tersimpan di desain.';
+    } catch (error) { $('#prototypeInteractionStatus').textContent = error.message || 'Interaksi gagal disimpan.'; }
+  }
+  $('#prototypeInteractionAction').addEventListener('change', () => renderInteractionTargets());
+  $('#prototypeInteractionTarget').addEventListener('change', () => {
+    $('#prototypeInteractionApply').disabled = !$('#prototypeInteractionTarget').value || $('#prototypeInteractionTarget').value === '__missing';
+  });
+  $('#prototypeInteractionApply').addEventListener('click', () => applyPrototypeInteraction());
+  $('#prototypeInteractionRemove').addEventListener('click', () => applyPrototypeInteraction(true));
   const canvasTextInput = $('#canvasTextInput'), canvasCssInput = $('#canvasCssInput'), canvasHtmlInput = $('#canvasHtmlInput');
   function canvasColorHex(value, fallback) {
     const match = String(value || '').match(/rgba?\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
@@ -1879,9 +2152,31 @@
       $('#canvasTextColorInput').value = canvasColorHex(computed.color, '#20202a');
       $('#canvasFillColorInput').value = canvasColorHex(computed.backgroundColor, '#ffffff');
     }
+    const inspector = $('#canvasInspector');
+    const workspace = $('#generatorFlow').classList.contains('stage-edit') && !isAiGeneratedProject();
+    inspector.classList.toggle('workspace-no-selection', workspace && !element);
+    $('#canvasEmptyState').hidden = !workspace || Boolean(element);
+    const textGroup = canvasTextInput.closest('section');
+    if (workspace) {
+      textGroup.hidden = !selectedCanvasTextElement;
+      $('#canvasTypographyGroup').hidden = !selectedCanvasTextElement;
+      $('#canvasLayoutGroup').hidden = !element;
+      $('#canvasBorderGroup').hidden = !element;
+      inspector.querySelectorAll('[data-manual-style]').forEach(input => {
+        if (!element) return;
+        const value = element.ownerDocument.defaultView.getComputedStyle(element)[input.dataset.manualStyle];
+        input.value = input.dataset.unit ? (parseFloat(value) || 0) : value;
+      });
+    } else {
+      textGroup.hidden = false;
+      ['#canvasTypographyGroup','#canvasLayoutGroup','#canvasBorderGroup'].forEach(id => { $(id).hidden = true; });
+    }
   }
   function cleanCanvasMarkup(container) {
     const clone = container.cloneNode(true);
+    clone.querySelectorAll('[data-uig-target-selected]').forEach(el => {
+      el.removeAttribute('data-uig-target-selected'); el.removeAttribute('data-uig-target-kind');
+    });
     clone.querySelectorAll('[data-uig-editor-ui],#uigenesisAlignmentGuides').forEach(el => el.remove());
     clone.querySelectorAll('[contenteditable], [draggable], [data-canvas-draggable], [data-canvas-dragging], [data-canvas-drop-before]').forEach(el => {
       ['contenteditable', 'draggable', 'data-canvas-draggable', 'data-canvas-dragging', 'data-canvas-drop-before'].forEach(attr => el.removeAttribute(attr));
@@ -1903,6 +2198,7 @@
     }
     canvasSelectionLocator = selectionLocator(element, selectedCanvasRoot);
     updateCanvasInspector(element);
+    if (!isAiGeneratedProject()) syncPrototypeInteractionPanel(element);
     canvasLayouts.get(selectedCanvasRoot)?.select(element);
   }
   function safeCanvasElement(markup, targetDocument) {
@@ -2152,6 +2448,7 @@
     }, true);
   }
   function prepareCanvasEditing(root) {
+    UIGEditorTargets.prepare(root, state.type + '_' + (state.currentPage || 'Home'));
     if (state.templateReady && !isAiGeneratedProject()) UIGEditorDeletion.attachCardBalance(root);
     // Assign identities before the first snapshot so a moved node retains
     // its identity even when Undo restores its original parent.
@@ -2171,7 +2468,7 @@
     if (!canvasBaselines.has(root)) canvasBaselines.set(root, cleanCanvasMarkup(root));
     if (!canvasLayouts.has(root) && window.UIGHybridLayout) {
       canvasLayouts.set(root, UIGHybridLayout.attach(root, {
-        enabled: () => state.templateReady && !isAiGeneratedProject() && $('#generatorFlow').classList.contains('stage-edit'),
+        enabled: () => !targetPicker?.active && state.templateReady && !isAiGeneratedProject() && $('#generatorFlow').classList.contains('stage-edit'),
         identify: el => ensureEditorIdentity(el),
         select: el => selectCanvasElement(el, root),
         commit: el => {
@@ -2193,6 +2490,7 @@
       documentRef.head.appendChild(style);
     }
     const selectFromClick = event => {
+      if (targetPicker?.active) return;
       if (!$('#generatorFlow').classList.contains('stage-edit')) return;
       const target = event.target;
       if (!root.contains(target) || target.closest('[data-uig-editor-ui]')) return;
@@ -2221,6 +2519,7 @@
     if (state.templateReady && !isAiGeneratedProject()) observeCanvasSelection(root);
     documentRef.addEventListener('click', selectFromClick, true);
     root.addEventListener('input', () => {
+      if (targetPicker?.active) return;
       if (selectedCanvasElement && root.contains(selectedCanvasElement)) updateCanvasInspector(selectedCanvasElement);
       groupEditorInput('canvas-content:' + (ensureEditorIdentity(selectedCanvasElement) || state.currentPage));
       persistCanvasPage();
@@ -2516,7 +2815,7 @@
     const timeout = setTimeout(() => controller.abort(), 50000);
     try {
       const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
-      const response = await fetch(button.dataset.endpoint, {
+      const response = await aiFetch(button.dataset.endpoint, {
         method: 'POST',
         signal: controller.signal,
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf || '' },
@@ -2854,7 +3153,7 @@
     mockupProgressTimer = setInterval(updateElapsed, 1000);
     try {
       const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
-      const response = await fetch(button.dataset.aiEndpoint, {
+      const response = await aiFetch(button.dataset.aiEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/x-ndjson, application/json', 'X-CSRF-TOKEN': csrf || '' },
         body: JSON.stringify({
@@ -3032,6 +3331,7 @@
       toast('Pilih halaman yang sudah selesai dibuat terlebih dahulu.', 'error');
       return;
     }
+    if (!confirm('Buat ulang halaman “' + targetPage + '”? Tindakan ini menggunakan 1 kuota mockup jika berhasil.')) return;
 
     const button = event.currentTarget;
     const generateButton = $('#buildAppBtn');
@@ -3056,6 +3356,7 @@
       palette,
       project_id: state.projectId || null,
       regenerate_page: targetPage,
+      existing_image_url: aiMockup.pages.find(page => page.name === targetPage)?.image_url || null,
     };
     aiMockup.isRegenerating = true;
     button.disabled = true;
@@ -3083,7 +3384,7 @@
     let receivedPage = false;
 
     try {
-      const response = await fetch(endpoint, {
+      const response = await aiFetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/x-ndjson, application/json', 'X-CSRF-TOKEN': csrfToken() },
         body: JSON.stringify(brief),
@@ -3283,6 +3584,7 @@
     saveDraft();
   }
   function persistCanvasNavigation() {
+    if (isAiGeneratedProject()) return;
     rememberEditorViewport();
     editorViewportRestore++; pendingEditorViewport = null;
     releasePreviewHold();
@@ -3295,7 +3597,6 @@
     }
   }
   $('#editMockupBtn').addEventListener('click', () => {
-    if (isAiGeneratedProject()) return;
     const flow = $('#generatorFlow');
     if (flow.classList.contains('stage-edit')) setFlowStep('finished');
     else setFlowStep('edit');
@@ -3306,11 +3607,27 @@
     persistCanvasPage();
   });
   $('#prototypePages')?.addEventListener('click', e => {
+    const rename = e.target.closest('[data-rename-page]');
+    if (rename) {
+      const page = rename.dataset.renamePage;
+      if (!currentPrototypePages().includes(page)) return;
+      const label = window.prompt('Nama halaman', prototypePageLabel(page))?.trim();
+      rename.closest('details')?.removeAttribute('open');
+      if (!label || label.length > 80 || label === prototypePageLabel(page)) return;
+      if (currentPrototypePages().some(other => other !== page && prototypePageLabel(other).toLocaleLowerCase('id') === label.toLocaleLowerCase('id'))) {
+        toast('Nama halaman sudah digunakan.', 'error'); return;
+      }
+      state.application = { ...(state.application || { generationMode: 'template', pages: [...currentPrototypePages()] }),
+        prototypePageLabels: { ...(state.application?.prototypePageLabels || {}), [page]: label } };
+      saveDraft(); renderPageSwitcher(); updateFinalPreview(); return;
+    }
     const button = e.target.closest('[data-prototype-page]');
     if (!button) return;
     persistCanvasNavigation();
     state.currentPage = button.dataset.prototypePage;
-    saveDraft(); renderMockup(true);
+    resetAiElementReview();
+    if (!isAiGeneratedProject()) saveDraft();
+    renderMockup(true);
   });
   mockEl.addEventListener('click', e => {
     const prototypeLink = e.target.closest('a[data-prototype-page]');
@@ -3474,6 +3791,26 @@
   function fitPreview() {
     const vw = VIRTUAL_WIDTH[device];
     const avail = screenEl.clientWidth;
+    if ($('#generatorFlow').classList.contains('stage-edit') || $('#generatorFlow').classList.contains('is-final-preview')) {
+      const width = device === 'mobile' ? 390 : vw || 1280;
+      const screenStyle = getComputedStyle(screenEl);
+      const padding = parseFloat(screenStyle.paddingLeft) + parseFloat(screenStyle.paddingRight) + 2;
+      const fit = Math.min(1, Math.max(.1, (avail - padding) / width));
+      const frame = mockEl.querySelector('iframe[data-bundled-template], iframe[data-ai-code-page]');
+      const frameContentHeight = frame?.contentDocument?.documentElement?.scrollHeight || 0;
+      const contentHeight = frame ? Math.max(320, frameContentHeight) : Math.max(320, mockEl.scrollHeight);
+      const heightFit = Math.max(.1, (screenEl.clientHeight - padding) / contentHeight);
+      const scale = workspaceZoom === 'fit' ? fit : workspaceZoom === 'screen' ? Math.min(fit, heightFit) : workspaceZoom;
+      screenEl.style.setProperty('--workspace-canvas-width', width + 'px');
+      screenEl.style.setProperty('--workspace-frame-height', (workspaceZoom === 'screen'
+        ? contentHeight : Math.max(320, (screenEl.clientHeight - padding) / scale)) + 'px');
+      mockEl.style.width = width + 'px'; mockEl.style.zoom = String(scale);
+      $('#workspaceZoomFit').setAttribute('aria-pressed', String(workspaceZoom === 'fit'));
+      $('#workspaceZoomScreen').setAttribute('aria-pressed', String(workspaceZoom === 'screen'));
+      if (document.activeElement !== $('#workspaceZoomValue')) $('#workspaceZoomValue').value = Math.round(scale * 100);
+      return;
+    }
+    screenEl.style.removeProperty('--workspace-canvas-width');
     if (!vw || !avail || avail >= vw) {
       mockEl.style.width = '';
       mockEl.style.zoom = '';
@@ -3483,9 +3820,21 @@
     }
   }
   $('#device').dataset.device = device;
+  screenEl.addEventListener('load', event => {
+    if (event.target instanceof HTMLIFrameElement && ($('#generatorFlow').classList.contains('stage-edit')
+        || $('#generatorFlow').classList.contains('is-final-preview'))) {
+      requestAnimationFrame(fitPreview);
+    }
+  }, true);
   $$('#deviceSeg button').forEach(button => button.classList.toggle('active', button.dataset.device === device));
   fitPreview();
-  if (window.ResizeObserver) new ResizeObserver(fitPreview).observe(screenEl);
+  if (window.ResizeObserver) {
+    let previewResizeFrame = 0;
+    new ResizeObserver(() => {
+      if (previewResizeFrame) cancelAnimationFrame(previewResizeFrame);
+      previewResizeFrame = requestAnimationFrame(() => { previewResizeFrame = 0; fitPreview(); });
+    }).observe(screenEl);
+  }
   else window.addEventListener('resize', fitPreview);
 
   function renderMockup(full) {
@@ -3582,6 +3931,7 @@
       const slug = state.brand.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'brand';
       $('#deviceUrl').textContent = state.application || state.templateReady ? `${slug}.id/${page.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : `${slug}.id/${TEMPLATES[validTemplateType(state.type)].url}`;
       renderPageSwitcher();
+      if ($('#generatorFlow').classList.contains('is-final-preview')) updateFinalPreview();
     }
     applyColors();
   }
@@ -3602,6 +3952,7 @@
     const frame = mockEl.querySelector('iframe[data-ai-code-page]');
     const doc = frame?.contentDocument;
     panel.hidden = !isAiGeneratedProject() || !doc?.body || doc.URL === 'about:blank';
+    if ($('#generatorFlow').classList.contains('is-final-preview')) updateFinalPreview();
     if (panel.hidden || !window.MockupContrast) return;
     const { results, unknown, indicators } = MockupContrast.inspect(doc);
     const failures = results.filter(item => !item.pass);
@@ -4303,12 +4654,51 @@
   $('#projGrid').addEventListener('click', handleWorkspaceAction);
   $('#recentList').addEventListener('click', handleWorkspaceAction);
 
+  function renderExportPolicy() {
+    const formats = planPolicy().exports || [];
+    $$('#exportFrameworkOptions [data-framework]').forEach(button => {
+      const locked = !formats.includes(button.dataset.framework);
+      button.innerHTML = locked ? '<i data-icon="lock"></i> Pro' : 'Unduh ZIP';
+      button.dataset.locked = String(locked);
+      button.setAttribute('aria-label', locked ? 'Format Pro, lihat pilihan paket' : 'Unduh ZIP');
+    });
+    hydrateIcons($('#exportFrameworkOptions'));
+  }
+  function showExportPro() {
+    closeModals();
+    openModal('#exportProModal');
+    $('#exportProPlans').focus();
+  }
+  function returnToExport() {
+    closeModals();
+    openModal('#exportModal');
+    $('#exportFrameworkOptions [data-locked="true"]')?.focus();
+  }
+  $('#exportProModal').addEventListener('click', event => {
+    if (event.target === $('#exportProModal') || event.target.closest('[data-close]')) returnToExport();
+  });
+  $('#exportProModal').addEventListener('keydown', event => {
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); returnToExport(); }
+    if (event.key === 'Tab') {
+      const items = [...$('#exportProModal').querySelectorAll('button')];
+      if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); items.at(-1).focus(); }
+      else if (!event.shiftKey && document.activeElement === items.at(-1)) { event.preventDefault(); items[0].focus(); }
+    }
+  });
+  $('#exportProPlans').addEventListener('click', () => {
+    closeModals();
+    openModal('#upgradeModal');
+  });
+  renderExportPolicy();
+
   $('#exportFrameworkOptions').addEventListener('click', async event => {
     const button = event.target.closest('[data-framework]');
     const targetProject = projectExportTarget;
     const projectId = targetProject?.id || state.projectId || editingId;
-    if (!button || !projectId || !endpoints.exportProject) return;
+    if (!button) return;
     const framework = button.dataset.framework;
+    if (button.dataset.locked === 'true') { showExportPro(); return; }
+    if (!projectId || !endpoints.exportProject) return;
     const exportState = targetProject
       ? { ...targetProject, brand: targetProject.brand || targetProject.name }
       : { ...state, brand: state.brand || state.application?.name || 'UIGenesis' };
@@ -4323,6 +4713,7 @@
       });
       if (!response.ok) {
         const result = await response.json().catch(() => ({}));
+        if (result.pro_required) { showExportPro(); return; }
         throw new Error(result.message || 'ZIP proyek gagal dibuat.');
       }
       const blob = await response.blob();
@@ -4405,8 +4796,8 @@
     const u = user;
     $('#setName').value = u.name;
     $('#setEmail').value = u.email;
-    const plan = u.plan || 'Free';
-    $('#setPlanBadge').textContent = String(plan).toLowerCase() === 'free' ? 'Gratis' : plan;
+    const plan = quotaEl.dataset.plan || window.UIGENESIS_QUOTA_PLAN || 'free';
+    $('#setPlanBadge').textContent = String(plan).toLowerCase() === 'free' ? 'Gratis' : String(plan).toLowerCase() === 'pro' ? 'Pro' : plan;
     $('#setPlanHint').textContent = quotaEl.textContent || (String(plan).toLowerCase() === 'free' ? 'Paket gratis' : 'Paket aktif');
     const preferredDevice = Store.get('uig_default_device', 'desktop');
     $('#settingsDefaultDevice').value = ['desktop', 'tablet', 'mobile'].includes(preferredDevice) ? preferredDevice : 'desktop';
@@ -4457,7 +4848,361 @@
     })();
   });
 
+  function resetAiElementReview() {
+    aiElementGeneration++;
+    aiElementRequest?.abort(); aiElementRequest = null; aiElementProposal = null;
+    $('#aiElementReview').hidden = true;
+    $('#aiRequestCancel').hidden = true;
+    $('#aiElementPreview').replaceChildren();
+    $('#aiElementStatus').textContent = '';
+    $('#aiElementTarget').textContent = 'Klik bagian desain yang ingin diedit.';
+    $('#aiElementGenerate').disabled = true;
+    $('#aiElementApply').disabled = false;
+  }
+  function aiElementLocation() {
+    const target = targetPicker?.getTarget();
+    const frame = mockEl.querySelector('iframe[data-ai-code-page]');
+    const doc = frame?.contentDocument;
+    const single = state.application?.site_structure === 'single_page';
+    const root = single ? [...(doc?.querySelectorAll('[data-generated-page]') || [])]
+      .find(el => el.dataset.generatedPage === state.currentPage) : doc?.body;
+    const page = state.application?.aiMockup?.pages?.find(item => item.name === state.currentPage);
+    const path = UIGAiElement.locate(target?.element, root);
+    const mode = targetPicker?.getScope() || 'element';
+    if (!page || typeof page.html !== 'string' || !path || !target?.element) return null;
+    const tag = target.element.tagName.toLowerCase();
+    const sourceNode = UIGAiElement.atPath(UIGAiElement.parse(page.html), path);
+    const normalize = text => (text || '').replace(/\s+/g, ' ').trim();
+    if (mode === 'section') {
+      if (!sourceNode || !UIGEditorTargets.sectionKind(sourceNode) || sourceNode.tagName.toLowerCase() !== tag) return null;
+      const namespace = (state.type || 'design') + '_' + (single ? 'single' : state.currentPage);
+      const singleIndex = single ? state.application.aiMockup.pages.findIndex(item => item.name === state.currentPage) : null;
+      try { UIGAiSection.targets(UIGAiElement.parse(page.html), path, target.id, namespace, singleIndex); } catch (_) { return null; }
+      return { target, page, path, tag, html: page.html, name: state.currentPage, mode, namespace, singleIndex };
+    }
+    if (!UIGAiElement.canTarget(target.element) || !UIGAiElement.canTarget(sourceNode) || sourceNode.tagName.toLowerCase() !== tag
+        || normalize(sourceNode.textContent) !== normalize(target.element.textContent)) return null;
+    const namespace = (state.type || 'design') + '_' + (single ? 'single' : state.currentPage);
+    const singleIndex = single ? state.application.aiMockup.pages.findIndex(item => item.name === state.currentPage) : null;
+    return { target, page, path, tag, html: page.html, name: state.currentPage, mode, namespace, singleIndex };
+  }
+  function updateAiScopeControls() {
+    const choices = targetPicker?.getChoices(), scope = targetPicker?.getScope() || 'element';
+    $('#aiEditCreditEstimate').textContent = featureHint(scope === 'section' ? 'section_edit' : 'element_edit');
+    $('#aiScopeControls').hidden = !choices?.element;
+    $('#aiScopeElement').setAttribute('aria-pressed', String(scope === 'element'));
+    $('#aiScopeSection').setAttribute('aria-pressed', String(scope === 'section'));
+    $('#aiScopeSection').disabled = !choices?.section;
+    $('#aiScopeHint').textContent = choices?.section ? UIGEditorTargets.sectionName(choices.section.kind)
+      : choices?.element ? 'Area induk tidak tersedia untuk pilihan ini.' : '';
+    $('#aiScopeSection').title = choices?.section ? 'Edit ' + UIGEditorTargets.sectionName(choices.section.kind) : 'Tidak ada area induk yang dapat dipilih';
+  }
+  function showAiElementTarget(target) {
+    const location = aiElementLocation();
+    updateAiScopeControls();
+    $('#aiElementTarget').textContent = location
+      ? 'Terpilih · ' + (location.mode === 'section' ? UIGEditorTargets.sectionName(target.kind) : UIGEditorTargets.targetName(target.element))
+      : 'Bagian ini belum dapat diedit. Pilih bagian lain atau area induknya.';
+    $('#aiElementGenerate').disabled = !location || !$('#aiElementPrompt').value.trim();
+  }
+  async function aiElementPost(url, body, signal) {
+    const send = [endpoints.aiElementPreview, endpoints.aiSectionPreview].includes(url) ? aiFetch : fetch;
+    const response = await send(url, { method: 'POST', signal, headers: {
+      'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken(),
+    }, body: JSON.stringify(body) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw Error(result.message || 'Permintaan edit gagal.');
+    return result;
+  }
+  async function generateAiElement() {
+    const loc = aiElementLocation(), instruction = $('#aiElementPrompt').value.trim();
+    if (!loc || !instruction || !isAiGeneratedProject()) return;
+    resetAiElementReview(); showAiElementTarget(loc.target);
+    const generation = aiElementGeneration;
+    const controller = new AbortController(); aiElementRequest = controller;
+    $('#aiElementGenerate').disabled = true; $('#aiElementStatus').textContent = 'Menyiapkan usulan…';
+    try {
+      const record = activeRecord ? await flushDraftSave() : null;
+      if (generation !== aiElementGeneration) return;
+      const ref = record?.draftId ? { draft_id: record.draftId, revision: record.revision }
+        : editingId ? { project_id: editingId } : null;
+      if (!ref) throw Error('Tunggu draft tersimpan sebelum meminta edit AI.');
+      const sourceHash = await UIGAiElement.hash(loc.html);
+      $('#aiRequestCancel').hidden = false;
+      const section = loc.mode === 'section';
+      const result = await aiElementPost(section ? endpoints.aiSectionPreview : endpoints.aiElementPreview, {
+        ...ref, page: loc.name, source_hash: sourceHash, path: loc.path, target_id: loc.target.id, tag: loc.tag, instruction,
+        ...(section ? {} : { styles: UIGAiElement.styleContext(loc.target.element) })
+      }, controller.signal);
+      if (generation !== aiElementGeneration || aiElementLocation()?.html !== loc.html) return;
+      aiElementProposal = { ...result, loc, generation };
+      const preview = $('#aiElementPreview');
+      if (section) {
+        const frame = document.createElement('iframe');
+        frame.setAttribute('sandbox', ''); frame.title = 'Pratinjau usulan section';
+        frame.srcdoc = UIGAiSection.preview(loc.html, loc.path, loc.target.id, loc.namespace, loc.singleIndex, result.patch, loc.target.element);
+        preview.replaceChildren(frame);
+        $('#aiElementDiff').textContent = result.patch.operations.map(op =>
+          op.type === 'text' ? 'Teks: ' + op.value : op.type === 'move' ? 'Pindahkan sebelum ' + op.value : op.property + ': ' + op.value).join('\n');
+        $('#aiElementReview').hidden = false; $('#aiElementStatus').textContent = 'Tinjau section sebelum menerapkan.';
+        return;
+      }
+      if (loc.target.element.children.length) {
+        const frame = document.createElement('iframe');
+        frame.setAttribute('sandbox', ''); frame.title = 'Pratinjau gaya elemen';
+        frame.srcdoc = UIGAiSection.preview(loc.html, loc.path, loc.target.id, loc.namespace, loc.singleIndex, {
+          operations: result.patch.styles.map(item => ({ type: 'style', target: loc.target.id, ...item }))
+        }, loc.target.element);
+        preview.replaceChildren(frame);
+        $('#aiElementDiff').textContent = result.patch.styles.map(item => item.property + ': ' + item.value).join('\n');
+        $('#aiElementReview').hidden = false; $('#aiElementStatus').textContent = 'Tinjau sebelum menerapkan.';
+        return;
+      }
+      const sample = document.createElement(loc.tag);
+      sample.inert = true;
+      if (loc.tag === 'img') {
+        const src = loc.target.element.getAttribute('src') || '';
+        if (/^(?:https?:\/\/|\/|data:image\/(?:png|jpeg|webp);base64,)/i.test(src)) sample.src = src;
+        sample.alt = 'Pratinjau gambar';
+      } else sample.textContent = result.patch.text ?? loc.target.element.textContent;
+      for (const [property, value] of Object.entries(UIGAiElement.styleContext(loc.target.element))) sample.style.setProperty(property, value);
+      for (const item of result.patch.styles) sample.style.setProperty(item.property, item.value);
+      preview.replaceChildren(sample);
+      $('#aiElementDiff').textContent = [
+        ...(result.patch.text !== null ? ['Teks: ' + result.patch.text] : []),
+        ...result.patch.styles.map(item => item.property + ': ' + item.value),
+      ].join('\n');
+      $('#aiElementReview').hidden = false; $('#aiElementStatus').textContent = 'Tinjau sebelum menerapkan.';
+    } catch (error) {
+      if (generation === aiElementGeneration && error.name !== 'AbortError') $('#aiElementStatus').textContent = error.message;
+    } finally {
+      if (generation === aiElementGeneration) {
+        aiElementRequest = null; $('#aiRequestCancel').hidden = true;
+        $('#aiElementGenerate').disabled = !aiElementLocation() || !$('#aiElementPrompt').value.trim();
+      }
+    }
+  }
+  async function applyAiElement() {
+    const proposal = aiElementProposal;
+    if (!proposal || !isAiGeneratedProject()) return;
+    $('#aiElementApply').disabled = true;
+    try {
+      const result = await aiElementPost(proposal.loc.mode === 'section' ? endpoints.aiSectionConfirm : endpoints.aiElementConfirm, { ticket: proposal.ticket });
+      const loc = aiElementLocation();
+      if (aiElementProposal !== proposal || !loc || loc.html !== proposal.loc.html || loc.target.id !== proposal.loc.target.id
+          || loc.name !== proposal.loc.name) throw Error('Target telah berubah. Buat usulan baru.');
+      loc.page.html = loc.mode === 'section'
+        ? UIGAiSection.apply(loc.html, loc.path, loc.tag, loc.target.id, loc.namespace, loc.singleIndex, result.patch)
+        : UIGAiElement.apply(loc.html, loc.path, loc.tag, loc.target.id, result.patch);
+      resetAiElementReview(); saveDraft(); renderMockup(true);
+      toast(loc.mode === 'section' ? 'Perubahan section diterapkan.' : 'Perubahan elemen diterapkan.');
+    } catch (error) { $('#aiElementStatus').textContent = error.message; }
+    finally { $('#aiElementApply').disabled = false; }
+  }
+
   /* ---------- 16. INISIALISASI TAMPILAN ---------- */
+  $('#previewBack').addEventListener('click', () => {
+    $('#previewMore').open = false;
+    if (previewReturnStep === 'edit') setFlowStep('edit');
+    else if (state.templateReady) $('#editTemplateSettingsBtn').click();
+    else setFlowStep('design');
+  });
+  $('#previewSave').addEventListener('click', () => $('#saveBtn').click());
+  $('#previewExport').addEventListener('click', () => $('#exportBtn').click());
+  $('#previewEdit').addEventListener('click', () => $('#editMockupBtn').click());
+  $('#previewPlay').addEventListener('click', () => {
+    const pages = [...currentPrototypePages()];
+    if (!pages.length || !window.UIGInteractivePrototype) return;
+    const template = TEMPLATES[state.type] || TEMPLATES.velora;
+    const files = template.bundle && state.templateReady
+      ? Object.fromEntries(pages.filter(page => template.pageFiles?.[page]).map(page =>
+        [page, new URL(bundledTemplateUrl(template, page), location.origin).href])) : {};
+    const snapshotDocument = (doc, page) => {
+      const copy = new DOMParser().parseFromString('<!doctype html>' + doc.documentElement.outerHTML, 'text/html');
+      const saved = state.customPages?.[page];
+      if (typeof saved === 'string' && saved.startsWith(bundledCanvasEditPrefix)) {
+        copy.body.innerHTML = saved.slice(bundledCanvasEditPrefix.length);
+      }
+      return { html: '<!doctype html>' + copy.documentElement.outerHTML, base: doc.baseURI };
+    };
+    const render = async page => {
+      if (state.templateReady && template.bundle) {
+        const live = mockEl.querySelector('iframe[data-bundled-template]');
+        if (page === state.currentPage && live?.contentDocument?.body?.innerText.trim().length > 20) return snapshotDocument(live.contentDocument, page);
+        // Only known, application-bundled templates are rendered here. AI HTML never runs scripts.
+        const url = files[page];
+        if (!url || new URL(url).origin !== location.origin) throw new Error('Template tidak tersedia');
+        const response = await fetch('/prototype/bundle-source?path=' + encodeURIComponent(new URL(url).pathname),
+          { credentials: 'same-origin', signal: AbortSignal.timeout(30000) });
+        if (!response.ok) throw new Error('Template tidak tersedia');
+        const source = new DOMParser().parseFromString((await response.json()).html, 'text/html');
+        const base = source.querySelector('base');
+        const baseUrl = new URL(base?.getAttribute('href') || url, url).href;
+        const baseElement = base || source.createElement('base');
+        baseElement.href = baseUrl;
+        if (!base) source.head.prepend(baseElement);
+        source.querySelectorAll('link,script[src],iframe,object,embed,meta[http-equiv]').forEach(el => {
+          if (el.matches('link,script[src]')) {
+            const attr = el.matches('link') ? 'href' : 'src';
+            try {
+              const dest = new URL(el.getAttribute(attr), baseUrl);
+              if (dest.origin === location.origin && dest.pathname.startsWith('/assets/template-sites/')) return;
+            } catch { /* Ignore invalid bundle resources. */ }
+          }
+          el.remove();
+        });
+        const policy = source.createElement('meta'); policy.httpEquiv = 'Content-Security-Policy';
+        policy.content = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'self'";
+        const isolation = source.createElement('script');
+        isolation.textContent = `for(const key of ['localStorage','sessionStorage']){try{const m=new Map();Object.defineProperty(window,key,{value:{getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),clear:()=>m.clear()}})}catch{}}`;
+        source.head.prepend(policy, isolation);
+        const loader = document.createElement('iframe');
+        loader.hidden = true; loader.setAttribute('sandbox', 'allow-same-origin allow-scripts');
+        loader.src = '/prototype/bundle-source?path=' + encodeURIComponent(new URL(url).pathname) + '&shell=1';
+        try {
+          await new Promise((resolve, reject) => {
+            let expired = false;
+            const timeout = setTimeout(() => { expired = true; reject(new Error('Template belum siap')); }, 8000);
+            loader.onload = () => {
+              loader.onload = null;
+              try {
+                // Velora's bundled router reads pathname at startup. Its static
+                // export paths map to the app's routes, not the asset directory.
+                const routeUrl = new URL(url);
+                if (template.bundle === 'velora') {
+                  const match = routeUrl.pathname.match(/\/velora\/dist\/(?:([^/]+)\/)?index\.html$/);
+                  if (match) routeUrl.pathname = match[1] ? '/' + match[1] : '/';
+                }
+                loader.contentWindow.history.replaceState(null, '', routeUrl.href);
+                const doc = loader.contentDocument;
+                doc.open(); doc.write('<!doctype html>' + source.documentElement.outerHTML); doc.close();
+              } catch { expired = true; clearTimeout(timeout); reject(new Error('Template belum siap')); }
+            };
+            document.body.appendChild(loader);
+            const check = () => {
+              if (expired) return;
+              const body = loader.contentDocument?.body;
+              const ready = body && (body.querySelector('#root')?.children.length
+                || (!body.querySelector('#root') && body.querySelector('main,nav,header,h1,section,article')));
+              if (ready) { clearTimeout(timeout); resolve(); }
+              else setTimeout(check, 100);
+            };
+            check();
+          });
+          return snapshotDocument(loader.contentDocument, page);
+        } finally { loader.remove(); }
+      }
+      const markup = state.customPages?.[page] || (state.templateReady ? renderTemplatePage(state, page) : renderPrototypePage(state, page));
+      const parsed = new DOMParser().parseFromString(markup, 'text/html');
+      const aiFrame = parsed.querySelector('iframe[data-ai-code-page]');
+      if (aiFrame) return { html: aiFrame.getAttribute('srcdoc') || '', base: location.href };
+      const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${MOCKUP_CSS}</style></head><body style="margin:0"><div class="mk ${state.templateReady ? 'mk-template-flat' : ''}" style="${mockupVars(state)}">${markup}</div></body></html>`;
+      return { html, base: location.href };
+    };
+    window.UIGInteractivePrototype.open({ pages, initialPage: state.currentPage || pages[0], device, files, render,
+      labels: state.application?.prototypePageLabels || {},
+      singlePage: state.application?.site_structure === 'single_page',
+      onClose: () => {
+        const mobileButton = document.querySelector('[data-mobile-tool="prototype"]');
+        if (mobileButton && mobileButton.getClientRects().length) mobileButton.focus();
+        else $('#previewPlay').focus();
+      } });
+  });
+  $('#previewReview').addEventListener('click', () => $('#draftReviewBtn').click());
+  $$('[data-preview-device]').forEach(button => button.addEventListener('click', () => {
+    $(`#deviceSeg [data-device="${button.dataset.previewDevice}"]`).click();
+    updateFinalPreview();
+  }));
+  $('#previewPageNav').addEventListener('click', event => {
+    const button = event.target.closest('[data-preview-page]');
+    if (!button || button.dataset.previewPage === state.currentPage) return;
+    state.currentPage = button.dataset.previewPage;
+    resetAiElementReview();
+    const singleFrame = state.application?.site_structure === 'single_page' && mockEl.querySelector('iframe[data-ai-code-page="__single__"]');
+    const section = singleFrame && [...(singleFrame.contentDocument?.querySelectorAll('[data-generated-page]') || [])]
+      .find(item => item.dataset.generatedPage === state.currentPage);
+    if (section) {
+      singleFrame.contentWindow.scrollTo({ top: section.offsetTop - 84, behavior: 'smooth' });
+      updateFinalPreview(); saveDraft();
+    } else { saveDraft(); renderMockup(true); }
+    $$('#previewPageNav [data-preview-page]').find(item => item.dataset.previewPage === state.currentPage)?.focus();
+  });
+  [['#previewRegenerate','#regenerateAiPageBtn'], ['#previewRename','#editTemplateSettingsBtn'],
+    ['#previewTemplate','#chooseAnotherTemplateBtn']].forEach(([preview, original]) => {
+    $(preview).addEventListener('click', () => { $('#previewMore').open = false; $(original).click(); });
+  });
+  $('#previewContrast').addEventListener('click', () => {
+    const flow = $('#generatorFlow');
+    flow.classList.toggle('show-preview-contrast');
+    $('#previewContrast').textContent = flow.classList.contains('show-preview-contrast') ? 'Tutup pemeriksaan kontras' : 'Periksa kontras';
+    $('#previewMore').open = false;
+  });
+  document.addEventListener('click', event => {
+    if (!event.target.closest('#previewMore')) $('#previewMore').open = false;
+  });
+  $('#previewMore').addEventListener('keydown', event => {
+    if (event.key === 'Escape') { $('#previewMore').open = false; $('#previewMore summary').focus(); }
+  });
+  $('#workspaceBack').addEventListener('click', () => setFlowStep('mockup'));
+  $('#workspaceSave').addEventListener('click', () => setFlowStep('finished'));
+  $('#workspaceZoomFit').addEventListener('click', () => { workspaceZoom = 'fit'; fitPreview(); });
+  $('#workspaceZoomScreen').addEventListener('click', () => { workspaceZoom = 'screen'; fitPreview(); });
+  $('#workspaceZoomReset').addEventListener('click', () => { workspaceZoom = 1; fitPreview(); });
+  $('#workspaceZoomValue').addEventListener('change', event => {
+    const value = Number(event.target.value);
+    workspaceZoom = Number.isFinite(value) && value >= 10 && value <= 200 ? value / 100 : 'fit';
+    event.target.blur(); fitPreview();
+  });
+  $('#workspaceZoomValue').addEventListener('keydown', event => {
+    if (event.key === 'Enter') event.target.blur();
+  });
+  const changeWorkspaceZoom = delta => {
+    const current = typeof workspaceZoom === 'number' ? workspaceZoom : parseFloat(mockEl.style.zoom) || 1;
+    workspaceZoom = Math.max(.1, Math.min(2, Math.round((current + delta) * 100) / 100)); fitPreview();
+  };
+  $('#workspaceZoomIn').addEventListener('click', () => changeWorkspaceZoom(.1));
+  $('#workspaceZoomOut').addEventListener('click', () => changeWorkspaceZoom(-.1));
+  [['#workspacePagesToggle','workspace-pages-open'],['#workspacePanelToggle','workspace-panel-open']].forEach(([id, name]) => {
+    $(id).addEventListener('click', () => {
+      const open = $('#generatorFlow').classList.toggle(name);
+      $(id).setAttribute('aria-expanded', String(open));
+    });
+  });
+  $('#canvasInspector').querySelectorAll('[data-manual-style]').forEach(input => input.addEventListener('change', () => {
+    if (!selectedCanvasElement || isAiGeneratedProject() || !$('#generatorFlow').classList.contains('stage-edit')) return;
+    if (!input.checkValidity() || input.value === '') return;
+    selectedCanvasElement.style[input.dataset.manualStyle] = input.value + (input.dataset.unit || '');
+    canvasCssInput.value = selectedCanvasElement.style.cssText;
+    canvasHtmlInput.value = selectedCanvasElement.outerHTML;
+    groupEditorInput('manual-style:' + input.dataset.manualStyle); persistCanvasPage();
+  }));
+  targetPicker = UIGEditorTargets.createPicker({
+    host: $('#targetPicker'), container: mockEl, keepActiveOnEscape: true, automatic: true,
+    namespace: () => (state.type || 'design') + '_' + (state.application?.site_structure === 'single_page' ? 'single' : state.currentPage || 'Home'),
+    onActivate: () => selectCanvasElement(null, mockEl),
+    onClear: () => { resetAiElementReview(); updateAiScopeControls(); if (isAiGeneratedProject()) syncPrototypeInteractionPanel(null); },
+    onSelect: target => { if (isAiGeneratedProject()) { showAiElementTarget(target); syncPrototypeInteractionPanel(target.element); } },
+    onKeyDown: event => {
+      if (!(event.ctrlKey || event.metaKey) || !['z','y'].includes(event.key.toLowerCase())) return false;
+      editorHistoryShortcut(event, true); return true;
+    },
+  });
+  $('#aiElementPrompt').addEventListener('input', () => {
+    $('#aiElementGenerate').disabled = !aiElementLocation() || !$('#aiElementPrompt').value.trim() || Boolean(aiElementRequest);
+  });
+  $('#aiScopeElement').addEventListener('click', () => targetPicker.setScope('element'));
+  $('#aiScopeSection').addEventListener('click', () => targetPicker.setScope('section'));
+  $('#aiRequestCancel').addEventListener('click', () => {
+    const target = targetPicker.getTarget(); resetAiElementReview();
+    if (target) showAiElementTarget(target);
+    $('#aiElementStatus').textContent = 'Permintaan dibatalkan.';
+  });
+  $('#aiElementGenerate').addEventListener('click', generateAiElement);
+  $('#aiElementApply').addEventListener('click', applyAiElement);
+  $('#aiElementCancel').addEventListener('click', () => {
+    const target = targetPicker.getTarget(); resetAiElementReview();
+    if (target) showAiElementTarget(target);
+  });
   syncControls();
   syncSwatches();
   renderMockup(true);

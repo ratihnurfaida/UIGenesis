@@ -66,7 +66,7 @@ final class MidtransPaymentController
             ? $subscriptions->summary($this->subscription($reference, $userId)) : null;
         $order->method = 'qris';
         $order->provider = null;
-        $order->duration_days = SimulatedPayments::DAYS;
+        $order->duration_days = config('plans.pro.duration_days');
         return response()->view('subscription-payment', [
             'order' => $order, 'methods' => SimulatedPayments::METHODS, 'providers' => SimulatedPayments::PROVIDERS,
             'statuses' => SimulatedPayments::STATUSES, 'subscription' => $subscription,

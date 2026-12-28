@@ -21,6 +21,7 @@ final class SubscriptionHistory
         $policy = app(SimulatedSubscriptions::class);
         $rows = DB::table('subscriptions as s')->join('plans as p', 'p.id', '=', 's.plan_id')
             ->where('s.user_id', $account->id)
+            ->where('p.code', 'pro')->where('p.price', config('plans.pro.price'))
             ->where(function ($query) {
                 $query->whereNotNull('s.simulated_payment_reference')
                     ->orWhereNotNull('s.midtrans_qris_reference')
@@ -28,18 +29,19 @@ final class SubscriptionHistory
                     ->orWhereNotNull('s.midtrans_wallet_reference');
             })->select('s.*', 'p.code')->orderByDesc('s.starts_at')->get();
         $at = now();
-        $active = $rows->first(fn ($s) => $policy->isActive($s, $at));
+        $active = $policy->current((string) $account->id);
         $latest = $active ?? $rows->first();
         $expired = !$active && $latest && $policy->effectiveStatus($latest, $at) === 'expired';
+        $quota = app(MockupQuota::class)->snapshot($account);
         $remaining = $active ? max(0, (int) ceil((\Illuminate\Support\Carbon::parse($active->ends_at)->timestamp - $at->timestamp) / 86400)) : 0;
         return [
-            'plan' => $active ? ucfirst($active->code) : ($account->plan === 'free' ? 'Gratis' : ucfirst($account->plan)),
-            'status' => $active ? 'Aktif' : ($account->plan !== 'free' ? 'Aktif pada akun' : 'Gratis'),
+            'plan' => $quota['plan'] === 'pro' ? 'Pro' : 'Gratis',
+            'status' => $quota['plan'] === 'pro' ? 'Aktif' : 'Gratis',
             'previous_expired' => $expired ? $latest : null,
             'source' => $active ? $policy->source($active) : null,
             'previous_source' => $expired ? $policy->source($latest) : null,
             'start' => $active->starts_at ?? null, 'end' => $active->ends_at ?? null, 'remaining' => $remaining,
-            'quota_limit' => $account->plan === 'free' ? 5 : null, 'quota_used' => (int) $account->mockups_used,
+            'quota_limit' => $quota['limit'], 'quota_used' => $quota['used'],
         ];
     }
 

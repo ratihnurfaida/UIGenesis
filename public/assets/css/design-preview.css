@@ -1,0 +1,134 @@
+/* The final preview shares the editor's visual language, with a canvas-only layout. */
+#generatorFlow:is(.is-final-preview,.stage-edit) {
+  --workspace-indigo: #4f46e5;
+  --workspace-indigo-soft: #eef2ff;
+  --workspace-divider: #d9e0e9;
+  --workspace-slate: #e9edf3;
+  font-family: Inter, sans-serif;
+}
+.stage-edit :is(.preview-toolbar,.workspace-zoom,#prototypePages) { border-color: var(--workspace-divider); }
+.stage-edit .preview-toolbar #workspaceSave { background: var(--workspace-indigo); border-color: var(--workspace-indigo); color: #fff; }
+.stage-edit .workspace-zoom button[aria-pressed=true] { background: var(--workspace-indigo-soft); color: #4338ca; }
+body.app-theme:has(#view-generator.active #generatorFlow.is-final-preview) { overflow: hidden; font-family: Inter, sans-serif; }
+html:has(body.app-theme #view-generator.active #generatorFlow.is-final-preview) { overflow: hidden; }
+body.app-theme:has(#view-generator.active #generatorFlow.is-final-preview) .app { display: block; height: 100dvh; min-height: 0; }
+body.app-theme:has(#view-generator.active #generatorFlow.is-final-preview) :is(.app > .sidebar,.app > .main > .topbar,#flowSteps) { display: none !important; }
+body.app-theme:has(#view-generator.active #generatorFlow.is-final-preview) :is(.app > .main,.app > .main > .content,#view-generator,#generatorFlow) {
+  display: block; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; overflow: hidden;
+}
+#view-generator:has(#generatorFlow.is-final-preview) > :not(#generatorFlow):not(dialog[open]) { display: none !important; }
+#generatorFlow.is-final-preview > :not(#mockupSection):not(dialog[open]) { display: none !important; }
+.is-final-preview #mockupSection {
+  position: relative; display: grid; height: 100%; min-height: 0; gap: 0;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto auto minmax(0,1fr);
+  background: var(--workspace-slate); color: #172033;
+}
+.is-final-preview #mockupSection > :is(.final-preview-header,.final-preview-toolbar,.stage,.workspace-zoom) { grid-column: 1 / -1; }
+.is-final-preview #mockupSection > [hidden] { display: none !important; }
+.is-final-preview #mockupStreamStatus:not([hidden]) { position: absolute; top: 110px; left: 12px; right: 12px; z-index: 4; }
+.is-final-preview #mockupSection > :is(.preview-toolbar,#prototypePages,#targetPicker,#canvasEditHint) { display: none !important; }
+.is-final-preview .final-preview-header:not([hidden]), .is-final-preview .final-preview-toolbar:not([hidden]) {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  background: #fff; border-bottom: 1px solid #d9e0e9; padding: 10px 20px;
+}
+.final-preview-identity, .preview-header-actions, .preview-canvas-actions, .preview-devices, .preview-meta {
+  display: flex; align-items: center; gap: 8px;
+}
+.final-preview-identity { min-width: 0; }
+.preview-project-info { min-width: 0; }
+.preview-project-info h2 { margin: 0; font-size: 18px; line-height: 1.3; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview-meta { gap: 6px; color: #526176; font-size: 12px; line-height: 1.5; }
+.preview-meta-divider { color: #94a3b8; }
+.is-final-preview :is(.final-preview-header,.final-preview-toolbar,.workspace-zoom) :is(button,summary) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px;
+  border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: #27364b;
+  padding: 6px 10px; font: 600 13px Inter, sans-serif; cursor: pointer; white-space: nowrap;
+}
+.is-final-preview :is(button,summary,input):focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+.is-final-preview :is(.final-preview-header,.final-preview-toolbar) :is(button,summary):hover { border-color: #818cf8; background: #eef2ff; }
+.is-final-preview :is(.final-preview-header,.final-preview-toolbar) button.preview-primary { background: var(--workspace-indigo); color: #fff; border-color: var(--workspace-indigo); }
+.is-final-preview :is(.final-preview-header,.final-preview-toolbar) button.preview-primary:hover { background: #4338ca; }
+.is-final-preview :is(.final-preview-header,.final-preview-toolbar) svg { width: 16px; height: 16px; }
+.is-final-preview .preview-icon-button, .is-final-preview .preview-devices button { width: 34px; padding: 5px; flex-shrink: 0; }
+.is-final-preview .final-preview-toolbar { position: relative; z-index: 2; padding: 7px 20px !important; }
+#previewPageNav { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.is-final-preview #previewPageNav button { border-color: transparent; }
+.is-final-preview #previewPageNav button[aria-current=page], .is-final-preview .preview-devices button[aria-pressed=true] {
+  background: #eef2ff; color: #4338ca; border-color: #c7d2fe;
+}
+.preview-devices { gap: 2px; border: 1px solid #d9e0e9; border-radius: 8px; padding: 2px; }
+.is-final-preview .preview-devices button { border-color: transparent; min-height: 28px; }
+.preview-more { position: relative; }
+.preview-more summary { list-style: none; }
+.preview-more summary::-webkit-details-marker { display: none; }
+.preview-more-menu { position: absolute; top: calc(100% + 5px); right: 0; z-index: 5; min-width: 185px; display: grid; gap: 2px; padding: 5px; background: #fff; border: 1px solid #d9e0e9; border-radius: 8px; box-shadow: 0 6px 18px #1e293b20; }
+.is-final-preview .preview-more-menu button { justify-content: flex-start; border-color: transparent; }
+.uig-prototype-dialog {
+  position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0; background: #e9edf3; color: #1e293b;
+  font-family: Inter, sans-serif; overflow: hidden;
+}
+.uig-prototype-dialog[open] { display: flex; flex-direction: column; }
+.uig-prototype-dialog::backdrop { background: #17203380; }
+.uig-prototype-toolbar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 16px;
+  border-bottom: 1px solid #d9e0e9; background: white; flex: 0 0 auto;
+}
+.uig-prototype-toolbar > div:first-child { display: grid; margin-right: auto; }
+.uig-prototype-toolbar span { font-size: 12px; color: #526176; }
+.uig-prototype-toolbar button {
+  border: 1px solid #cbd5e1; border-radius: 8px; padding: 7px 10px; background: white;
+  color: #27364b; font: 600 13px Inter, sans-serif; cursor: pointer;
+}
+.uig-prototype-toolbar button[aria-pressed=true] { background: #eef2ff; color: #4338ca; border-color: #a5b4fc; }
+.uig-prototype-toolbar button:disabled { opacity: .45; cursor: default; }
+.uig-prototype-devices { display: flex; gap: 3px; }
+.uig-prototype-canvas { flex: 1; min-height: 0; display: flex; justify-content: center; padding: 12px; }
+.uig-prototype-canvas iframe { width: 100%; height: 100%; border: 0; background: white; box-shadow: 0 1px 6px #23324a24; }
+.uig-prototype-dialog[data-device=tablet] iframe { max-width: 768px; }
+.uig-prototype-dialog[data-device=mobile] iframe { max-width: 390px; }
+@media (max-width: 640px) { .uig-prototype-canvas { padding: 0; } .uig-prototype-toolbar { padding: 8px; } }
+.is-final-preview [hidden] { display: none !important; }
+.is-final-preview #mockupSection > .stage {
+  grid-row: 3; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto;
+  gap: 0; min-height: 0; min-width: 0; padding: 0; margin: 0;
+  border: 0; border-radius: 0; box-shadow: none; background: #e9edf3; overflow: hidden;
+}
+.is-final-preview .stage > :is(.canvas-inspector,.workspace-ai-panel,.device-bar) { display: none !important; }
+.is-final-preview .stage .device { grid-row: 1; grid-column: 1; display: flex; width: 100% !important; height: 100%; max-height: none !important; min-height: 0; margin: 0; padding: 0; border-radius: 0; box-shadow: none; background: #e9edf3; }
+.is-final-preview .device-bar, .is-final-preview .ai-prototype-nav { display: none !important; }
+.is-final-preview .device-screen {
+  display: block; width: 100%; height: 100%; min-height: 0; overflow: auto !important;
+  box-sizing: border-box; padding: 16px 18px; background: #e9edf3;
+}
+.is-final-preview #mockup {
+  display: block; min-height: 0; max-width: none !important; margin: 0 auto; background: #fff;
+  box-shadow: 0 1px 5px #23324a24; box-sizing: border-box;
+}
+.is-final-preview #mockup :is(iframe[data-bundled-template],iframe[data-ai-code-page]) {
+  display: block; width: 100%; height: var(--workspace-frame-height) !important; min-height: 0 !important; border: 0;
+}
+.is-final-preview #mockup .ai-prototype-wrap { margin: 0; padding: 0; border: 0; }
+.is-final-preview .workspace-zoom {
+  grid-row: 2; grid-column: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px;
+  margin: 0; padding: 6px 16px; border-top: 1px solid #d9e0e9; background: #fff; color: #334155;
+}
+.is-final-preview .workspace-zoom :is(button,input) { min-height: 28px; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; color: #27364b; font: 600 12px Inter, sans-serif; padding: 5px 7px; }
+.is-final-preview .workspace-zoom input { width: 46px; text-align: center; padding: 4px; }
+.is-final-preview .workspace-zoom span { font-size: 12px; }
+.is-final-preview .workspace-zoom button[aria-pressed=true] { background: #eef2ff; color: #4338ca; border-color: #a5b4fc; }
+.is-final-preview #mockupContrastPanel { display: none; }
+.is-final-preview.show-preview-contrast #mockupContrastPanel:not([hidden]) {
+  display: block; position: absolute; right: 12px; top: 110px; z-index: 4;
+  width: min(340px, calc(100vw - 24px)); max-height: 65vh; overflow: auto; background: #fff; color: #172033;
+}
+@media (max-width: 600px) {
+  .is-final-preview .final-preview-header:not([hidden]), .is-final-preview .final-preview-toolbar:not([hidden]) { padding: 8px 10px !important; gap: 7px; }
+  .preview-project-info h2 { font-size: 16px; max-width: 65vw; }
+  .preview-header-actions { width: 100%; }
+  .preview-canvas-actions { flex-wrap: wrap; }
+  .is-final-preview #previewPageNav { flex-wrap: nowrap; overflow-x: auto; width: 100%; }
+  .is-final-preview .device-screen { padding: 8px; }
+  .is-final-preview .workspace-zoom { justify-content: center; padding: 5px; }
+}

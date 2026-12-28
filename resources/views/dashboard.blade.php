@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <meta name="mockup-usage-url" content="{{ route('mockup-usage.consume') }}">
   <meta name="theme-color" content="#F8FAFC">
   <title>Dashboard — UIGenesis</title>
   <meta name="description" content="Dashboard UIGenesis: atur palet warna dan hasilkan mockup UI website.">
@@ -14,11 +13,15 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link id="mockFont" rel="stylesheet" href="">
   <link rel="stylesheet" href="{{ asset('assets/css/tailwind.css') }}?v={{ filemtime(public_path('assets/css/tailwind.css')) }}">
+  <link rel="stylesheet" href="{{ asset('assets/css/editor-targets.css') }}?v={{ filemtime(public_path('assets/css/editor-targets.css')) }}">
   <link rel="stylesheet" href="{{ asset('assets/css/creation-flow.css') }}?v={{ filemtime(public_path('assets/css/creation-flow.css')) }}">
   <link rel="stylesheet" href="{{ asset('assets/css/palette-system.css') }}?v={{ filemtime(public_path('assets/css/palette-system.css')) }}">
   <link rel="stylesheet" href="{{ asset('assets/css/editor-history.css') }}?v={{ filemtime(public_path('assets/css/editor-history.css')) }}">
   <link rel="stylesheet" href="{{ asset('assets/css/editor-responsive.css') }}?v={{ filemtime(public_path('assets/css/editor-responsive.css')) }}">
   <link rel="stylesheet" href="{{ asset('assets/css/subscription-ui.css') }}?v={{ filemtime(public_path('assets/css/subscription-ui.css')) }}">
+  <link rel="stylesheet" href="{{ asset('assets/css/editor-workspace.css') }}?v={{ filemtime(public_path('assets/css/editor-workspace.css')) }}">
+  <link rel="stylesheet" href="{{ asset('assets/css/design-preview.css') }}?v={{ filemtime(public_path('assets/css/design-preview.css')) }}">
+  <link rel="stylesheet" href="{{ asset('assets/css/mobile-ux.css') }}?v={{ filemtime(public_path('assets/css/mobile-ux.css')) }}">
 </head>
 <body class="app-theme">
 @include('partials.uigenesis-mark')
@@ -43,30 +46,8 @@
 
     <div class="tw:mt-auto tw:grid tw:w-full tw:min-w-0 tw:box-border tw:gap-3">
     <div class="side-promo subscription-sidebar">
-      @if($simulatedSubscription)
-        @php
-          $start = \Illuminate\Support\Carbon::parse($simulatedSubscriptionSummary['starts_at']);
-          $end = \Illuminate\Support\Carbon::parse($simulatedSubscriptionSummary['ends_at']);
-          $remainingPercent = max(0, min(100, 100 * ($end->timestamp - now()->timestamp) / max(1, $end->timestamp - $start->timestamp)));
-        @endphp
-        <div class="subscription-sidebar-heading"><strong>Pro</strong><span class="subscription-active">Aktif</span></div>
-        <p class="subscription-sidebar-days">Sisa {{ $simulatedSubscriptionSummary['remaining_days'] }} hari</p>
-        <progress class="subscription-period" max="100" value="{{ $remainingPercent }}" aria-label="Sisa masa aktif langganan"></progress>
-        <p>Berakhir {{ $end->locale('id')->translatedFormat('j F Y') }}</p>
-      @else
-        <div class="subscription-sidebar-heading"><strong>{{ $usage['plan'] === 'free' ? 'Gratis' : ucfirst($usage['plan']) }}</strong></div>
-        @if($expiredSubscription)
-          <p>Masa aktif Pro {{ $expiredSubscriptionSource === 'sandbox' ? 'Sandbox' : 'simulasi lokal' }} telah berakhir.</p>
-        @endif
-      @endif
-      <p id="sidebarQuotaText">@if($usage['limit'] === null) Kuota AI tanpa batas.@else {{ $simulatedSubscription ? 'Kuota AI Gratis' : 'Kuota AI' }} · {{ max(0, $usage['limit'] - $usage['used']) }} dari {{ $usage['limit'] }} mockup tersisa.@endif</p>
-      @if($simulatedSubscription)
-        <a class="subscription-sidebar-action" href="{{ route('subscription.manage') }}">Lihat Langganan</a>
-        <button class="subscription-sidebar-plans" id="sidebarUpgradeBtn" type="button" aria-haspopup="dialog" aria-controls="upgradeModal">Pilihan paket</button>
-      @else
-        <button class="subscription-sidebar-action" id="sidebarUpgradeBtn" type="button" aria-haspopup="dialog" aria-controls="upgradeModal">Lihat Paket</button>
-        <a class="subscription-sidebar-plans" href="{{ route('subscription.manage') }}">Lihat Langganan</a>
-      @endif
+      <p id="sidebarQuotaText">Kuota AI {{ $usage['remaining'] }}/{{ $usage['limit'] }}</p>
+      <progress class="subscription-period" id="sidebarQuotaProgress" max="{{ $usage['limit'] }}" value="{{ $usage['remaining'] }}" aria-label="Kuota AI tersisa"></progress>
     </div>
 
     <details class="side-user tw:relative tw:w-full tw:min-w-0 tw:box-border tw:rounded-[14px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:p-2.5 tw:shadow-sm">
@@ -89,7 +70,7 @@
       <div class="tw:flex tw:min-w-0 tw:items-center tw:gap-3">
         <button class="tw:inline-grid tw:size-9 tw:shrink-0 tw:cursor-pointer tw:place-items-center tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:text-[var(--text-primary)] tw:[&_svg]:size-[18px] menu-btn" id="menuBtn" aria-label="Sembunyikan sidebar" aria-controls="sidebar" aria-expanded="true" hidden><i data-icon="menu"></i></button>
         <div class="tw:min-w-0">
-          <h1 class="tw:font-[family-name:Space_Grotesk,Inter,sans-serif] tw:text-xl tw:font-semibold tw:tracking-[-.02em] tw:text-[var(--text-primary)]" id="viewTitle">Ringkasan</h1>
+          <h1 class="tw:font-[family-name:Space_Grotesk,Inter,sans-serif] tw:text-xl tw:font-semibold tw:tracking-[-.02em] tw:text-[var(--text-primary)]" id="viewTitle" tabindex="-1">Ringkasan</h1>
           <p class="tw:text-[13px] tw:text-[var(--text-secondary)]" id="viewSub">Pantau aktivitas desain Anda.</p>
         </div>
       </div>
@@ -111,7 +92,7 @@
           <span data-flow="edit" class="tw:inline-flex tw:flex-none tw:items-center tw:gap-[7px] tw:text-xs tw:font-bold tw:text-[var(--text-secondary)] tw:[&.active]:text-[var(--text-primary)] tw:[&.done]:text-[var(--text-primary)]"><b class="tw:grid tw:size-[25px] tw:place-items-center tw:rounded-full tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:text-[var(--text-secondary)] tw:[.active>&]:border-transparent tw:[.active>&]:bg-[var(--primary)] tw:[.active>&]:text-white tw:[.done>&]:border-transparent tw:[.done>&]:bg-[var(--primary)] tw:[.done>&]:text-white">5</b> Edit</span><i></i>
           <span data-flow="finished" class="tw:inline-flex tw:flex-none tw:items-center tw:gap-[7px] tw:text-xs tw:font-bold tw:text-[var(--text-secondary)] tw:[&.active]:text-[var(--text-primary)] tw:[&.done]:text-[var(--text-primary)]"><b class="tw:grid tw:size-[25px] tw:place-items-center tw:rounded-full tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:text-[var(--text-secondary)] tw:[.active>&]:border-transparent tw:[.active>&]:bg-[var(--primary)] tw:[.active>&]:text-white tw:[.done>&]:border-transparent tw:[.done>&]:bg-[var(--primary)] tw:[.done>&]:text-white">6</b> Simpan</span>
         </div>
-        <p class="muted tw:text-[var(--text-secondary)]" id="mockupQuota" data-used="{{ $usage['used'] }}" data-limit="{{ $usage['limit'] ?? '' }}" data-plan="{{ $usage['plan'] }}" hidden>@if($usage['limit'] === null) Paket Pro: mockup tanpa batas.@else Mockup gratis tersisa: {{ max(0, $usage['limit'] - $usage['used']) }} dari {{ $usage['limit'] }}.@endif</p>
+        <p class="muted tw:text-[var(--text-secondary)]" id="mockupQuota" data-used="{{ $usage['used'] }}" data-limit="{{ $usage['limit'] }}" data-plan="{{ $usage['plan'] }}" hidden>Kuota AI {{ $usage['remaining'] }}/{{ $usage['limit'] }}</p>
         <p id="draftSaveStatus" class="tw:mb-3 tw:text-xs tw:text-[var(--text-secondary)] data-[state=saving]:text-amber-300 data-[state=saved]:text-emerald-300 data-[state=error]:text-red-300" hidden role="status" aria-live="polite"></p>
         <button id="draftReviewBtn" type="button" class="workspace-text-action" hidden>Review konflik</button>
         <dialog id="draftConflictDialog" class="workspace-dialog" aria-labelledby="draftConflictTitle">
@@ -226,7 +207,7 @@
               <label class="tw:grid tw:gap-1.5 tw:[&>span]:text-[13px] tw:[&>span]:font-bold tw:[&>span]:text-[var(--text-secondary)]"><span>Kategori aplikasi</span><select class="tw:w-full tw:rounded-xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3.5 tw:py-[11px] tw:text-[var(--text-primary)] tw:outline-none tw:transition focus:tw:border-[var(--primary)] focus:tw:ring-4 focus:tw:ring-[var(--primary)]" id="appCategory" required><option value="" selected disabled>Pilih kategori aplikasi</option><option value="commerce">E-commerce</option><option value="productivity">Produktivitas</option><option value="education">Edukasi</option><option value="food">Kuliner</option><option value="portfolio">Portofolio</option><option value="content">Konten &amp; komunitas</option></select></label>
               <label class="tw:grid tw:gap-1.5 tw:[&>span]:text-[13px] tw:[&>span]:font-bold tw:[&>span]:text-[var(--text-secondary)]"><span>Gaya desain</span><select class="tw:w-full tw:rounded-xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3.5 tw:py-[11px] tw:text-[var(--text-primary)] tw:outline-none tw:transition focus:tw:border-[var(--primary)] focus:tw:ring-4 focus:tw:ring-[var(--primary)]" id="appStyle" required><option value="" selected disabled>Pilih gaya desain</option><option value="modern">Modern &amp; bersih</option><option value="playful">Ceria &amp; ekspresif</option><option value="elegant">Elegan &amp; premium</option><option value="natural">Natural &amp; hangat</option><option value="minimal">Minimal &amp; profesional</option></select></label>
               <label class="tw:grid tw:gap-1.5 tw:[&>span]:text-[13px] tw:[&>span]:font-bold tw:[&>span]:text-[var(--text-secondary)]"><span>Struktur situs</span><select class="tw:w-full tw:rounded-xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3.5 tw:py-[11px] tw:text-[var(--text-primary)] tw:outline-none tw:transition focus:tw:border-[var(--primary)] focus:tw:ring-4 focus:tw:ring-[var(--primary)]" id="siteStructure" required><option value="multi_page" selected>Halaman terpisah</option><option value="single_page">Satu halaman (scroll)</option></select><small class="muted tw:text-[var(--text-secondary)]" id="siteStructureHint">Setiap halaman dibuka terpisah melalui navigasi.</small></label>
-              <fieldset class="tw:grid tw:gap-1.5 option-field"><legend id="pageOptionsLegend">Halaman yang dibutuhkan</legend><small class="muted tw:text-[var(--text-secondary)]" id="pageOptionsPrompt">Pilih kategori aplikasi terlebih dahulu untuk melihat pilihan halaman.</small><div class="option-check-grid" id="pageOptions"></div><div class="custom-page-builder" id="customPageBuilder" hidden><div class="custom-page-heading"><span class="custom-page-plus" aria-hidden="true">+</span><div><strong>Tambah halaman atau bagian sendiri</strong><small class="muted tw:text-[var(--text-secondary)]">Buat halaman atau bagian lain sesuai kebutuhan aplikasi Anda.</small></div></div><div class="custom-page-input-row"><input class="tw:w-full tw:rounded-xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3.5 tw:py-[11px] tw:text-[var(--text-primary)] tw:outline-none tw:transition tw:[&::placeholder]:text-[var(--text-secondary)] focus:tw:border-[var(--primary)] focus:tw:ring-4 focus:tw:ring-[var(--primary)]" id="customPageInput" type="text" maxlength="80" placeholder="Contoh: Harga, FAQ, Tim kami" aria-label="Nama halaman atau bagian custom"><button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3 tw:py-[7px] tw:text-[13px] tw:font-bold tw:text-[var(--text-primary)] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:border-[var(--primary)] hover:tw:bg-[var(--surface)] tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0" id="addCustomPageBtn" type="button">Tambah</button></div><small class="muted tw:text-[var(--text-secondary)]">Maksimal 12 halaman atau bagian termasuk pilihan di atas.</small><small class="custom-page-message" id="customPageMessage" role="status" aria-live="polite"></small></div></fieldset>
+              <fieldset class="tw:grid tw:gap-1.5 option-field"><legend id="pageOptionsLegend">Halaman yang dibutuhkan</legend><small class="muted tw:text-[var(--text-secondary)]" id="pagePolicyHint"></small><small class="muted tw:text-[var(--text-secondary)]" id="pageOptionsPrompt">Pilih kategori aplikasi terlebih dahulu untuk melihat pilihan halaman.</small><div class="option-check-grid" id="pageOptions"></div><div class="custom-page-builder" id="customPageBuilder" hidden><div class="custom-page-heading"><span class="custom-page-plus" aria-hidden="true">+</span><div><strong>Tambah halaman atau bagian sendiri</strong><small class="muted tw:text-[var(--text-secondary)]">Buat halaman atau bagian lain sesuai kebutuhan aplikasi Anda.</small></div></div><div class="custom-page-input-row"><input class="tw:w-full tw:rounded-xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3.5 tw:py-[11px] tw:text-[var(--text-primary)] tw:outline-none tw:transition tw:[&::placeholder]:text-[var(--text-secondary)] focus:tw:border-[var(--primary)] focus:tw:ring-4 focus:tw:ring-[var(--primary)]" id="customPageInput" type="text" maxlength="80" placeholder="Contoh: Harga, FAQ, Tim kami" aria-label="Nama halaman atau bagian custom"><button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3 tw:py-[7px] tw:text-[13px] tw:font-bold tw:text-[var(--text-primary)] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:border-[var(--primary)] hover:tw:bg-[var(--surface)] tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0" id="addCustomPageBtn" type="button">Tambah</button></div><small id="customPagePolicyHint" class="muted tw:text-[var(--text-secondary)]">Batas halaman mengikuti paket aktif.</small><small class="custom-page-message" id="customPageMessage" role="status" aria-live="polite"></small></div></fieldset>
               <fieldset class="tw:grid tw:gap-1.5 option-field"><legend>Fitur yang dibutuhkan</legend><small class="muted tw:text-[var(--text-secondary)]" id="featureOptionsPrompt">Pilih kategori dan halaman terlebih dahulu untuk melihat fitur yang sesuai.</small><div class="option-check-grid" id="featureOptions"></div></fieldset>
               <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:bg-[var(--primary)] tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:text-[var(--text-primary)] tw:shadow-sm tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:-translate-y-px hover:tw:brightness-110 tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:w-full" id="recommendBtn" type="button" data-endpoint="{{ route('ai.palette') }}"><i data-icon="sparkles"></i>Buat rekomendasi palet</button>
             </div>
@@ -301,7 +282,49 @@
           </div>
 
         <div class="preview-wrap tw:grid tw:min-w-0 tw:gap-3.5" id="mockupSection" hidden>
+          <header class="final-preview-header" hidden>
+            <div class="final-preview-identity">
+              <button type="button" id="previewBack" class="preview-icon-button" aria-label="Kembali ke langkah sebelumnya" title="Kembali">←</button>
+              <div class="preview-project-info">
+                <h2 id="previewProjectName">Proyek</h2>
+              <div class="preview-meta"><span id="previewMethod"></span><span class="preview-meta-divider" aria-hidden="true">·</span><span id="previewSaveStatus" role="status" aria-live="polite"></span><button type="button" id="previewReview" hidden>Review konflik</button></div>
+              </div>
+            </div>
+            <div class="preview-header-actions">
+              <button type="button" id="previewExport"><i data-icon="download"></i>Ekspor Kode</button>
+              <button type="button" id="previewSave" class="preview-primary"><i data-icon="save"></i>Simpan Proyek</button>
+            </div>
+          </header>
+          <div class="final-preview-toolbar" hidden>
+            <nav id="previewPageNav" aria-label="Navigasi halaman pratinjau"></nav>
+            <div class="preview-canvas-actions">
+              <div class="preview-devices" role="group" aria-label="Ukuran perangkat">
+                <button type="button" data-preview-device="desktop" aria-label="Desktop" title="Desktop"><i data-icon="desktop"></i></button>
+                <button type="button" data-preview-device="tablet" aria-label="Tablet" title="Tablet"><i data-icon="tablet"></i></button>
+                <button type="button" data-preview-device="mobile" aria-label="Mobile" title="Mobile"><i data-icon="mobile"></i></button>
+              </div>
+              <button type="button" id="previewEdit" class="preview-primary"><i data-icon="wand"></i><span>Edit Desain</span></button>
+              <button type="button" id="previewPlay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 12 7-12 7z"/></svg>Coba Prototype</button>
+              <details class="preview-more" id="previewMore">
+                <summary class="preview-icon-button" aria-label="Tindakan tambahan" title="Tindakan tambahan">⋯</summary>
+                <div class="preview-more-menu">
+                  <button type="button" id="previewRegenerate" hidden>Buat ulang halaman ini</button>
+                  <button type="button" id="previewRename" hidden>Ubah nama proyek</button>
+                  <button type="button" id="previewTemplate" hidden>Pilih template lain</button>
+                  <button type="button" id="previewContrast" hidden>Periksa kontras</button>
+                </div>
+              </details>
+            </div>
+          </div>
           <div class="preview-toolbar tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2.5">
+          <div class="editor-workspace-heading" hidden>
+            <button type="button" id="workspaceBack" aria-label="Kembali ke pratinjau">←</button>
+            <strong id="workspaceProjectName">Proyek</strong>
+            <span id="workspaceSaveStatus" role="status" aria-live="polite">Perubahan tersimpan</span>
+            <button type="button" id="workspacePagesToggle" aria-expanded="false">Halaman</button>
+            <button type="button" id="workspacePanelToggle" aria-expanded="false">Panel</button>
+            <button type="button" id="workspaceSave">Selesai Edit</button>
+          </div>
             <div class="editor-toolbar-nav"><button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3 tw:py-[7px] tw:text-[13px] tw:font-bold tw:text-[var(--text-primary)] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:border-[var(--primary)] hover:tw:bg-[var(--surface)]" id="editTemplateSettingsBtn" type="button" hidden>Ubah nama</button><button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3 tw:py-[7px] tw:text-[13px] tw:font-bold tw:text-[var(--text-primary)] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:border-[var(--primary)] hover:tw:bg-[var(--surface)] tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0" id="chooseAnotherTemplateBtn" type="button" hidden>← Pilih template lain</button></div>
             <div class="editor-toolbar-end"><div class="seg tw:auto-cols-auto tw:rounded-xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:[&_svg]:size-4 tw:[&_button]:text-[var(--text-secondary)] tw:[&_button.active]:bg-[var(--primary)] tw:[&_button.active]:text-[var(--text-primary)]" id="deviceSeg">
               <button data-device="desktop" class="active tw:flex tw:items-center tw:gap-1.5 tw:px-3 tw:py-2" aria-label="Desktop"><i data-icon="desktop"></i><span class="hide-sm">Desktop</span></button>
@@ -314,6 +337,14 @@
               </div></div>
             <div class="editor-toolbar-colors"><label class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3 tw:py-[7px] tw:text-[13px] tw:font-bold tw:text-[var(--text-primary)] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:border-[var(--primary)] hover:tw:bg-[var(--surface)] tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 canvas-color-tool" id="canvasColorTool" hidden>Warna utama<input type="color" id="canvasColorInput" aria-label="Ubah warna utama mockup"></label><label class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3 tw:py-[7px] tw:text-[13px] tw:font-bold tw:text-[var(--text-primary)] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:border-[var(--primary)] hover:tw:bg-[var(--surface)] tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 canvas-color-tool" id="canvasBackgroundTool" hidden>Warna latar<input type="color" id="canvasBackgroundInput" aria-label="Ubah warna latar mockup"></label><button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3 tw:py-[7px] tw:text-[13px] tw:font-bold tw:text-[var(--text-primary)] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:border-[var(--primary)] hover:tw:bg-[var(--surface)] tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0" id="codeBtn" hidden><i data-icon="code"></i>Kode Warna</button></div>
             <div class="editor-toolbar-extra"><button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3 tw:py-[7px] tw:text-[13px] tw:font-bold tw:text-[var(--text-primary)] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:border-[var(--primary)] hover:tw:bg-[var(--surface)] tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0" id="exportBtn" hidden><i data-icon="download"></i>Ekspor Kode</button><button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3 tw:py-[7px] tw:text-[13px] tw:font-bold tw:text-[var(--text-primary)] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:border-[var(--primary)] hover:tw:bg-[var(--surface)] tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0" id="openBtn" title="Buka di tab baru" hidden><i data-icon="open"></i></button><button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[10px] tw:border tw:border-solid tw:border-transparent tw:bg-[var(--primary)] tw:px-3 tw:py-[7px] tw:text-[13px] tw:font-bold tw:text-[var(--text-primary)] tw:shadow-sm tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:-translate-y-px hover:tw:brightness-110 tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0" id="saveBtn" hidden><i data-icon="save"></i>Simpan Proyek</button><button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--primary)] tw:bg-[var(--primary-soft)] tw:px-3 tw:py-[7px] tw:text-[13px] tw:font-bold tw:text-[var(--text-primary)] tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:border-[var(--primary)] hover:tw:bg-[var(--primary-soft)] disabled:tw:cursor-wait disabled:tw:opacity-60 tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0" id="regenerateAiPageBtn" type="button" title="Pembuatan ulang memakai 1 kuota mockup" hidden><i data-icon="wand"></i>Buat ulang halaman ini</button></div>
+          </div>
+          <div id="targetPicker" class="target-picker" hidden>
+            <button type="button" id="targetPickerToggle" aria-pressed="false">Pilih target</button>
+            <div id="targetPickerControls" hidden>
+              <button type="button" id="targetPickerPrev" aria-label="Target sebelumnya">←</button>
+              <button type="button" id="targetPickerNext" aria-label="Target berikutnya">→</button>
+              <span id="targetPickerStatus" role="status" aria-live="polite">Pilih target pada pratinjau.</span>
+            </div>
           </div>
           <span class="muted tw:text-[var(--text-secondary)]" id="canvasEditHint" hidden>Klik teks pada mockup untuk mengubahnya</span>
           <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3 tw:rounded-xl tw:border tw:border-solid tw:border-[var(--primary)] tw:bg-[var(--surface)] tw:px-4 tw:py-3" id="mockupStreamStatus" hidden role="status" aria-live="polite"><span class="tw:text-sm tw:font-semibold tw:text-[var(--text-primary)]" id="mockupStreamLabel">Menyiapkan halaman…</span><span class="tw:flex tw:shrink-0 tw:items-center tw:gap-2 tw:text-xs tw:font-bold tw:tabular-nums tw:text-[var(--primary)]"><span id="mockupStreamCount"></span><span id="mockupStreamElapsed">00:00</span></span><button class="tw:rounded-lg tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3 tw:py-2 tw:text-xs tw:font-bold tw:text-[var(--text-primary)] tw:cursor-pointer" id="mockupRetryBtn" type="button" hidden>Kembali ke ringkasan untuk mencoba lagi</button></div>
@@ -331,7 +362,74 @@
               <div class="device-bar"><i></i><i></i><i></i><span class="url" id="deviceUrl">nusantara.id</span></div>
               <div class="device-screen"><div class="mk" id="mockup"></div></div>
             </div>
+            <div class="workspace-zoom" aria-label="Zoom canvas">
+              <button type="button" id="workspaceZoomOut" aria-label="Perkecil">−</button>
+              <input type="number" id="workspaceZoomValue" aria-label="Persentase zoom" min="10" max="200" step="1" value="100"><span>%</span><button type="button" id="workspaceZoomReset">100%</button>
+              <button type="button" id="workspaceZoomIn" aria-label="Perbesar">+</button>
+              <button type="button" id="workspaceZoomFit">Fit to Width</button>
+              <button type="button" id="workspaceZoomScreen">Fit to Screen</button>
+            </div>
+            <div class="workspace-mobile-tools" aria-label="Alat editor mobile">
+              <button type="button" data-mobile-tool="pages" aria-controls="prototypePages" aria-expanded="false">Halaman</button>
+              <button type="button" data-mobile-tool="panel" aria-controls="canvasInspector aiElementPanel" aria-expanded="false">Properti / AI</button>
+              <button type="button" data-mobile-tool="prototype">Prototype</button>
+            </div>
+            <aside id="aiElementPanel" class="workspace-ai-panel" hidden aria-label="Edit dengan AI">
+              <h3>Edit dengan AI</h3>
+              <p id="aiElementTarget">Klik bagian desain yang ingin diedit.</p>
+              <div id="aiScopeControls" class="workspace-ai-scope" role="group" aria-label="Cakupan perubahan" hidden>
+                <span>Cakupan perubahan</span>
+                <button type="button" id="aiScopeElement" aria-pressed="true" title="Ubah hanya elemen yang dipilih">Bagian ini saja</button>
+                <button type="button" id="aiScopeSection" aria-pressed="false" title="Ubah elemen di dalam area induk">Seluruh area ini</button>
+                <small id="aiScopeHint"></small>
+              </div>
+              <label for="aiElementPrompt">Instruksi</label>
+              <textarea id="aiElementPrompt" maxlength="500" rows="4" placeholder="Contoh: buat teks lebih ringkas dan warna lebih gelap"></textarea>
+              <small id="aiEditCreditEstimate"></small>
+              <button type="button" id="aiElementGenerate">Pratinjau perubahan</button>
+              <button type="button" id="aiRequestCancel" hidden>Batalkan permintaan</button>
+              <div id="aiElementReview" hidden>
+                <strong>Usulan perubahan</strong>
+                <div id="aiElementPreview" class="workspace-element-preview"></div>
+                <pre id="aiElementDiff"></pre>
+                <div class="workspace-review-actions">
+                  <button type="button" id="aiElementApply">Terapkan</button>
+                  <button type="button" id="aiElementCancel">Batalkan</button>
+                </div>
+              </div>
+              <p id="aiElementStatus" role="status" aria-live="polite"></p>
+            </aside>
             <aside class="canvas-inspector tw:sticky tw:top-3 tw:grid tw:min-w-0 tw:max-h-[calc(100vh-150px)] tw:content-start tw:gap-3 tw:overflow-auto tw:rounded-[18px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:p-[18px] tw:text-[var(--text-primary)] tw:shadow-sm tw:[&_option]:bg-[var(--surface)]" id="canvasInspector" hidden aria-label="Properti elemen terpilih">
+              <section id="prototypeInteractionPanel" class="prototype-interaction-panel" hidden aria-label="Interaksi prototype">
+                <h3>Interaksi</h3>
+                <p id="prototypeInteractionHint">Atur aksi saat elemen diklik di prototype.</p>
+                <label>Aksi saat diklik
+                  <select id="prototypeInteractionAction">
+                    <option value="none">Tidak ada interaksi</option><option value="page">Buka halaman</option>
+                    <option value="scroll">Scroll ke bagian tertentu</option><option value="modal">Buka modal yang tersedia</option>
+                    <option value="back">Kembali ke halaman sebelumnya</option>
+                  </select>
+                </label>
+                <label id="prototypeInteractionTargetLabel" hidden>Tujuan <select id="prototypeInteractionTarget"></select></label>
+                <button type="button" id="prototypeInteractionApply">Terapkan interaksi</button>
+                <button type="button" id="prototypeInteractionRemove" hidden>Hapus interaksi</button>
+                <small id="prototypeInteractionStatus" role="status" aria-live="polite"></small>
+              </section>
+              <p id="canvasEmptyState" hidden>Pilih elemen pada canvas untuk melihat propertinya.</p>
+              <section class="inspector-section workspace-manual-group" id="canvasTypographyGroup" hidden>
+                <h4>Tipografi</h4>
+                <label>Ukuran teks (px) <input type="number" min="8" max="160" data-manual-style="fontSize" data-unit="px"></label>
+                <label>Ketebalan <select data-manual-style="fontWeight"><option>400</option><option>500</option><option>600</option><option>700</option><option>800</option></select></label>
+              </section>
+              <section class="inspector-section workspace-manual-group" id="canvasLayoutGroup" hidden>
+                <h4>Layout</h4>
+                <label>Lebar (px) <input type="number" min="1" max="2000" data-manual-style="width" data-unit="px"></label>
+                <label>Tinggi (px) <input type="number" min="1" max="2000" data-manual-style="height" data-unit="px"></label>
+              </section>
+              <section class="inspector-section workspace-manual-group" id="canvasBorderGroup" hidden>
+                <h4>Border</h4>
+                <label>Radius (px) <input type="number" min="0" max="200" data-manual-style="borderRadius" data-unit="px"></label>
+              </section>
               <div id="canvasParentActions" class="editor-selection-parents" hidden>
                 <button type="button" data-select-parent="card" hidden>Pilih kartu</button>
                 <button type="button" data-select-parent="section" hidden>Pilih bagian</button>
@@ -376,7 +474,19 @@
             <form id="profileForm" class="tw:grid tw:gap-4">
               <label class="tw:grid tw:gap-1.5 tw:min-w-0 tw:[&>span]:text-[13px] tw:[&>span]:font-bold tw:[&>span]:text-[var(--text-secondary)]"><span>Nama lengkap</span><input class="tw:w-full tw:rounded-xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3.5 tw:py-[11px] tw:text-[var(--text-primary)] tw:outline-none tw:transition focus:tw:border-[var(--primary)] focus:tw:ring-4 focus:tw:ring-[var(--primary)]" id="setName" required></label>
               <label class="tw:grid tw:gap-1.5 tw:min-w-0 tw:[&>span]:text-[13px] tw:[&>span]:font-bold tw:[&>span]:text-[var(--text-secondary)]"><span>Email</span><input class="tw:w-full tw:rounded-xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:px-3.5 tw:py-[11px] tw:text-[var(--text-primary)] tw:outline-none tw:transition tw:[&:disabled]:opacity-60 focus:tw:border-[var(--primary)] focus:tw:ring-4 focus:tw:ring-[var(--primary)]" id="setEmail" type="email" disabled></label>
-              <div class="tw:grid tw:grid-cols-[1fr_auto] tw:items-center tw:gap-x-3 tw:gap-y-1 tw:rounded-xl tw:border tw:border-solid tw:border-[var(--border)] tw:p-3"><span class="tw:text-xs tw:text-[var(--text-secondary)]">Paket saat ini</span><strong id="setPlanBadge" class="tw:col-start-2 tw:row-span-2 tw:row-start-1 tw:rounded-full tw:border tw:border-solid tw:border-[var(--primary)] tw:bg-[var(--primary-soft)] tw:px-3 tw:py-1 tw:text-xs tw:text-[var(--primary)]">Gratis</strong><small id="setPlanHint" class="tw:text-xs tw:text-[var(--text-secondary)]">5 mockup gratis</small></div>
+              <div class="tw:grid tw:grid-cols-[1fr_auto] tw:items-center tw:gap-x-3 tw:gap-y-1 tw:rounded-xl tw:border tw:border-solid tw:border-[var(--border)] tw:p-3"><span class="tw:text-xs tw:text-[var(--text-secondary)]">Paket saat ini</span><strong id="setPlanBadge" class="tw:col-start-2 tw:row-span-2 tw:row-start-1 tw:rounded-full tw:border tw:border-solid tw:border-[var(--primary)] tw:bg-[var(--primary-soft)] tw:px-3 tw:py-1 tw:text-xs tw:text-[var(--primary)]">{{ $usage['plan'] === 'pro' ? 'Pro' : 'Gratis' }}</strong><small id="setPlanHint" class="tw:text-xs tw:text-[var(--text-secondary)]">Kuota AI {{ $usage['remaining'] }}/{{ $usage['limit'] }}</small></div>
+              <details class="tw:text-sm tw:text-[var(--text-secondary)]">
+                <summary>Rincian paket aktif</summary>
+                @foreach(['free', 'pro'] as $plan)
+                  <div data-plan-detail="{{ $plan }}" @if($usage['plan'] !== $plan) hidden @endif>
+                    @include('partials.plan-benefits', ['plan' => $plan])
+                  </div>
+                @endforeach
+              </details>
+              <div class="tw:flex tw:flex-wrap tw:gap-3 tw:text-sm tw:text-[var(--primary)]">
+                <button type="button" id="subscriptionPlansBtn" aria-haspopup="dialog" aria-controls="upgradeModal">Pilihan paket</button>
+                <a id="subscriptionManageLink" href="{{ route('subscription.manage') }}">Lihat langganan</a>
+              </div>
               <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:bg-[var(--primary)] tw:px-5 tw:py-[11px] tw:text-sm tw:font-bold tw:text-[var(--text-primary)] tw:shadow-sm tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:-translate-y-px hover:tw:brightness-110 tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0" type="submit">Simpan Perubahan</button>
             </form>
           </div>
@@ -427,6 +537,14 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="exportProModal" role="dialog" aria-modal="true" aria-labelledby="exportProTitle">
+  <div class="modal plan-export-dialog">
+    <div class="modal-head"><h3 id="exportProTitle">Ekspor dengan framework favoritmu</h3><button type="button" data-close aria-label="Tutup">×</button></div>
+    <p>Upgrade ke Pro untuk mengekspor desain ke React dan Next.js.</p>
+    <div class="plan-dialog-actions"><button type="button" class="btn" data-close>Nanti saja</button><button type="button" class="btn btn-primary" id="exportProPlans">Lihat Paket Pro</button></div>
+  </div>
+</div>
+
 <div class="modal-backdrop tw:bg-[rgba(15,1,8,.72)] tw:backdrop-blur-[8px]" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
   <div class="modal tw:w-[min(760px,100%)] tw:rounded-[22px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:text-[var(--text-primary)] tw:shadow-sm">
     <div class="modal-head"><h3 id="exportTitle" class="tw:font-[family-name:Space_Grotesk,Inter,sans-serif] tw:font-semibold tw:text-[var(--text-primary)]">Ekspor Kode</h3><button class="tw:inline-grid tw:size-9 tw:shrink-0 tw:cursor-pointer tw:place-items-center tw:rounded-[10px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:text-[var(--text-primary)] tw:[&_svg]:size-[18px]" type="button" data-close aria-label="Tutup"><i data-icon="x"></i></button></div>
@@ -472,9 +590,11 @@
 <script>
   window.UIGENESIS_USER = @json($user);
   window.UIGENESIS_USER_ID = @json($userId);
+  window.UIGENESIS_QUOTA_PLAN = @json($usage['plan']);
   window.UIGENESIS_PROJECTS = @json($projects);
   window.UIGENESIS_DRAFTS = @json($drafts);
   window.UIGENESIS_STATS = @json($stats);
+  window.UIGENESIS_PLAN_POLICIES = @json(\App\Support\PlanPolicy::publicPolicies());
   window.UIGENESIS_ENDPOINTS = {
     projects: @json(route('projects.store')),
     projectBase: @json(url('/projects')),
@@ -482,6 +602,11 @@
     legacyImport: @json(route('projects.import-legacy')),
     draft: @json(route('user-draft.update')),
     draftBase: @json(url('/user-drafts')),
+    planUsage: @json(route('plan.usage')),
+    aiElementPreview: @json(route('ai.element.preview')),
+    aiElementConfirm: @json(route('ai.element.confirm')),
+    aiSectionPreview: @json(route('ai.section.preview')),
+    aiSectionConfirm: @json(route('ai.section.confirm')),
     draftDelete: @json(url('/user-draft')),
     imageUpload: @json(route('user-assets.images.store')),
     profile: @json(route('profile.update')),
@@ -494,6 +619,11 @@
 <script src="{{ asset('assets/js/editor-history.js') }}?v={{ filemtime(public_path('assets/js/editor-history.js')) }}"></script>
 <script src="{{ asset('assets/js/editor-deletion.js') }}?v={{ filemtime(public_path('assets/js/editor-deletion.js')) }}"></script>
 <script src="{{ asset('assets/js/editor-hybrid-layout.js') }}?v={{ filemtime(public_path('assets/js/editor-hybrid-layout.js')) }}"></script>
+<script src="{{ asset('assets/js/editor-targets.js') }}?v={{ filemtime(public_path('assets/js/editor-targets.js')) }}"></script>
+<script src="{{ asset('assets/js/editor-ai-element.js') }}?v={{ filemtime(public_path('assets/js/editor-ai-element.js')) }}"></script>
+<script src="{{ asset('assets/js/editor-ai-section.js') }}?v={{ filemtime(public_path('assets/js/editor-ai-section.js')) }}"></script>
+<script src="{{ asset('assets/js/prototype-interactions.js') }}?v={{ filemtime(public_path('assets/js/prototype-interactions.js')) }}"></script>
+<script src="{{ asset('assets/js/interactive-prototype.js') }}?v={{ filemtime(public_path('assets/js/interactive-prototype.js')) }}"></script>
 <script src="{{ asset('assets/js/mockups.js') }}?v={{ filemtime(public_path('assets/js/mockups.js')) }}"></script>
 <script src="{{ asset('assets/js/palette-system.js') }}?v={{ filemtime(public_path('assets/js/palette-system.js')) }}"></script>
 <script src="{{ asset('assets/js/mockup-contrast.js') }}?v={{ filemtime(public_path('assets/js/mockup-contrast.js')) }}"></script>
@@ -554,5 +684,6 @@
 <script src="{{ asset('assets/js/prototype-pages/dashboard.js') }}"></script>
 <script src="{{ asset('assets/js/prototype-pages/generic.js') }}"></script>
 <script src="{{ asset('assets/js/dashboard.js') }}?v={{ filemtime(public_path('assets/js/dashboard.js')) }}"></script>
+<script src="{{ asset('assets/js/mobile-workspace.js') }}?v={{ filemtime(public_path('assets/js/mobile-workspace.js')) }}"></script>
 </body>
 </html>

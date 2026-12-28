@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Ilustrasi produk toko">
+<defs><linearGradient id="b" x2="1" y2="1"><stop stop-color="#e6e9f5"/><stop offset="1" stop-color="#a6b4d1"/></linearGradient></defs>
+<path fill="url(#b)" d="M0 0h640v420H0z"/><ellipse cx="323" cy="350" rx="223" ry="27" fill="#64748b" opacity=".2"/>
+<path d="M101 281h240v69H101z" fill="#8799bd"/><path d="m101 281 43-28h240l-43 28z" fill="#c9d4ea"/><path d="m341 281 43-28v69l-43 28z" fill="#667a9e"/>
+<path d="M205 111h106l16 156H188z" fill="#f5e9db"/><path d="M205 111h106l-12-24h-83z" fill="#c49a79"/>
+<path d="M220 158h77v65h-77z" fill="#b4c2db"/><path d="M410 160h83v150h-83z" fill="#e3ae91"/><path d="M423 135h57v25h-57z" fill="#7b829d"/>
+<path d="M420 207h63v43h-63z" fill="#faeadd"/>
+</svg>

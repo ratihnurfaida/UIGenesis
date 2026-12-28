@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\OpenverseImages;
+use App\Support\PlanPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -26,6 +28,9 @@ class ProjectExportController
         $userId = (string) $request->session()->get('uig_user_id', '');
         $row = DB::table('projects')->where('id', $project)->where('user_id', $userId)->where('flow_status', 'completed')->first();
         abort_unless($row, 404);
+        if (!PlanPolicy::canExport(PlanPolicy::current($userId), $framework)) {
+            return response()->json(['message' => 'Upgrade ke Pro untuk mengekspor desain ke React dan Next.js.', 'pro_required' => true], 403);
+        }
         $version = DB::table('project_versions')->where('project_id', $project)->orderByDesc('version_number')->first();
         abort_unless($version, 404, 'Versi proyek belum tersedia.');
         $snapshot = json_decode($version->snapshot, true);
@@ -65,9 +70,13 @@ class ProjectExportController
         $document = '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'.$title.'</title><style>'.$css.($singlePage ? 'html{scroll-behavior:smooth}nav{position:sticky;z-index:10;backdrop-filter:blur(12px)}.page{scroll-margin-top:80px}' : '').'</style></head><body><nav>'.implode('', $links).'</nav>'.implode('', $sections).'</body></html>';
         }
 
+        // Editor identifiers and selection indicators are not part of the exported design.
+        $document = preg_replace('~\sdata-uig-(?:editor-id|target-selected|target-kind)=(?:"[^"]*"|\'[^\']*\')~i', '', $document) ?? $document;
         $exportedAssets = [];
+        $imageCredits = [];
         $templateBundle = $this->templateBundle($snapshot);
-        $document = $this->bundleUserImages($document, $userId, $exportedAssets, $templateBundle !== null);
+        $document = $this->bundleUserImages($document, $userId, $exportedAssets, $templateBundle !== null || $framework !== 'html');
+        $document = $this->bundleGeneratedImages($document, $userId, $exportedAssets, $imageCredits, $framework !== 'html');
         $componentExport = in_array($framework, ['react', 'next'], true)
             ? $this->componentExportParts($document)
             : null;
@@ -76,6 +85,10 @@ class ProjectExportController
         $temp = storage_path('app/'.Str::random(24).'.zip');
         $zip = new ZipArchive();
         abort_unless($zip->open($temp, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true, 500, 'ZIP proyek tidak dapat dibuat.');
+        if ($imageCredits) {
+            $zip->addFromString('IMAGE-CREDITS.json', json_encode(array_values($imageCredits),
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
+        }
         if ($templateBundle !== null) {
             $this->addTemplateAssets($zip, $templateBundle, $framework === 'html' ? '' : 'public/');
         }
@@ -96,7 +109,8 @@ class ProjectExportController
                 'dependencies' => ['react' => '^19.0.0', 'react-dom' => '^19.0.0'],
                 'devDependencies' => ['@vitejs/plugin-react' => '^4.3.4', 'vite' => '^6.0.0'],
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-            $zip->addFromString('index.html', '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'.$projectTitle.'</title></head><body style="margin:0"><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>');
+            $zip->addFromString('index.html', '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><title>'.$projectTitle.'</title></head><body style="margin:0"><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>');
+            $zip->addFromString('public/favicon.svg', $this->exportIcon($snapshot));
             $zip->addFromString('vite.config.js', "import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\n\nexport default defineConfig({ plugins: [react()] });\n");
             $zip->addFromString('src/main.jsx', "import React from 'react';\nimport { createRoot } from 'react-dom/client';\nimport App from './App.jsx';\nimport './style.css';\n\ncreateRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>);\n");
             $zip->addFromString('src/App.jsx', $this->componentSource('App', $componentExport));
@@ -112,7 +126,8 @@ class ProjectExportController
                 'scripts' => ['dev' => 'next dev', 'build' => 'next build', 'start' => 'next start'],
                 'dependencies' => ['next' => '^15.0.0', 'react' => '^19.0.0', 'react-dom' => '^19.0.0'],
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-            $zip->addFromString('app/layout.jsx', "import './globals.css';\n\nexport const metadata = { title: ".json_encode($projectTitle, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)." };\n\nexport default function RootLayout({ children }) {\n  return (\n    <html lang=\"id\">\n      <body>{children}</body>\n    </html>\n  );\n}\n");
+            $zip->addFromString('app/layout.jsx', "import './globals.css';\n\nexport const metadata = { title: ".json_encode($projectTitle, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES).", icons: { icon: '/favicon.svg' } };\n\nexport default function RootLayout({ children }) {\n  return (\n    <html lang=\"id\">\n      <body>{children}</body>\n    </html>\n  );\n}\n");
+            $zip->addFromString('public/favicon.svg', $this->exportIcon($snapshot));
             $zip->addFromString('app/page.jsx', $this->componentSource('Page', $componentExport, true));
             $zip->addFromString('app/globals.css', "* { box-sizing: border-box; }\nhtml, body { min-height: 100%; margin: 0; }\n".$componentExport['css']);
             foreach ($exportedAssets as $path => $contents) $zip->addFromString('public/'.$path, $contents);
@@ -123,8 +138,38 @@ class ProjectExportController
             foreach ($exportedAssets as $path => $contents) $zip->addFromString('public/'.$path, $contents);
             $zip->addFromString('README.txt', "Paket integrasi Laravel + Blade untuk proyek Laravel yang sudah ada.\n\n1. Salin resources/views/uigenesis-preview.blade.php ke folder resources/views proyek Anda.\n2. Gabungkan route dari routes/web.php ke routes/web.php proyek Anda (jangan menimpa route yang sudah ada).\n3. Salin isi folder public/assets ke folder public/assets proyek Anda jika tersedia.\n4. Jalankan aplikasi Laravel lalu buka /uigenesis.\n\nMockup dan gaya visual hasil ekspor tersimpan di view Blade.\n");
         }
-        $zip->close();
-        return response()->download($temp, (Str::slug($row->name ?: 'uigenesis-project').'-'.$framework.'.zip'))->deleteFileAfterSend(true);
+        if (!$zip->close()) {
+            @unlink($temp);
+            abort(500, 'ZIP proyek tidak dapat diselesaikan.');
+        }
+
+        // Open the file directly. Some PHP/Windows environments report an
+        // incorrect is_readable() result for files that fopen() can read.
+        $stream = @fopen($temp, 'rb');
+        if ($stream === false) {
+            @unlink($temp);
+            abort(500, 'ZIP proyek tidak dapat dibaca.');
+        }
+        $stat = fstat($stream);
+        $headers = ['Content-Type' => 'application/zip'];
+        if (isset($stat['size'])) $headers['Content-Length'] = (string) $stat['size'];
+
+        return response()->streamDownload(function () use ($stream, $temp): void {
+            try {
+                fpassthru($stream);
+            } finally {
+                fclose($stream);
+                @unlink($temp);
+            }
+        }, Str::slug($row->name ?: 'uigenesis-project').'-'.$framework.'.zip', $headers);
+    }
+
+    private function exportIcon(array $snapshot): string
+    {
+        $primary = $snapshot['colors']['primary'] ?? '';
+        $color = is_string($primary) && preg_match('/^#[0-9a-f]{6}$/iD', $primary) ? $primary : '#5b42f3';
+
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="'.$color.'"/><path d="M8 9h16v4H8zm0 7h10v4H8z" fill="white"/></svg>';
     }
 
     private function templateBundle(array $snapshot): ?string
@@ -168,6 +213,23 @@ class ProjectExportController
         }, $document) ?? $document;
     }
 
+    private function bundleGeneratedImages(string $document, string $userId, array &$assets, array &$credits, bool $rootRelative): string
+    {
+        $owner = substr(hash('sha256', $userId), 0, 16);
+        $pattern = '~(?:(?:https?:)?//[^/\s"\'()]+)?/((?:generated-openverse/'.preg_quote($owner, '~').'/[a-f0-9]{64}\.(?:jpg|png|webp))|(?:generated-ai/'.preg_quote($owner, '~').'/[a-f0-9]{16}/page-[0-9]+\.jpg)|(?:assets/licensed-images/[a-z0-9_-]+\.svg))~i';
+        return preg_replace_callback($pattern, function (array $match) use ($userId, &$assets, &$credits, $rootRelative): string {
+            $asset = app(OpenverseImages::class)->owned($match[1], $userId);
+            if (!$asset || !is_file(public_path($match[1]))) {
+                // A missing managed image must not leave a localhost URL in the export.
+                return 'data:image/svg+xml,'.rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100"><rect width="160" height="100" fill="#e2e8f0"/><path d="M12 86 54 40 83 69 103 51 148 86Z" fill="#94a3b8"/></svg>');
+            }
+            $path = 'assets/uigenesis/'.basename(dirname($match[1])).'/'.basename($match[1]);
+            $assets[$path] = (string) file_get_contents(public_path($match[1]));
+            if (in_array($asset['source'], ['openverse', 'local'], true)) $credits[$match[1]] = $asset['metadata'];
+            return ($rootRelative ? '/' : '').$path;
+        }, $document) ?? $document;
+    }
+
     private function componentSource(string $name, array $parts, bool $client = false): string
     {
         $runtime = '';
@@ -193,7 +255,13 @@ class ProjectExportController
     } finally {
       EventTarget.prototype.addEventListener = add;
     }
-    return () => listeners.forEach(([target, type, listener, options]) => target.removeEventListener(type, listener, options));
+    return () => {
+      document.__uigInteractiveDetach?.();
+      document.querySelectorAll('iframe[data-ai-code-page],iframe[data-bundled-template]').forEach(frame => {
+        try { frame.contentDocument?.__uigInteractiveDetach?.(); } catch {}
+      });
+      listeners.forEach(([target, type, listener, options]) => target.removeEventListener(type, listener, options));
+    };
   }, []);
 JS;
         }

@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="{{ asset('assets/css/tailwind.css') }}?v={{ filemtime(public_path('assets/css/tailwind.css')) }}">
   <link rel="stylesheet" href="{{ asset('assets/css/checkout-ui.css') }}?v={{ filemtime(public_path('assets/css/checkout-ui.css')) }}">
   <link rel="stylesheet" href="{{ asset('assets/css/payment-simulation.css') }}?v={{ filemtime(public_path('assets/css/payment-simulation.css')) }}">
+  <link rel="stylesheet" href="{{ asset('assets/css/mobile-ux.css') }}?v={{ filemtime(public_path('assets/css/mobile-ux.css')) }}">
 </head>
 <body class="app-theme checkout-page">
   @include('partials.uigenesis-mark')
@@ -96,12 +97,12 @@
           <div class="checkout-summary-heading"><span class="checkout-method-icon"><svg><use href="#co-file"/></svg></span><h2 id="summaryTitle">Ringkasan langganan</h2></div>
           <dl>
             <div><dt>Paket</dt><dd>UIGenesis Pro</dd></div>
-            <div><dt>Harga</dt><dd>Rp49.000</dd></div>
-            <div><dt>Masa aktif</dt><dd>30 hari sejak pembayaran terverifikasi</dd></div>
-            <div><dt>Kuota AI</dt><dd>15 kredit (rancangan)</dd></div>
+            <div><dt>Harga</dt><dd>Rp{{ number_format(config('plans.pro.price'), 0, ',', '.') }}</dd></div>
+            <div><dt>Masa aktif</dt><dd>{{ config('plans.pro.duration_days') }} hari sejak pembayaran terverifikasi</dd></div>
+            <div><dt>Kuota AI</dt><dd>{{ config('plans.pro.generations') }} mockup</dd></div>
             <div><dt>Metode</dt><dd id="selectedMethod">Belum dipilih</dd></div>
           </dl>
-          <div class="checkout-total"><span>Total pembayaran</span><strong>Rp49.000</strong></div>
+          <div class="checkout-total"><span>Total pembayaran</span><strong>Rp{{ number_format(config('plans.pro.price'), 0, ',', '.') }}</strong></div>
           <p class="checkout-help">Total sebelum biaya tambahan yang belum ditentukan.</p>
           <button class="checkout-submit" type="submit" disabled>Lanjutkan Pembayaran</button>
         </aside>
