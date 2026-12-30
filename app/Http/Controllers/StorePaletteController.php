@@ -1,4 +1,5 @@
 <?php
+// Mengelola palet warna yang disimpan pengguna.
 
 namespace App\Http\Controllers;
 
@@ -18,6 +19,7 @@ class StorePaletteController
         'minimal' => 'Minimalis',
     ];
 
+    // Menangani permintaan utama.
     public function __invoke(Request $request): JsonResponse
     {
         $input = $request->validate([

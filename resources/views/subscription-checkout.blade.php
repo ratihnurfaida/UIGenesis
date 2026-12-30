@@ -1,4 +1,4 @@
-<!doctype html>
+{{-- Menampilkan pilihan metode pembayaran paket. --}}<!doctype html>
 <html lang="id">
 <head>
   <meta charset="utf-8">

@@ -1,4 +1,5 @@
 <?php
+// Menyiapkan relasi dan penyimpanan beberapa draft.
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
@@ -7,6 +8,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    // Menerapkan perubahan struktur database.
     public function up(): void
     {
         // MySQL DDL commits implicitly. Verify the expected starting schema first.
@@ -70,6 +72,7 @@ return new class extends Migration
         });
     }
 
+    // Membalik perubahan struktur database.
     public function down(): void
     {
         // Never silently discard links or revision history after use.

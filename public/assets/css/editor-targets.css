@@ -1,3 +1,4 @@
+/* Menandai target yang dapat diedit. */
 .target-picker:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .target-picker [hidden] { display: none !important; }
 .target-picker #targetPickerControls:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

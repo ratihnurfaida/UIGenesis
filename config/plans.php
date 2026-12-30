@@ -1,4 +1,5 @@
 <?php
+// Mengatur kebijakan paket UIGenesis.
 
 return [
     'free' => [

@@ -1,3 +1,4 @@
+// Menguji tampilan dan akses pengguna.
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');

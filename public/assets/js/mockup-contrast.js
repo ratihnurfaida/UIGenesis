@@ -1,3 +1,4 @@
+// Memeriksa kontras warna pada mockup.
 /* Contextual checks for rendered AI previews. No styles are changed by inspection. */
 (function (root, factory) {
   const api = factory(typeof module === 'object' && module.exports ? require('./palette-system.js') : root.PaletteSystem);

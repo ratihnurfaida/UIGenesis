@@ -1,4 +1,5 @@
 <?php
+// Mengatur koneksi OpenAI.
 
 return [
     'api_key' => env('OPENAI_API_KEY'),

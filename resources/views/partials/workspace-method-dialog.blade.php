@@ -1,4 +1,4 @@
-<dialog class="workspace-dialog" id="workspaceMethodDialog" aria-labelledby="workspaceDialogTitle">
+{{-- Menampilkan pilihan metode pembuatan desain. --}}<dialog class="workspace-dialog" id="workspaceMethodDialog" aria-labelledby="workspaceDialogTitle">
   <div class="workspace-dialog-head">
     <div><h2 id="workspaceDialogTitle">Buat Desain</h2><p>Pilih cara memulai desain Anda.</p></div>
     <button type="button" class="workspace-icon-button" data-workspace-close aria-label="Tutup"><i data-icon="x"></i></button>

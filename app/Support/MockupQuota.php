@@ -1,4 +1,5 @@
 <?php
+// Mengelola reservasi dan penggunaan kuota mockup.
 
 namespace App\Support;
 
@@ -26,6 +27,7 @@ final class MockupQuota
         return $this->snapshotFor($user, $subscription);
     }
 
+    // Mengambil snapshot desain yang diperlukan.
     private function snapshotFor(object $user, ?object $subscription): array
     {
         $query = DB::table('mockup_quota_reservations')->where('user_id', $user->id);
@@ -46,6 +48,7 @@ final class MockupQuota
             'plan' => $subscription ? 'pro' : 'free'];
     }
 
+    // Mereservasi kuota sebelum permintaan dijalankan.
     public function reserve(string $userId, string $requestId): array
     {
         return DB::transaction(function () use ($userId, $requestId) {

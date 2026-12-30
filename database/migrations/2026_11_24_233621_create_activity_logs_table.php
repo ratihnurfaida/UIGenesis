@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    // Menerapkan perubahan struktur database.
     public function up(): void
     {
         Schema::create('activity_logs', function (Blueprint $table) {
@@ -28,6 +29,7 @@ return new class extends Migration
         });
     }
 
+    // Membalik perubahan struktur database.
     public function down(): void
     {
         Schema::dropIfExists('activity_logs');

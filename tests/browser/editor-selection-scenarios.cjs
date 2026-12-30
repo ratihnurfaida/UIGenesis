@@ -1,4 +1,5 @@
-module.exports=async function({ev,click,input,nav,ready,canvas,test,shot,until,sleep,assert,send}) {
+// Menguji pengeditan dan pratinjau desain.
+module.exports=async function({ev, click, input, nav, ready, canvas, test, shot, until, sleep, assert, send}) {
   const point=async selector=>{
     await ev(`(()=>{const f=document.querySelector('#mockup iframe[data-bundled-template]'),e=f.contentDocument.body.querySelector(${JSON.stringify(selector)}),s=document.querySelector('.device-screen');
       if(!e)throw Error('Missing '+${JSON.stringify(selector)});
@@ -27,50 +28,50 @@ module.exports=async function({ev,click,input,nav,ready,canvas,test,shot,until,s
         if(r.top>innerHeight/2||r.bottom<150)window.scrollBy({top:r.top-innerHeight*.2,behavior:'instant'});
       })()`);
     }
-    assert.ok(p.contains&&p.outer==='IFRAME','Target obscured '+JSON.stringify(p));
-    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:p.x,y:p.y});
-    await send('Input.dispatchMouseEvent',{type:'mousePressed',x:p.x,y:p.y,button:'left',clickCount:1});
-    await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:p.x,y:p.y,button:'left',clickCount:1});
+    assert.ok(p.contains&&p.outer==='IFRAME', 'Target obscured '+JSON.stringify(p));
+    await send('Input.dispatchMouseEvent', {type:'mouseMoved', x:p.x, y:p.y});
+    await send('Input.dispatchMouseEvent', {type:'mousePressed', x:p.x, y:p.y, button:'left', clickCount:1});
+    await send('Input.dispatchMouseEvent', {type:'mouseReleased', x:p.x, y:p.y, button:'left', clickCount:1});
   };
   const sample=()=>canvas(`(()=>{const e=root.querySelector('.canvas-selected-element'),o=d.querySelector('[data-uig-editor-ui=layout]'),r=e?.getBoundingClientRect();
     return {id:e?.dataset.uigEditorId||null,tag:e?.tagName||null,visible:!!e&&e.isConnected&&!!e.getClientRects().length&&w.getComputedStyle(e).visibility!=='hidden',
       overlay:o? w.getComputedStyle(o).display:null,hash:w.location.hash,rect:r?{w:r.width,h:r.height}:null};})()`);
   if(process.env.EDITOR_SELECTION_BASELINE==='1'){
-    await test('Reproduksi klik kartu Lantera',async()=>{
+    await test('Reproduksi klik kartu Lantera', async()=>{
       await canvas(`(()=>{window.parent.__selectionEvents=[];const log=e=>window.parent.__selectionEvents.push({type:e.type,tag:e.target?.tagName,cls:e.target?.className?.toString().slice(0,50),hash:w.location.hash});
         for(const type of ['pointerdown','pointerup','click'])d.addEventListener(type,log,true);
         w.addEventListener('hashchange',()=>window.parent.__selectionEvents.push({type:'hashchange',hash:w.location.hash}));return true;})()`);
       await realClick('#hc article');const immediate=await sample();await sleep(900);const later=await sample();
-      await shot('baseline-lantera');return {events:await ev('window.__selectionEvents'),immediate,later};
+      await shot('baseline-lantera');return {events:await ev('window.__selectionEvents'), immediate, later};
     });return;
   }
-  await test('Klik kartu Lantera stabil setelah navigasi bawaan dicegah',async()=>{
+  await test('Klik kartu Lantera stabil setelah navigasi bawaan dicegah', async()=>{
     await realClick('#hc article');const first=await sample();await sleep(2200);const later=await sample();
-    assert.equal(first.tag,'ARTICLE');assert.ok(first.id&&later.id===first.id&&later.visible&&later.overlay==='block',JSON.stringify({first,later}));
-    assert.equal(later.hash,first.hash);await shot('lantera-kartu-terpilih');return {first,later};
+    assert.equal(first.tag, 'ARTICLE');assert.ok(first.id&&later.id===first.id&&later.visible&&later.overlay==='block', JSON.stringify({first, later}));
+    assert.equal(later.hash, first.hash);await shot('lantera-kartu-terpilih');return {first, later};
   });
   const select=selector=>canvas(`(()=>{const e=root.querySelector(${JSON.stringify(selector)});if(!e)throw Error('Missing target');
     e.click();return root.querySelector('.canvas-selected-element')?.getAttribute('data-uig-editor-id');})()`);
-  await test('Anak kartu, induk dan panel properti',async()=>{
+  await test('Anak kartu, induk dan panel properti', async()=>{
     const image=await select('#hc article .thumb');assert.ok(image);
     await click('#canvasParentActions [data-select-parent=card]');
-    assert.equal((await sample()).tag,'ARTICLE');
+    assert.equal((await sample()).tag, 'ARTICLE');
     const heading=await select('#hc article h3');assert.ok(heading);
-    await input('#canvasTextInput','Judul uji seleksi');
+    await input('#canvasTextInput', 'Judul uji seleksi');
     await sleep(2100);
-    const selected=await sample();assert.equal(selected.id,heading);assert.ok(selected.visible);
-    assert.equal(await canvas("root.querySelector('#hc article h3').textContent"),'Judul uji seleksi');
-    await until(()=>ev("!!window.__saved?.findLast(r=>r.id&&r.body.includes('Judul uji seleksi'))"),'autosave');
+    const selected=await sample();assert.equal(selected.id, heading);assert.ok(selected.visible);
+    assert.equal(await canvas("root.querySelector('#hc article h3').textContent"), 'Judul uji seleksi');
+    await until(()=>ev("!!window.__saved?.findLast(r=>r.id&&r.body.includes('Judul uji seleksi'))"), 'autosave');
     await click('#editorUndoBtn');await ready();await click('#editorRedoBtn');await ready();
-    return {image,heading,selected,autosaved:true};
+    return {image, heading, selected, autosaved:true};
   });
-  await test('Pemulihan referensi ketika DOM diganti',async()=>{
+  await test('Pemulihan referensi ketika DOM diganti', async()=>{
     const id=await select('#hc article h3');
     await canvas(`(()=>{const e=root.querySelector('.canvas-selected-element');e.replaceWith(e.cloneNode(true));return true;})()`);
     await sleep(300);const restored=await sample();
-    assert.equal(restored.id,id);assert.ok(restored.visible&&restored.overlay==='block');return restored;
+    assert.equal(restored.id, id);assert.ok(restored.visible&&restored.overlay==='block');return restored;
   });
-  await test('Drag, resize dan auto-scroll mempertahankan pilihan',async()=>{
+  await test('Drag, resize dan auto-scroll mempertahankan pilihan', async()=>{
     await select('#hc article');
     const moved=await canvas(`(()=>{const b=d.querySelector('[data-uig-editor-ui=layout] button[aria-label^="Pindahkan"]');
       if(!b)throw Error('No move handle');b.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowDown',shiftKey:true,bubbles:true,cancelable:true}));return true;})()`);
@@ -90,45 +91,45 @@ module.exports=async function({ev,click,input,nav,ready,canvas,test,shot,until,s
       fire(b,'pointerdown',r.left+3,r.top+3);fire(d,'pointermove',(sr.left+sr.width/2-fr.left)/sx,(bottom-fr.top)/sy);
       await new Promise(r=>setTimeout(r,500));const after=screen.scrollTop;
       fire(d,'pointercancel',0,0);return {before,after,selected:!!root.querySelector('.canvas-selected-element')};})()`);
-    assert.ok(interaction.selected&&interaction.after>interaction.before+10,'Auto-scroll '+JSON.stringify(interaction));
-    return {keyboardMove:moved,resize:resized,autoScroll:interaction};
+    assert.ok(interaction.selected&&interaction.after>interaction.before+10, 'Auto-scroll '+JSON.stringify(interaction));
+    return {keyboardMove:moved, resize:resized, autoScroll:interaction};
   });
-  await test('Modal hapus, batal, Undo/Redo dan penyeimbangan',async()=>{
+  await test('Modal hapus, batal, Undo/Redo dan penyeimbangan', async()=>{
     await select('#hc article');const before=await canvas("root.querySelectorAll('#hc article').length");
     await click('#canvasDeleteActions [data-delete-target=card]');assert.ok(await ev("document.querySelector('#editorDeleteDialog').open"));
-    await click('#editorDeleteCancelBtn');assert.equal(await canvas("root.querySelectorAll('#hc article').length"),before);
+    await click('#editorDeleteCancelBtn');assert.equal(await canvas("root.querySelectorAll('#hc article').length"), before);
     await click('#canvasDeleteActions [data-delete-target=card]');await click('#editorDeleteConfirmBtn');await sleep(200);
-    assert.equal(await canvas("root.querySelectorAll('#hc article').length"),before-1);
-    await click('#editorUndoBtn');await ready();assert.equal(await canvas("root.querySelectorAll('#hc article').length"),before);
-    await click('#editorRedoBtn');await ready();assert.equal(await canvas("root.querySelectorAll('#hc article').length"),before-1);
-    await click('#editorUndoBtn');await ready();return {cancel:true,undo:true,redo:true};
+    assert.equal(await canvas("root.querySelectorAll('#hc article').length"), before-1);
+    await click('#editorUndoBtn');await ready();assert.equal(await canvas("root.querySelectorAll('#hc article').length"), before);
+    await click('#editorRedoBtn');await ready();assert.equal(await canvas("root.querySelectorAll('#hc article').length"), before-1);
+    await click('#editorUndoBtn');await ready();return {cancel:true, undo:true, redo:true};
   });
-  await test('Desktop, Tablet, Mobile dan pemulihan draft',async()=>{
+  await test('Desktop, Tablet, Mobile dan pemulihan draft', async()=>{
     const modes=[];
-    for(const mode of ['desktop','tablet','mobile']){
+    for(const mode of ['desktop', 'tablet', 'mobile']){
       await click('#deviceSeg [data-device='+mode+']');await sleep(400);
       await select('#hc article h3');const first=await sample();await sleep(700);const later=await sample();
-      assert.ok(first.id&&first.id===later.id&&later.visible,'Selection lost '+mode);modes.push(mode);
+      assert.ok(first.id&&first.id===later.id&&later.visible, 'Selection lost '+mode);modes.push(mode);
     }
     const saved="window.__saved?.findLast(r=>r.id&&r.body.includes('Judul uji seleksi'))";
-    await until(()=>ev('!!('+saved+')'),'draft saved');const id=await ev('('+saved+').id');
+    await until(()=>ev('!!('+saved+')'), 'draft saved');const id=await ev('('+saved+').id');
     await nav('/dashboard?selection-resume=1#projects');
     const card='[data-workspace-action=continue][data-id="'+id+'"]';
-    await until(()=>ev('!!document.querySelector('+JSON.stringify(card)+')'),'draft card');
+    await until(()=>ev('!!document.querySelector('+JSON.stringify(card)+')'), 'draft card');
     await click(card);
-    await until(()=>ev('document.querySelector("#generatorFlow").classList.contains("stage-edit") || document.querySelector("#generatorFlow").classList.contains("stage-mockup") || document.querySelector("#generatorFlow").classList.contains("stage-finished")'),'restored flow');
+    await until(()=>ev('document.querySelector("#generatorFlow").classList.contains("stage-edit") || document.querySelector("#generatorFlow").classList.contains("stage-mockup") || document.querySelector("#generatorFlow").classList.contains("stage-finished")'), 'restored flow');
     if(!await ev('document.querySelector("#generatorFlow").classList.contains("stage-edit")')) await click('#editMockupBtn');
     await ready();
-    await select('#hc article h3');assert.ok((await sample()).visible);return {modes,restored:true};
+    await select('#hc article h3');assert.ok((await sample()).visible);return {modes, restored:true};
   });
   const keys=await ev('Object.keys(TEMPLATES)');
-  for(const key of keys) await test('Seleksi template '+key,async()=>{
+  for(const key of keys) await test('Seleksi template '+key, async()=>{
     await nav('/dashboard?selection-catalog='+encodeURIComponent(key)+'#generator');
-    await until(()=>ev('document.readyState==="complete" && !!document.querySelector("[data-generation-mode=template]") && !document.querySelector("#methodSection").hidden'),'dashboard');
+    await until(()=>ev('document.readyState==="complete" && !!document.querySelector("[data-generation-mode=template]") && !document.querySelector("#methodSection").hidden'), 'dashboard');
     await click('[data-generation-mode=template]');
-    await until(()=>ev('!!document.querySelector('+JSON.stringify('[data-use-template='+key+']')+')'),'gallery');
-    await click('[data-use-template='+key+']');await input('#appNameInput','Uji seleksi '+key);await click('#recommendBtn');
-    await until(()=>ev('document.querySelector("#generatorFlow").classList.contains("stage-mockup")'),'preview');
+    await until(()=>ev('!!document.querySelector('+JSON.stringify('[data-use-template='+key+']')+')'), 'gallery');
+    await click('[data-use-template='+key+']');await input('#appNameInput', 'Uji seleksi '+key);await click('#recommendBtn');
+    await until(()=>ev('document.querySelector("#generatorFlow").classList.contains("stage-mockup")'), 'preview');
     await click('#editMockupBtn');await ready();
     const result=await canvas(`(()=>{const visible=e=>e.getClientRects().length&&e.getBoundingClientRect().width>0;
       const cards=[...root.querySelectorAll('article,.mk-card,.mk-prod,.mk-post,.mk-work,[data-card],.card,[class*="product-card"],[class*="post-card"]')]
@@ -147,7 +148,7 @@ module.exports=async function({ev,click,input,nav,ready,canvas,test,shot,until,s
       return {id:active?.dataset.uigEditorId,tag:active?.tagName,card:!!cards.length,text,image};})()`);
     await sleep(1000);
     const stable=await canvas("root.querySelector('.canvas-selected-element')?.dataset.uigEditorId");
-    assert.ok(result.id&&stable===result.id,'Selection changed '+JSON.stringify(result));
-    assert.notEqual(result.text,false,'Card text selection');assert.notEqual(result.image,false,'Card image selection');return result;
+    assert.ok(result.id&&stable===result.id, 'Selection changed '+JSON.stringify(result));
+    assert.notEqual(result.text, false, 'Card text selection');assert.notEqual(result.image, false, 'Card image selection');return result;
   });
 };

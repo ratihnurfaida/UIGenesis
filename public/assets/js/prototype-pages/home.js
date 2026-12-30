@@ -1,3 +1,4 @@
+// Menyusun halaman beranda prototype.
 /* Prototype screen: Home */
 window.UIGenesisPrototypePages = window.UIGenesisPrototypePages || {};
 window.UIGenesisPrototypePages.Home = (state, ui) => {

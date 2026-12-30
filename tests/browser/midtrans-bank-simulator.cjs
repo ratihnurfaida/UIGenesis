@@ -1,3 +1,4 @@
+// Menguji pembayaran dan langganan.
 // Official Midtrans Sandbox simulators only. No real bank channels are used.
 const fs = require('node:fs'), path = require('node:path');
 const { spawn } = require('node:child_process');

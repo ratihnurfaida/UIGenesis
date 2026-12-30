@@ -1,4 +1,5 @@
 <?php
+// Mengatur batas kuota dan anggaran AI.
 
 return [
     // Set only after the owner approves a USD ceiling. Null disables paid calls.

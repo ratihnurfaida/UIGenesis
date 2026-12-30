@@ -1,4 +1,5 @@
 <?php
+// Menyiapkan paket Pro untuk simulasi lokal.
 
 namespace App\Console\Commands;
 
@@ -28,8 +29,12 @@ final class PrepareSimulatedProPlan extends Command
                     }
                     return;
                 }
-                DB::table('plans')->insert(['id' => ReadableCode::nextId('plans'), 'code' => 'pro', 'name' => 'Pro',
-                    'price' => config('plans.pro.price'), 'quota_limit' => config('plans.pro.generations'), 'quota_period' => 'monthly',
+                DB::table('plans')->insert(['id' => ReadableCode::nextId('plans'),
+                    'code' => 'pro',
+                    'name' => 'Pro',
+                    'price' => config('plans.pro.price'),
+                    'quota_limit' => config('plans.pro.generations'),
+                    'quota_period' => 'monthly',
                     'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
             }, 3);
             $this->info('Referensi Pro simulasi siap. Kuota mengikuti masa langganan aktif.');

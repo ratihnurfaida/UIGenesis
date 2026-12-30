@@ -1,3 +1,4 @@
+// Menguji riwayat undo dan redo.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EditorHistory } = require('../../public/assets/js/editor-history.js');

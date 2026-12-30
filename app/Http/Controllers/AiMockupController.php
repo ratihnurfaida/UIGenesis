@@ -1,4 +1,5 @@
 <?php
+// Menangani pembuatan dan regenerasi halaman mockup dengan AI.
 
 namespace App\Http\Controllers;
 
@@ -25,6 +26,7 @@ use UnexpectedValueException;
 class AiMockupController
 {
 
+    // Menangani permintaan utama.
     public function __invoke(Request $request)
     {
         $input = $request->validate([
@@ -116,7 +118,12 @@ class AiMockupController
                 if (ob_get_level() > 0) @ob_flush();
                 flush();
             };
-            $send(['type' => 'start', 'project_id' => $input['project_id'], 'used' => $usage['used'], 'limit' => $usage['limit'], 'plan' => $usage['plan'], 'total' => !empty($input['regenerate_page']) ? 1 : count($input['pages'])]);
+            $send(['type' => 'start',
+                'project_id' => $input['project_id'],
+                'used' => $usage['used'],
+                'limit' => $usage['limit'],
+                'plan' => $usage['plan'],
+                'total' => !empty($input['regenerate_page']) ? 1 : count($input['pages'])]);
 
             try {
                 $mockup = $this->generate($input, $userId, function (string $type, array $payload) use ($send, &$generatedPages): void {
@@ -126,21 +133,25 @@ class AiMockupController
                 $this->recordGenerationRun($userId, $input, $mockup, 'completed', true, null, $generationStartedAt);
                 $finalQuota = $quota->finish($userId, $requestId, true);
                 $settled = true;
-                $send(['type' => 'complete', 'project_id' => $input['project_id'], ...$finalQuota, 'total' => count($mockup['pages'])]);
+                $send(['type' => 'complete',
+                    'project_id' => $input['project_id'], ...$finalQuota,
+                    'total' => count($mockup['pages'])]);
             } catch (ConnectionException $exception) {
                 $request->attributes->set('ai_failed', true);
                 $finalQuota = $quota->finish($userId, $requestId, false);
                 $settled = true;
                 $this->recordGenerationRun($userId, $input, null, 'failed', false, $exception->getMessage(), $generationStartedAt);
                 report($exception);
-                $send(['type' => 'error', 'message' => 'Tidak dapat menghubungi penyedia AI saat ini. Coba lagi.', ...$finalQuota]);
+                $send(['type' => 'error',
+                    'message' => 'Tidak dapat menghubungi penyedia AI saat ini. Coba lagi.', ...$finalQuota]);
             } catch (JsonException|UnexpectedValueException $exception) {
                 $request->attributes->set('ai_failed', true);
                 $finalQuota = $quota->finish($userId, $requestId, false);
                 $settled = true;
                 $this->recordGenerationRun($userId, $input, null, 'failed', false, $exception->getMessage(), $generationStartedAt);
                 report($exception);
-                $send(['type' => 'error', 'message' => 'AI mengirim struktur mockup yang tidak valid. Coba lagi.', ...$finalQuota]);
+                $send(['type' => 'error',
+                    'message' => 'AI mengirim struktur mockup yang tidak valid. Coba lagi.', ...$finalQuota]);
             } catch (Throwable $exception) {
                 $request->attributes->set('ai_failed', true);
                 $finalQuota = $quota->finish($userId, $requestId, false);
@@ -209,7 +220,9 @@ class AiMockupController
         // sambil mengunci blueprint arsitektur berbeda untuk setiap halaman.
         foreach ($blueprints as $blueprint) {
             $pageName = $blueprint['page_name'];
-            if ($onProgress) $onProgress('page-start', ['name' => $pageName, 'index' => count($designPages) + 1, 'total' => count($blueprints)]);
+            if ($onProgress) $onProgress('page-start', ['name' => $pageName,
+                'index' => count($designPages) + 1,
+                'total' => count($blueprints)]);
             $prompt = $this->buildPagePrompt($input, $blueprint, $previousSummaries);
             $content = $this->requestJson($textProvider, $model, $prompt);
             $page = $this->extractPageFromResponse($content, $pageName);
@@ -226,7 +239,8 @@ class AiMockupController
             $diversity = $isIncomplete
                 ? ['ok' => false, 'reason' => $usesInlineStyles
                     ? 'HTML memakai inline style. Semua aturan tampilan harus ditulis di CSS terpisah.'
-                    : (!$usesPalette ? 'CSS belum merujuk variabel palet background, text dan warna identitas.' : 'HTML, CSS, atau image_prompt terlalu singkat atau kosong.'), 'skeleton' => '']
+                    : (!$usesPalette ? 'CSS belum merujuk variabel palet background, text dan warna identitas.' : 'HTML, CSS, atau image_prompt terlalu singkat atau kosong.'),
+                        'skeleton' => '']
                 : PageLayoutBlueprint::inspectDiversity($blueprint, $html, $css, $previousSummaries);
 
             if ($isIncomplete || !$diversity['ok']) {
@@ -264,6 +278,9 @@ class AiMockupController
             }
 
             $sanitizedHtml = $this->sanitizeHtml($html);
+            if (!$this->isDesignFragment($html) || !$this->isDesignFragment($sanitizedHtml)) {
+                throw new UnexpectedValueException('AI mengirim halaman kosong atau halaman aplikasi yang tidak valid.');
+            }
             $sanitizedCss = $this->sanitizeCss($css);
             $previousSummaries[] = [
                 'name' => $pageName,
@@ -286,7 +303,9 @@ class AiMockupController
                     1,
                 ) ?? $previewPage['html'];
                 unset($previewPage['image_prompt']);
-                $onProgress('page', ['page' => $previewPage, 'index' => count($designPages), 'total' => count($blueprints)]);
+                $onProgress('page', ['page' => $previewPage,
+                    'index' => count($designPages),
+                    'total' => count($blueprints)]);
             }
         }
 
@@ -307,7 +326,9 @@ class AiMockupController
             ];
             $asset = $images->resolve($context, $userId, $existing);
             $pages[] = $this->attachImage($page, $asset, OpenverseImages::wantsImage($context));
-            if ($onProgress) $onProgress('image', ['page' => end($pages), 'index' => $index + 1, 'total' => count($designPages)]);
+            if ($onProgress) $onProgress('image', ['page' => end($pages),
+                'index' => $index + 1,
+                'total' => count($designPages)]);
         }
         return ['pages' => $pages];
 
@@ -547,7 +568,8 @@ class AiMockupController
                 $apiToken = config('cloudflare.api_token');
                 $payload = [
                         'messages' => [
-                            ['role' => 'system', 'content' => 'Kamu adalah desainer produk dan frontend developer senior. Rancang setiap halaman dengan arsitektur layout dan komponen UI yang berbeda sesuai perannya, bukan satu template hero+kartu yang diulang. Keluarkan JSON saja.'],
+                            ['role' => 'system',
+                                'content' => 'Kamu adalah desainer produk dan frontend developer senior. Rancang setiap halaman dengan arsitektur layout dan komponen UI yang berbeda sesuai perannya, bukan satu template hero+kartu yang diulang. Keluarkan JSON saja.'],
                             ['role' => 'user', 'content' => implode("\n", $attemptPrompt)],
                         ],
                         'response_format' => ['type' => 'json_object'],
@@ -565,6 +587,18 @@ class AiMockupController
         throw new UnexpectedValueException(ucfirst($provider).' did not return a valid pages array.');
     }
 
+    private function isDesignFragment(string $html): bool
+    {
+        // Respons login/dashboard aplikasi tidak boleh disimpan sebagai desain.
+        $markers = ['generatorFlow', 'view-generator', 'mockupSection', 'UIGENESIS_USER'];
+        $found = 0;
+        foreach ($markers as $marker) if (str_contains($html, $marker)) $found++;
+        if ($found >= 2) return false;
+        $withoutScripts = preg_replace('~<(script|style)\b[^>]*>.*?</\1\s*>~is', '', $html) ?? '';
+        return trim(html_entity_decode(strip_tags($withoutScripts), ENT_QUOTES | ENT_HTML5, 'UTF-8')) !== '';
+    }
+
+    // Membersihkan HTML sebelum digunakan.
     private function sanitizeHtml(string $html): string
     {
         $html = mb_substr($html, 0, 30000);
@@ -615,6 +649,7 @@ class AiMockupController
         return trim($html);
     }
 
+    // Memeriksa CSS yang boleh digunakan.
     private function sanitizeCss(string $css): string
     {
         $css = mb_substr($css, 0, 40000);
@@ -643,6 +678,7 @@ class AiMockupController
         return '';
     }
 
+    // Mencatat hasil proses generasi.
     private function recordGenerationRun(string $userId, array $input, ?array $response, string $status, bool $consumesQuota, ?string $error = null, $startedAt = null): void
     {
         try {
@@ -659,7 +695,9 @@ class AiMockupController
                 'consumes_quota' => $consumesQuota,
                 'request_payload' => json_encode([
                     'app_name' => $input['app_name'], 'category' => $input['category'], 'style' => $input['style'],
-                    'pages' => $input['pages'], 'features' => $input['features'] ?? [], 'palette' => $input['palette'],
+                    'pages' => $input['pages'],
+                    'features' => $input['features'] ?? [],
+                    'palette' => $input['palette'],
                     'site_structure' => $input['site_structure'] ?? 'multi_page',
                     'regenerate_page' => $input['regenerate_page'] ?? null,
                 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),

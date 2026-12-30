@@ -1,4 +1,5 @@
 <?php
+// Mengunduh gambar dengan pemeriksaan keamanan.
 
 namespace App\Services;
 
@@ -12,6 +13,7 @@ use Throwable;
 
 class SafeImageDownloader
 {
+    // Menyiapkan dan mengirim ZIP hasil ekspor.
     public function download(string $url): ?array
     {
         // DNS pinning requires cURL. Fail closed if it is unavailable.
@@ -90,6 +92,9 @@ class SafeImageDownloader
         $image = @imagecreatefromstring($bytes);
         if (!$image) return null;
         imagedestroy($image);
-        return ['bytes' => $bytes, 'extension' => $extensions[$info[2]], 'width' => $info[0], 'height' => $info[1]];
+        return ['bytes' => $bytes,
+            'extension' => $extensions[$info[2]],
+            'width' => $info[0],
+            'height' => $info[1]];
     }
 }

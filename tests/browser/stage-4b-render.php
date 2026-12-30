@@ -1,4 +1,5 @@
 <?php
+// Menyiapkan halaman untuk pemeriksaan browser.
 // Render the real dashboard view with synthetic data and no database connection.
 require __DIR__.'/../../vendor/autoload.php';
 $app = require __DIR__.'/../../bootstrap/app.php';

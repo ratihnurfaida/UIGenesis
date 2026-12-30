@@ -1,3 +1,4 @@
+// Menguji pemilihan dan penerapan warna.
 // Run existing UI fixtures with their outputs confined to the integration report.
 const fs = require('node:fs');
 const path = require('node:path');

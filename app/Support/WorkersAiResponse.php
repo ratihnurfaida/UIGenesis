@@ -1,4 +1,5 @@
 <?php
+// Membaca respons dari Cloudflare Workers AI.
 
 namespace App\Support;
 

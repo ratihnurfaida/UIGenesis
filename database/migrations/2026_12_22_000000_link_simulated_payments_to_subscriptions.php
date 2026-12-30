@@ -1,10 +1,12 @@
 <?php
+// Menghubungkan pembayaran simulasi dengan langganan.
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration {
+    // Menerapkan perubahan struktur database.
     public function up(): void
     {
         Schema::table('subscriptions', function (Blueprint $table): void {
@@ -14,6 +16,7 @@ return new class extends Migration {
         });
     }
 
+    // Membalik perubahan struktur database.
     public function down(): void
     {
         Schema::table('subscriptions', function (Blueprint $table): void {

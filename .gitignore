@@ -20,3 +20,11 @@
 /public/hot
 /public/generated-ai/
 /public/uploads/
+/.phpunit.result.cache
+/coverage/
+/perbaikan-judul/
+/UIGenesis-Label.cjs
+/docs/**/*.png
+/docs/ui-refinement/logo-*.svg
+/docs/**/*.zip
+/tests/**/*.zip

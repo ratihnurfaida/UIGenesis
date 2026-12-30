@@ -1,4 +1,4 @@
-<!doctype html>
+{{-- Menampilkan formulir kata sandi baru. --}}<!doctype html>
 <html lang="id">
 <head>
   <meta charset="utf-8">

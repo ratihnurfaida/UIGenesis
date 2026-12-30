@@ -1,10 +1,11 @@
+// Mengelola pratinjau perubahan elemen dengan AI.
 /* Local helpers for a single, validated AI element proposal. */
 (function (global) {
   'use strict';
-  const tags = new Set(['h1','h2','h3','h4','h5','h6','p','span','strong','b','em','small','a','button','img','li','label','div']);
-  const targetTags = new Set([...tags, 'section','article','header','nav','footer','aside','ul','ol','figure','figcaption']);
-  const properties = new Set(['color','background-color','font-family','font-size','font-weight','line-height',
-    'letter-spacing','width','height','border-color','border-width','border-style','border-radius']);
+  const tags = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'span', 'strong', 'b', 'em', 'small', 'a', 'button', 'img', 'li', 'label', 'div']);
+  const targetTags = new Set([...tags, 'section', 'article', 'header', 'nav', 'footer', 'aside', 'ul', 'ol', 'figure', 'figcaption']);
+  const properties = new Set(['color', 'background-color', 'font-family', 'font-size', 'font-weight', 'line-height',
+    'letter-spacing', 'width', 'height', 'border-color', 'border-width', 'border-style', 'border-radius']);
   function locate(element, root) {
     if (!element || element === root || !root?.contains(element)) return null;
     const path = [];
@@ -25,12 +26,26 @@
   function parse(html) { return new DOMParser().parseFromString('<!doctype html><html><body>' + html + '</body></html>', 'text/html').body; }
   function canEdit(el) { return Boolean(el && tags.has(el.tagName.toLowerCase()) && !el.children.length); }
   function canTarget(el) { return Boolean(el && targetTags.has(el.tagName.toLowerCase())); }
+  function matchesIdentity(body, path, id, namespace, singleIndex) {
+    let node = body;
+    const parts = [];
+    for (const index of path || []) {
+      node = node?.children[index];
+      if (!node) return false;
+      parts.push(node.tagName.toLowerCase() + '-' + index);
+    }
+    const existing = node?.getAttribute('data-uig-editor-id');
+    if (existing) return existing === id && [...body.querySelectorAll('[data-uig-editor-id]')]
+      .filter(el => el.getAttribute('data-uig-editor-id') === existing).length === 1;
+    const prefix = singleIndex === null ? '' : 'main-1_section-' + singleIndex + '_';
+    return id === 'uig_' + encodeURIComponent(namespace) + '_' + prefix + parts.join('_');
+  }
   function styleContext(el) {
     const computed = el.ownerDocument.defaultView.getComputedStyle(el), result = {};
-    const fonts = ['Inter','Arial','Georgia','Verdana','Times New Roman','monospace','sans-serif'];
+    const fonts = ['Inter', 'Arial', 'Georgia', 'Verdana', 'Times New Roman', 'monospace', 'sans-serif'];
     for (const property of properties) {
       let value = computed.getPropertyValue(property).trim();
-      if (['color','background-color','border-color'].includes(property)) {
+      if (['color', 'background-color', 'border-color'].includes(property)) {
         const rgb = value.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/);
         if (!rgb || (rgb[4] !== undefined && Number(rgb[4]) !== 1)) continue;
         value = '#' + rgb.slice(1, 4).map(n => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('');
@@ -38,9 +53,9 @@
         const first = value.split(',')[0].trim().replace(/^["']|["']$/g, '');
         value = fonts.find(font => font.toLowerCase() === first.toLowerCase()) || '';
       } else if (property === 'font-weight') {
-        if (!['400','500','600','700','800'].includes(value)) continue;
+        if (!['400', '500', '600', '700', '800'].includes(value)) continue;
       } else if (property === 'border-style') {
-        if (!['none','solid','dashed','dotted'].includes(value)) continue;
+        if (!['none', 'solid', 'dashed', 'dotted'].includes(value)) continue;
       } else if (property === 'line-height') {
         const ratio = Math.round(parseFloat(value) / parseFloat(computed.fontSize) * 100) / 100;
         if (!Number.isFinite(ratio) || ratio < 1 || ratio > 3) continue;
@@ -63,7 +78,7 @@
   }
   // Locate the original source range so serialization cannot rewrite other elements.
   function sourceRange(html, path, expected) {
-    const voids = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
+    const voids = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
     const stack = [{ tag: '', path: [], next: 0 }];
     let position = 0, selectedStart = null;
     const result = (start, finish) => {
@@ -118,18 +133,65 @@
     }
     throw Error('Posisi target dalam sumber tidak dapat dipastikan.');
   }
+  function rewriteHeading(node, parts) {
+    if (!/^h[1-6]$/.test(node.localName) || !node.children.length || !Array.isArray(parts))
+      throw Error('Target judul tidak sesuai.');
+    const slots = [];
+    function collect(parent, depth) {
+      if (depth > 6) throw Error('Struktur judul terlalu dalam.');
+      for (const child of parent.childNodes) {
+        if (child.nodeType === 3) {
+          if (child.data.replace(/^[ \n\r\t\v]+|[ \n\r\t\v]+$/g, '')) slots.push(child);
+          continue;
+        }
+        if (child.nodeType !== 1 || child.namespaceURI !== 'http://www.w3.org/1999/xhtml'
+            || !child.matches('br,em,strong,span,b,i,small,u') || child.matches('[hidden],[aria-hidden],[role]'))
+          throw Error('Struktur judul tidak didukung.');
+        if (child.localName === 'br') continue;
+        const before = slots.length;
+        collect(child, depth + 1);
+        if (slots.length === before) throw Error('Bagian judul kosong.');
+      }
+    }
+    collect(node, 0);
+    if (!slots.length || slots.length > 12 || slots.length !== parts.length
+        || parts.some(t => typeof t !== 'string' || !t.trim() || /[<>\x00-\x1f]/.test(t))
+        || [...parts.join(' ')].length > 1000) throw Error('Bagian judul tidak valid.');
+    slots.forEach((slot, i) => {
+      const [, left, right] = slot.data.match(/^([ \n\r\t\v]*)[\s\S]*?([ \n\r\t\v]*)$/);
+      slot.data = left + parts[i].trim() + right;
+    });
+  }
+
+  // A rule on a child can override an inherited button or heading color.
+  function applyStyle(node, property, value) {
+    node.style.setProperty(property, value, property === 'color' ? 'important' : '');
+    if (property !== 'color' || !node.matches('button,a,h1,h2,h3,h4,h5,h6,p,span,strong,em,b,i,small,u')) return;
+    function applyInlineText(parent) {
+      for (const child of parent.children) {
+        if (!child.matches('span,strong,em,b,i,small,u') || child.matches('[hidden],[aria-hidden="true"],[role],.icon')) continue;
+        child.style.setProperty('color', value, 'important');
+        applyInlineText(child);
+      }
+    }
+    applyInlineText(node);
+  }
+
+  // Menerapkan perubahan yang sudah divalidasi.
   function apply(html, path, tag, id, patch) {
     const body = parse(html), node = atPath(body, path);
     if (!canTarget(node) || node.tagName.toLowerCase() !== tag || (node.hasAttribute('data-uig-editor-id') && node.getAttribute('data-uig-editor-id') !== id))
       throw Error('Target telah berubah.');
     const [start, end] = sourceRange(html, path, node);
-    if (patch.text !== null) {
+    if (Array.isArray(patch.text)) {
+      rewriteHeading(node, patch.text);
+    } else if (patch.text !== null) {
       if (!canEdit(node) || tag === 'img' || typeof patch.text !== 'string' || patch.text.length > 1000 || /[<>\x00-\x08\x0b\x0c\x0e-\x1f]/.test(patch.text)) throw Error('Teks tidak valid.');
       node.textContent = patch.text;
     }
     for (const item of patch.styles || []) {
       if (!properties.has(item.property) || typeof item.value !== 'string' || /[;{}<>]|url\s*\(|var\s*\(|!important/i.test(item.value)) throw Error('Gaya tidak valid.');
-      node.style.setProperty(item.property, item.value);
+      applyStyle(node, item.property, item.value);
     }
     node.setAttribute('data-uig-editor-id', id);
     return html.slice(0, start) + node.outerHTML + html.slice(end);
@@ -138,5 +200,5 @@
     const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
     return [...new Uint8Array(bytes)].map(n => n.toString(16).padStart(2, '0')).join('');
   }
-  global.UIGAiElement = { locate, atPath, parse, canEdit, canTarget, styleContext, sourceRange, apply, hash };
+  global.UIGAiElement = { locate, atPath, parse, canEdit, canTarget, matchesIdentity, styleContext, sourceRange, applyStyle, apply, hash };
 })(window);

@@ -1,4 +1,4 @@
-<div class="workspace-heading workspace-project-heading">
+{{-- Menampilkan daftar proyek dan draft. --}}<div class="workspace-heading workspace-project-heading">
   <div>
     <h2>Proyek Saya</h2>
     <p>Kelola seluruh proyek dan draft desain Anda.</p>

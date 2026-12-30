@@ -1,3 +1,4 @@
+// Menguji pemilihan dan penerapan warna.
 // Isolated UI fixture. No application database or AI service is contacted.
 const fsPalette = require('node:fs');
 const pathPalette = require('node:path');
@@ -176,4 +177,4 @@ const bodyPalette = `
   fs.writeFileSync(path.join(shots,phasePalette+'-measurements.json'),JSON.stringify(results,null,2));
   console.log(JSON.stringify(results.map(r=>({width:r.width,scrollWidth:r.scrollWidth,cards:r.cards.length}))));
 `;
-new Function('require','__dirname','process','phasePalette',prefixPalette + bodyPalette + fixturePalette.slice(endPalette))(require,__dirname,process,phasePalette);
+new Function('require', '__dirname', 'process', 'phasePalette', prefixPalette + bodyPalette + fixturePalette.slice(endPalette))(require, __dirname, process, phasePalette);

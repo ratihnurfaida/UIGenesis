@@ -1,4 +1,5 @@
 <?php
+// Menampilkan penggunaan kuota mockup pengguna.
 
 namespace App\Http\Controllers;
 
@@ -9,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 class MockupUsageController
 {
+    // Mengambil data yang dipilih pengguna.
     public function show(Request $request, MockupQuota $quota): JsonResponse
     {
         $account = DB::table('users')->where('id', (string) $request->session()->get('uig_user_id', ''))->first();

@@ -1,3 +1,4 @@
+/* Mengatur tampilan alur pembuatan desain. */
 /* Layout adjustments scoped to the design creation flow. */
 body.app-theme #flowSteps > span {
   min-width: 0;

@@ -1,9 +1,11 @@
 <?php
+// Menyediakan rute khusus pengujian terisolasi.
 
 // Loopback-only test application. This router must never be used as a public server.
 if (getenv('MIDTRANS_LIVE_SANDBOX_TEST') !== '1'
     || ($_SERVER['REMOTE_ADDR'] ?? '') !== '127.0.0.1') {
-    http_response_code(403); exit;
+    http_response_code(403);
+    exit;
 }
 header('Referrer-Policy: no-referrer');
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/';
@@ -19,7 +21,8 @@ $allowed = ($method === 'GET' && ($path === $login || $path === '/subscription/c
     || $path === '/dashboard' || preg_match('~^/subscription/midtrans/MID-[A-Z0-9]{26}(?:/status)?$~D', $path)))
     || ($method === 'POST' && (($path === '/subscription/payments' && ($_POST['payment_method'] ?? '') === 'midtrans_qris')
         || preg_match('~^/subscription/midtrans/MID-[A-Z0-9]{26}/cancel$~D', $path)));
-if (!$allowed) { http_response_code(403); exit; }
+if (!$allowed) { http_response_code(403);
+exit; }
 
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 require_once dirname(__DIR__).'/Support/IsolatedDraftDatabase.php';
@@ -40,7 +43,9 @@ try {
         abort_unless($user, 404);
         $request->session()->regenerate();
         $request->session()->put('uig_user_id', $user->id);
-        $request->session()->put('uig_user', ['name' => $user->username, 'email' => $user->email, 'plan' => 'Free']);
+        $request->session()->put('uig_user', ['name' => $user->username,
+            'email' => $user->email,
+            'plan' => 'Free']);
         return redirect()->route('subscription.midtrans.show', ['reference' => $fixture['reference']]);
     });
     app()->handleRequest(Illuminate\Http\Request::capture());

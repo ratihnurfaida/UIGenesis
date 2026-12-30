@@ -1,3 +1,4 @@
+// Menyusun halaman keranjang prototype.
 /* Prototype screen: Cart */
 window.UIGenesisPrototypePages = window.UIGenesisPrototypePages || {};
 window.UIGenesisPrototypePages.Cart = (state, ui) => ui.frame(state, `

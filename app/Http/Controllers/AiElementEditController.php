@@ -1,4 +1,5 @@
 <?php
+// Menangani pratinjau dan penerapan perubahan elemen dengan AI.
 
 namespace App\Http\Controllers;
 
@@ -14,21 +15,26 @@ use Throwable;
 
 final class AiElementEditController
 {
+    // Menyiapkan pratinjau perubahan desain.
     public function preview(Request $request, AiElementSource $sources, AiElementProvider $provider): JsonResponse
     {
         $data = $request->validate([
-            'draft_id' => ['nullable','integer','min:1','required_without:project_id','prohibits:project_id'],
-            'project_id' => ['nullable','string','regex:/^PRJ-[0-9]{6,}$/D','required_without:draft_id','prohibits:draft_id'],
-            'revision' => ['nullable','integer','min:1','required_with:draft_id'],
-            'page' => ['required','string','max:100'], 'source_hash' => ['required','string','size:64','regex:/^[a-f0-9]{64}$/D'],
-            'path' => ['required','array','min:1','max:24'], 'path.*' => ['required','integer','min:0','max:10000'],
-            'target_id' => ['required','string','max:512'], 'tag' => ['required','string','max:12','regex:/^[a-z][a-z0-9]*$/D'],
-            'instruction' => ['required','string','max:500'],
-            'styles' => ['sometimes','array','max:13'],
+            'draft_id' => ['nullable', 'integer', 'min:1', 'required_without:project_id', 'prohibits:project_id'],
+            'project_id' => ['nullable', 'string', 'regex:/^PRJ-[0-9]{6,}$/D', 'required_without:draft_id', 'prohibits:draft_id'],
+            'revision' => ['nullable', 'integer', 'min:1', 'required_with:draft_id'],
+            'page' => ['required', 'string', 'max:100'],
+            'source_hash' => ['required', 'string', 'size:64', 'regex:/^[a-f0-9]{64}$/D'],
+            'path' => ['required', 'array', 'min:1', 'max:24'],
+            'path.*' => ['required', 'integer', 'min:0', 'max:10000'],
+            'target_id' => ['required', 'string', 'max:512'],
+            'tag' => ['required', 'string', 'max:12', 'regex:/^[a-z][a-z0-9]*$/D'],
+            'instruction' => ['required', 'string', 'max:500'],
+            'styles' => ['sometimes', 'array', 'max:13'],
         ]);
         $user = (string) $request->session()->get('uig_user_id', '');
         $ref = ['draft_id' => isset($data['draft_id']) ? (int) $data['draft_id'] : null,
-            'project_id' => $data['project_id'] ?? null, 'revision' => isset($data['revision']) ? (int) $data['revision'] : null];
+            'project_id' => $data['project_id'] ?? null,
+            'revision' => isset($data['revision']) ? (int) $data['revision'] : null];
         try {
             $source = $sources->load($user, $ref['draft_id'], $ref['project_id'], $ref['revision'], $data['page']);
             abort_unless(hash_equals(hash('sha256', $source['html']), $data['source_hash']), 409, 'Desain telah berubah.');
@@ -39,7 +45,7 @@ final class AiElementEditController
             return response()->json(['message' => $e->getMessage()], 422);
         }
         try {
-            $patch = AiElementPatch::validate($provider->propose($target, $data['instruction']), $target['textEditable']);
+            $patch = AiElementPatch::validateTarget($provider->propose($target, $data['instruction']), $target);
         } catch (InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         } catch (ConnectionException $e) {
@@ -52,12 +58,14 @@ final class AiElementEditController
         $ticket = ['user' => $user, 'ref' => $ref, 'page' => $data['page'], 'hash' => $data['source_hash'],
             'path' => $data['path'], 'tag' => $data['tag'], 'id' => $data['target_id'],
             'version' => $source['version'], 'patch' => $patch, 'expires' => time() + 600];
-        return response()->json(['patch' => $patch, 'ticket' => Crypt::encryptString(json_encode($ticket, JSON_THROW_ON_ERROR))]);
+        return response()->json(['patch' => $patch,
+            'ticket' => Crypt::encryptString(json_encode($ticket, JSON_THROW_ON_ERROR))]);
     }
 
+    // Memeriksa dan menerapkan perubahan yang disetujui.
     public function confirm(Request $request, AiElementSource $sources): JsonResponse
     {
-        $data = $request->validate(['ticket' => ['required','string','max:16000']]);
+        $data = $request->validate(['ticket' => ['required', 'string', 'max:16000']]);
         try { $ticket = json_decode(Crypt::decryptString($data['ticket']), true, 32, JSON_THROW_ON_ERROR); }
         catch (Throwable $e) { return response()->json(['message' => 'Usulan tidak valid.'], 422); }
         $user = (string) $request->session()->get('uig_user_id', '');
@@ -67,7 +75,7 @@ final class AiElementEditController
         abort_unless($source['version'] === $ticket['version'] && hash_equals(hash('sha256', $source['html']), $ticket['hash']), 409, 'Desain telah berubah.');
         try {
             $target = AiElementPatch::target($source['html'], $ticket['path'], $ticket['tag'], $ticket['id'], $source['namespace'], $source['singleIndex']);
-            $patch = AiElementPatch::validate($ticket['patch'], $target['textEditable']);
+            $patch = AiElementPatch::validateTarget($ticket['patch'], $target);
         } catch (InvalidArgumentException $e) { return response()->json(['message' => $e->getMessage()], 422); }
         return response()->json(['patch' => $patch]);
     }

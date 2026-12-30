@@ -1,4 +1,5 @@
 <?php
+// Menampilkan halaman utama UIGenesis.
 
 namespace App\Http\Controllers;
 

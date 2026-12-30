@@ -1,4 +1,5 @@
 <?php
+// Menandai permintaan yang melampaui batas anggaran AI.
 
 namespace App\Support;
 

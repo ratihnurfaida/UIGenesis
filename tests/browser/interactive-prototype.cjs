@@ -1,3 +1,4 @@
+// Menguji prototype dan ekspor desain.
 // Browser regression test. Requires the guarded isolated MySQL browser harness.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,7 +15,7 @@ async function until(fn, label, timeout = 25000) {
 let chrome, ws;
 (async () => {
   const profile = path.join(process.env.DRAFT_TEST_DIR, process.env.DRAFT_SECTION_STORAGE, 'prototype-chrome');
-  chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new','--no-sandbox','--disable-background-networking','--no-first-run','--remote-debugging-port=0','--user-data-dir=' + profile,'about:blank'], { windowsHide: true, stdio: 'ignore' });
+  chrome = spawn(process.env.DRAFT_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--no-sandbox', '--disable-background-networking', '--no-first-run', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
   const port = await until(() => fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(), 'Chrome');
   const targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
   ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl);
@@ -86,7 +87,7 @@ let chrome, ws;
   await fclick('[data-prototype-page=Product]');
   await until(() => frame('d.querySelector("h1")?.textContent==="Product fixture"'), 'navigation');
   await click('[data-proto-back]'); await until(() => frame('d.querySelector("h1")?.textContent==="Home fixture"'), 'back');
-  for (const size of ['desktop','tablet','mobile']) {
+  for (const size of ['desktop', 'tablet', 'mobile']) {
     await click('[data-size=' + size + ']');
     assert.equal(await ev('document.querySelector(".uig-prototype-dialog").dataset.device'), size);
     if (size !== 'desktop') assert.ok(await ev('document.querySelector(".uig-prototype-dialog iframe").clientWidth <= ' + (size === 'tablet' ? 768 : 390)));
@@ -98,7 +99,7 @@ let chrome, ws;
   await click('#previewEdit');
   const editorFrame = 'document.querySelector("#mockup iframe[data-ai-code-page]")?.contentDocument';
   const pickAi = async selector => {
-    await until(() => ev('!!(' + editorFrame + ')?.querySelector(' + JSON.stringify(selector) + ')'), 'AI target');
+    await until(() => ev('!!(' + editorFrame + ')?.querySelector(' + JSON.stringify(selector) + ')?.getAttribute("data-uig-editor-id") && document.querySelector("#targetPickerToggle")?.getAttribute("aria-pressed")==="true"'), 'AI target ready');
     try { await until(async () => {
       await ev('(' + editorFrame + ')?.querySelector(' + JSON.stringify(selector) + ')?.click()');
       return ev('!document.querySelector("#prototypeInteractionPanel").hidden && (' + editorFrame + ')?.querySelector(' + JSON.stringify(selector) + ')?.getAttribute("data-uig-target-selected")==="true"');
@@ -255,7 +256,7 @@ let chrome, ws;
   await fclick('[data-proto-goto]');
   await until(() => frame('d.defaultView.scrollY > 0 && !!d.querySelector("#about")'), 'single page section');
   await click('[data-proto-back]');
-  await until(() => frame('d.defaultView.scrollY === 0'), 'single page back');
+  await until(() => frame('Math.abs(d.querySelector(\'[data-generated-page="Home"]\').getBoundingClientRect().top) < 3'), 'single page back');
   await click('[data-proto-close]');
   console.log('PASS single-page section navigation and back');
   // Exercise the standalone HTML runtime with the same generator used by ZIP exports.

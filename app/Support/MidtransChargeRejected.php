@@ -1,4 +1,5 @@
 <?php
+// Menandai penolakan tagihan dari Midtrans.
 
 namespace App\Support;
 

@@ -1,4 +1,5 @@
 <?php
+// Menguji perilaku beberapa draft.
 
 namespace Tests\Unit;
 
@@ -17,7 +18,8 @@ final class MultipleDraftBehaviorTest extends TestCase
             'empty references' => [['editingId' => '', 'state' => ['projectId' => '']], '', null],
             'explicit reference' => [[], 'PRJ-000123', 'PRJ-000123'],
             'state reference' => [['state' => ['projectId' => 'PRJ-000456']], null, 'PRJ-000456'],
-            'matching references' => [['editingId' => 'PRJ-000123', 'state' => ['projectId' => 'PRJ-000123']], 'PRJ-000123', 'PRJ-000123'],
+            'matching references' => [['editingId' => 'PRJ-000123',
+            'state' => ['projectId' => 'PRJ-000123']], 'PRJ-000123', 'PRJ-000123'],
         ];
     }
 

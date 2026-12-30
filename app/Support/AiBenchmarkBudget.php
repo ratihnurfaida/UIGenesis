@@ -1,4 +1,5 @@
 <?php
+// Memeriksa anggaran untuk pengujian biaya AI.
 
 namespace App\Support;
 
@@ -11,6 +12,7 @@ final class AiBenchmarkBudget
     private int $images = 0;
     private int $calls = 0;
 
+    // Menyiapkan dependensi yang diperlukan.
     public function __construct(private float $limit) {}
 
     public function reserved(): float { return $this->reserved; }

@@ -1,3 +1,4 @@
+// Menyiapkan data dan skema untuk pengujian terisolasi.
 (function () {
   const result = document.getElementById('results'), passed = [];
   const check = (condition, name) => { if (!condition) throw Error(name); passed.push(name); };

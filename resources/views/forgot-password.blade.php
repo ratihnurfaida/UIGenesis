@@ -1,4 +1,4 @@
-<!doctype html>
+{{-- Menampilkan formulir permintaan reset kata sandi. --}}<!doctype html>
 <html lang="id" class="tw:bg-[var(--primary)] tw:scroll-smooth">
 <head>
   <meta charset="utf-8">

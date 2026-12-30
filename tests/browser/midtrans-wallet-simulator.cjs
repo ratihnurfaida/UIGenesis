@@ -1,3 +1,4 @@
+// Menguji pembayaran dan langganan.
 // Operates only on official Midtrans Sandbox simulators using isolated test fixtures.
 const fs = require('node:fs');
 const path = require('node:path');

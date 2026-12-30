@@ -1,4 +1,5 @@
 <?php
+// Menyesuaikan kode identitas agar mudah dibaca.
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
@@ -15,6 +16,7 @@ return new class extends Migration
         'exports' => ['export_code', 'EXP'],
     ];
 
+    // Menerapkan perubahan struktur database.
     public function up(): void
     {
         foreach ($this->tables as $table => [$column, $prefix]) {
@@ -32,6 +34,7 @@ return new class extends Migration
         }
     }
 
+    // Membalik perubahan struktur database.
     public function down(): void
     {
         foreach ($this->tables as $table => [$column]) {

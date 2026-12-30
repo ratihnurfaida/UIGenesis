@@ -1,4 +1,6 @@
+/* Mengatur tampilan pengelolaan langganan. */
 .manage-page { margin: 0; min-height: 100vh; background: var(--background, #f1f5f9); color: var(--text-primary, #0f172a); }
+/* Header halaman langganan */
 .manage-header { background: var(--surface, #fff); border-bottom: 1px solid var(--border, #dbe3ed); }
 .manage-header-inner, .manage-main { width: min(1100px, calc(100% - 48px)); margin-inline: auto; }
 .manage-header-inner { min-height: 70px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }

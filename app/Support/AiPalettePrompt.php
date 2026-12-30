@@ -1,4 +1,5 @@
 <?php
+// Menyiapkan instruksi dan memeriksa hasil palet AI.
 
 namespace App\Support;
 

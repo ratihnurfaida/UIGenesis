@@ -1,4 +1,5 @@
 <?php
+// Mengendalikan reservasi dan pencatatan biaya AI.
 
 namespace App\Support;
 
@@ -10,12 +11,14 @@ final class AiCostGuard
     public const MAX_PAYLOAD_BYTES = 49152;
     public const INPUT_OVERHEAD = 2048;
 
+    // Mengambil batas biaya untuk satu operasi AI.
     public static function cap(string $operation): ?float
     {
         $value = config('ai_quota.request_cost_usd.'.$operation);
         return is_numeric($value) && is_finite((float) $value) && (float) $value > 0 ? (float) $value : null;
     }
 
+    // Membaca batas anggaran kumulatif aplikasi.
     public static function budgetLimit(): ?int
     {
         $value = config('ai_quota.application_budget_usd');
@@ -74,8 +77,13 @@ final class AiCostGuard
         }
         $scope = config('ai_quota.budget_scope');
         DB::table('ai_budget_accounts')->insertOrIgnore([
-            'scope' => $scope, 'committed_microusd' => 0, 'breached' => false, 'created_at' => now(), 'updated_at' => now(),
+            'scope' => $scope,
+            'committed_microusd' => 0,
+            'breached' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
+        // Kunci anggaran agar permintaan bersamaan tidak melampaui batas.
         $account = DB::table('ai_budget_accounts')->where('scope', $scope)->lockForUpdate()->first();
         if (!$account || $account->breached || (int) $account->committed_microusd + $estimate['micro'] > $limit) {
             throw new AiBudgetException('Anggaran AI aplikasi tidak mencukupi.');
@@ -91,6 +99,7 @@ final class AiCostGuard
         $event = DB::table('ai_usage_events')->where('id', $eventId)->first();
         if (!$event || !$event->budget_scope) return;
         DB::transaction(function () use ($eventId, $event, $input, $output, $successful) {
+            // Periksa pencatatan sebelumnya sebelum menghitung biaya akhir.
             $account = DB::table('ai_budget_accounts')->where('scope', $event->budget_scope)->lockForUpdate()->first();
             $locked = DB::table('ai_usage_events')->where('id', $eventId)->lockForUpdate()->first();
             if (!$account || !$locked || $locked->budget_charged_microusd !== null) return;

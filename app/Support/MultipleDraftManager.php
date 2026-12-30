@@ -1,4 +1,5 @@
 <?php
+// Mengelola identitas, revision, dan konflik draft.
 
 namespace App\Support;
 
@@ -8,6 +9,7 @@ use Illuminate\Validation\ValidationException;
 
 final class MultipleDraftManager
 {
+    // Mengunci data pengguna selama transaksi draft.
     public static function lockUser(string $userId): void
     {
         abort_unless(DB::table('users')->where('id', $userId)->lockForUpdate()->first(['id']), 401);
@@ -37,6 +39,7 @@ final class MultipleDraftManager
         ], 409));
     }
 
+    // Memeriksa referensi proyek pada draft.
     public static function projectReference(array $payload, ?string $explicit): ?string
     {
         if (isset($payload['state']) && !is_array($payload['state'])) {
@@ -56,6 +59,7 @@ final class MultipleDraftManager
         return array_key_first($refs);
     }
 
+    // Menolak perubahan dari revision yang sudah lama.
     public static function checkRevision(object $draft, int $revision): void
     {
         if ((int) $draft->revision !== $revision) {
@@ -115,6 +119,7 @@ final class MultipleDraftManager
         ]);
     }
 
+    // Membuat data baru setelah validasi.
     public static function create(string $userId, array $payload, ?string $explicit, string $requestId, ?string $payloadJson = null): array
     {
         $projectId = self::projectReference($payload, $explicit);
@@ -140,11 +145,14 @@ final class MultipleDraftManager
                 'payload' => $payloadJson ?? json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
                 'created_at' => now(), 'updated_at' => now(),
             ]);
-            self::log($userId, $projectId, 'draft_created', ['request_id' => $requestId, 'request_hash' => $hash, 'draft_id' => $id]);
+            self::log($userId, $projectId, 'draft_created', ['request_id' => $requestId,
+                'request_hash' => $hash,
+                'draft_id' => $id]);
             return ['draft' => self::format(self::draft($userId, $id, false)), 'replayed' => false];
         }, 3);
     }
 
+    // Memperbarui data setelah pemeriksaan akses.
     public static function update(string $userId, int $id, int $revision, array $payload, ?string $explicit, ?string $requestId = null, ?string $payloadJson = null): array
     {
         $reference = self::projectReference($payload, $explicit);
@@ -161,6 +169,7 @@ final class MultipleDraftManager
                 $ack['payload'] = $payloadJson === null ? $payload : (array) json_decode($payloadJson, false, 512, JSON_THROW_ON_ERROR);
                 return ['draft' => $ack, 'replayed' => true, 'current_revision' => (int) $draft->revision];
             }
+            // Tolak penyimpanan jika versi draft sudah berubah.
             self::checkRevision($draft, $revision);
             $projectId = $draft->project_id === null ? null : (string) $draft->project_id;
             if ($projectId !== null && $reference !== null && $projectId !== $reference) {
@@ -180,7 +189,10 @@ final class MultipleDraftManager
             if ($changed !== 1) self::conflict('Revision draft berubah.');
             if ($requestId !== null) {
                 self::log($userId, $projectId, 'draft_updated', [
-                    'request_id' => $requestId, 'request_hash' => $hash, 'draft_id' => $id, 'revision' => $revision + 1,
+                    'request_id' => $requestId,
+                    'request_hash' => $hash,
+                    'draft_id' => $id,
+                    'revision' => $revision + 1,
                 ]);
             }
             return ['draft' => self::format(self::draft($userId, $id, false)), 'replayed' => false,
@@ -188,6 +200,7 @@ final class MultipleDraftManager
         }, 3);
     }
 
+    // Menghapus data setelah pemeriksaan akses.
     public static function destroy(string $userId, int $id, int $revision): void
     {
         DB::transaction(function () use ($userId, $id, $revision) {

@@ -1,3 +1,4 @@
+/* Mengatur komponen pilihan paket. */
 /* Subscription dialog only. The panel owns scrolling at every viewport size. */
 html:has(#upgradeModal.open) { overflow: hidden; }
 body.app-theme #upgradeModal {

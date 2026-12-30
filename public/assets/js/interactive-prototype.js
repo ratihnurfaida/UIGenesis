@@ -1,3 +1,4 @@
+// Menjalankan interaksi prototype yang diizinkan.
 /* Controlled prototype interactions. This function is also included in exports. */
 (function (root, factory) {
   const api = factory();
@@ -42,7 +43,7 @@
       if (configured) {
         let rule;
         try { rule = JSON.parse(configured.getAttribute('data-uig-interaction')); } catch { return; }
-        if (!rule || !['none','page','scroll','modal','back'].includes(rule.action)) return;
+        if (!rule || !['none', 'page', 'scroll', 'modal', 'back'].includes(rule.action)) return;
         event.preventDefault(); event.stopImmediatePropagation();
         if (rule.action === 'page' && pages.includes(rule.target)) options.navigate?.(rule.target);
         if (rule.action === 'back') options.back?.();
@@ -147,14 +148,14 @@
     parsed.querySelectorAll('*').forEach(el => {
       [...el.attributes].forEach(attr => {
         const name = attr.name.toLowerCase();
-        if (name.startsWith('on') || ['srcdoc','contenteditable','draggable','formaction','action','autofocus','srcset'].includes(name)) el.removeAttribute(attr.name);
-        else if (['href','src','poster','xlink:href'].includes(name)) {
+        if (name.startsWith('on') || ['srcdoc', 'contenteditable', 'draggable', 'formaction', 'action', 'autofocus', 'srcset'].includes(name)) el.removeAttribute(attr.name);
+        else if (['href', 'src', 'poster', 'xlink:href'].includes(name)) {
           const value = attr.value.trim();
           if (value.startsWith('#')) return;
           try {
             const url = new URL(value, base);
             const resource = name === 'src' || name === 'poster' || el.tagName === 'LINK';
-            if (!['http:','https:','data:','blob:'].includes(url.protocol) || (url.protocol === 'data:' && !/^data:image\//i.test(value))
+            if (!['http:', 'https:', 'data:', 'blob:'].includes(url.protocol) || (url.protocol === 'data:' && !/^data:image\//i.test(value))
               || (resource && url.origin === origin && !/^\/(assets|storage|uploads|generated-ai)\//.test(url.pathname))) el.removeAttribute(attr.name);
             else el.setAttribute(attr.name, url.href);
           } catch { el.removeAttribute(attr.name); }
@@ -168,7 +169,7 @@
       try { const url = new URL(match[0]); if (url.origin !== origin) remote.add(url.origin); } catch { /* Ignore invalid URLs. */ }
       if (remote.size >= 50) break;
     }
-    const sources = [...remote, ...['assets','storage','uploads','generated-ai'].map(path => origin + '/' + path + '/')].join(' ');
+    const sources = [...remote, ...['assets', 'storage', 'uploads', 'generated-ai'].map(path => origin + '/' + path + '/')].join(' ');
     policy.content = `default-src 'none'; script-src 'none'; style-src 'unsafe-inline' ${sources}; img-src ${sources} data: blob:; font-src ${sources} data:; form-action 'none'; base-uri 'none'; frame-src 'none'`;
     parsed.head.prepend(policy);
     return '<!doctype html>' + parsed.documentElement.outerHTML;
@@ -195,6 +196,7 @@
       size = next; dialog.dataset.device = size;
       dialog.querySelectorAll('[data-size]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.size === size)));
     };
+    // Mengambil data yang dipilih pengguna.
     async function show(page, remember) {
       if (!pages.includes(page)) return;
       const ticket = ++sequence;

@@ -1,4 +1,5 @@
 <?php
+// Mengubah status pembayaran simulasi melalui terminal.
 
 namespace App\Console\Commands;
 

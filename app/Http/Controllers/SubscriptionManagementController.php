@@ -1,4 +1,5 @@
 <?php
+// Menampilkan dan mengelola langganan pengguna.
 
 namespace App\Http\Controllers;
 
@@ -16,6 +17,7 @@ final class SubscriptionManagementController
             ->header('Cache-Control', 'private, no-store');
     }
 
+    // Menyiapkan daftar data untuk ditampilkan.
     public function index(Request $request, SubscriptionHistory $history)
     {
         $account = $request->attributes->get('uigUser');

@@ -1,3 +1,4 @@
+// Menyiapkan data dan skema untuk pengujian terisolasi.
 (async function () {
   const results = [], api = UIGEditorTargets, canvas = document.querySelector('#canvas');
   const assert = (condition, message) => { if (!condition) throw Error(message); };
@@ -26,7 +27,7 @@
   await check('Section mengenali navbar, hero, grid, testimonials dan footer', async () => {
     mode.value = 'section'; mode.dispatchEvent(new Event('change'));
     const doc = frame.contentDocument;
-    for (const [selector, kind] of [['nav a','navbar'],['h1','hero'],['article','article'],['.testimonials','testimonials'],['footer','footer']]) {
+    for (const [selector, kind] of [['nav a', 'navbar'], ['h1', 'hero'], ['article', 'article'], ['.testimonials', 'testimonials'], ['footer', 'footer']]) {
       click(doc.querySelector(selector)); assert(picker.getContext()?.kind === kind, selector + ' tidak cocok');
     }
     assert(api.sectionKind(doc.querySelector('.product-grid')) === 'product-grid', 'Grid tidak dikenali');

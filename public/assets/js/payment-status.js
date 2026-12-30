@@ -1,3 +1,4 @@
+// Memantau perubahan status pembayaran.
 (() => {
   const form = document.querySelector('.payment-check-status');
   const statusUrl = document.querySelector('[data-payment-status-url]')?.dataset.paymentStatusUrl;

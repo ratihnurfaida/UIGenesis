@@ -1,4 +1,5 @@
 <?php
+// Mengatur sumber gambar desain.
 
 $fallbacks = [
     'coffee' => ['coffee'],

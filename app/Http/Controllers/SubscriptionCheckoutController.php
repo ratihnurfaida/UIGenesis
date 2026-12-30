@@ -1,4 +1,5 @@
 <?php
+// Menyiapkan proses pembelian paket.
 
 namespace App\Http\Controllers;
 
@@ -14,6 +15,7 @@ use Illuminate\View\View;
 
 final class SubscriptionCheckoutController
 {
+    // Menangani permintaan utama.
     public function __invoke(Request $request, SimulatedPayments $payments, SimulatedSubscriptions $subscriptions): View|RedirectResponse
     {
         abort_unless(app()->environment(['local', 'testing']), 404);
@@ -58,7 +60,8 @@ final class SubscriptionCheckoutController
             'requestId' => $order->request_id ?? (string) Str::uuid(),
             'selectedMethod' => $selectedMethod,
             'selectedProvider' => $isBank ? $order->bank : ($order->provider ?? ''),
-            'providers' => $bank->enabled() ? [...SimulatedPayments::PROVIDERS, 'midtrans_bank' => MidtransBankPayments::BANKS] : SimulatedPayments::PROVIDERS,
+            'providers' => $bank->enabled() ? [...SimulatedPayments::PROVIDERS,
+            'midtrans_bank' => MidtransBankPayments::BANKS] : SimulatedPayments::PROVIDERS,
             'midtransEnabled' => $midtrans->enabled(),
             'midtransBankEnabled' => $bank->enabled(),
             'midtransBanks' => MidtransBankPayments::BANKS,

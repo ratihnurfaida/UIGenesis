@@ -1,4 +1,5 @@
 <?php
+// Menguji panduan tata letak halaman desain.
 
 namespace Tests\Unit;
 
@@ -66,7 +67,8 @@ final class PageLayoutBlueprintTest extends TestCase
 
     public function test_inspection_reports_missing_structural_signals(): void
     {
-        $layout = ['id' => 'fixture', 'signals' => ['aside', 'table', 'form_controls', 'details', 'multi_articles', 'multi_sections']];
+        $layout = ['id' => 'fixture',
+            'signals' => ['aside', 'table', 'form_controls', 'details', 'multi_articles', 'multi_sections']];
         $result = PageLayoutBlueprint::inspectDiversity($layout, '<main><p>Hello</p></main>', '', []);
         self::assertFalse($result['ok']);
         self::assertStringContainsString('fixture', $result['reason']);
@@ -78,7 +80,8 @@ final class PageLayoutBlueprintTest extends TestCase
 
     public function test_inspection_accepts_required_structure_and_detects_repeated_skeletons(): void
     {
-        $layout = ['id' => 'fixture', 'signals' => ['aside', 'table', 'form_controls', 'details', 'multi_articles', 'multi_sections']];
+        $layout = ['id' => 'fixture',
+            'signals' => ['aside', 'table', 'form_controls', 'details', 'multi_articles', 'multi_sections']];
         $html = '<main><aside></aside><section><article></article><article></article><article></article></section><section><form><input></form><table></table><details></details></section></main>';
         $accepted = PageLayoutBlueprint::inspectDiversity($layout, $html, '', []);
         self::assertTrue($accepted['ok']);

@@ -1,4 +1,5 @@
 <?php
+// Menyiapkan data dan skema untuk pengujian terisolasi.
 require getcwd().'/vendor/autoload.php';
 require_once getcwd().'/tests/Support/IsolatedPrototypeDatabase.php';
 
@@ -42,7 +43,9 @@ $payload = ['editingId' => null, 'flowStep' => 'finished', 'appBrief' => $brief,
         'currentPage' => 'Home', 'templateReady' => false, 'application' => [...$brief, 'aiMockup' => [
             'generationComplete' => true, 'isGenerating' => false, 'pages' => [
                 ['name' => 'Home', 'html' => $html, 'css' => 'body{color:#123456}'],
-                ['name' => 'Product', 'html' => '<h1>Product fixture</h1><a href="#" data-prototype-page="Home">Home</a>', 'css' => 'body{color:#123456}'],
+                ['name' => 'Product',
+                    'html' => '<h1>Product fixture</h1><a href="#" data-prototype-page="Home">Home</a>',
+                    'css' => 'body{color:#123456}'],
             ]]]]];
 MultipleDraftManager::create($id, $payload, null, (string) Str::uuid());
 

@@ -1,4 +1,5 @@
 <?php
+// Menguji pembayaran dan langganan.
 
 // Read-only snapshot of the synthetic account in the guarded test database.
 require dirname(__DIR__, 2).'/vendor/autoload.php';

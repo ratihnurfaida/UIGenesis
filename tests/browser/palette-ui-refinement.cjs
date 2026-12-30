@@ -1,3 +1,4 @@
+// Menguji pemilihan dan penerapan warna.
 // Run palette interaction checks with evidence stored separately from Stage 4C.
 const fs = require('node:fs');
 const path = require('node:path');

@@ -1,4 +1,4 @@
-<dialog class="workspace-dialog" id="workspaceCancelDialog" aria-labelledby="workspaceCancelTitle" aria-describedby="workspaceCancelDescription">
+{{-- Menampilkan konfirmasi pembatalan perubahan. --}}<dialog class="workspace-dialog" id="workspaceCancelDialog" aria-labelledby="workspaceCancelTitle" aria-describedby="workspaceCancelDescription">
   <div class="workspace-dialog-head">
     <div>
       <h2 id="workspaceCancelTitle">Batalkan perubahan?</h2>

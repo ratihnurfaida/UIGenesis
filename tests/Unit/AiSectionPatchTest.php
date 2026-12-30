@@ -1,4 +1,5 @@
 <?php
+// Menguji perubahan di dalam section terpilih.
 
 namespace Tests\Unit;
 
@@ -20,7 +21,7 @@ final class AiSectionPatchTest extends TestCase
     {
         $section = $this->section();
         self::assertSame('hero', $section['kind']);
-        self::assertSame(['section','h1','p'], array_column($section['nodes'], 'tag'));
+        self::assertSame(['section', 'h1', 'p'], array_column($section['nodes'], 'tag'));
         self::assertSame('Judul', $section['nodes'][1]['text']);
         self::assertArrayNotHasKey('text', $section['nodes'][0]);
         self::assertTrue($section['complete']);
@@ -37,10 +38,22 @@ final class AiSectionPatchTest extends TestCase
 
     public static function sectionKinds(): array { return [['product-grid'], ['pricing']]; }
 
+    public function test_product_card_is_scoped_in_a_single_page_design(): void
+    {
+        $html = '<div class="product-card"><h2>Produk</h2><button>Beli</button></div><p>Di luar</p>';
+        $target = AiSectionPatch::target($html, [0], 'div',
+            'uig_demo_single_main-1_section-2_div-0', 'demo_single', 2);
+        self::assertSame('product-card', $target['kind']);
+        self::assertSame(['div', 'h2', 'button'], array_column($target['nodes'], 'tag'));
+        self::assertStringNotContainsString('Di luar', json_encode($target['nodes']));
+    }
+
     public function test_validates_text_style_and_scoped_reordering(): void
     {
         $target = $this->section();
-        $root = $target['nodes'][0]['id']; $heading = $target['nodes'][1]['id']; $paragraph = $target['nodes'][2]['id'];
+        $root = $target['nodes'][0]['id'];
+        $heading = $target['nodes'][1]['id'];
+        $paragraph = $target['nodes'][2]['id'];
         $ops = [
             ['type' => 'text', 'target' => $heading, 'property' => '', 'value' => 'Judul baru'],
             ['type' => 'style', 'target' => $root, 'property' => 'display', 'value' => 'flex'],
@@ -92,7 +105,8 @@ final class AiSectionPatchTest extends TestCase
             ['<main><p>A</p></main>', [0], 'main', 'uig_demo_main-0'],
             ['<section><p>A</p></section>', [0], 'section', 'wrong'],
         ] as [$html, $path, $tag, $id]) {
-            try { AiSectionPatch::target($html, $path, $tag, $id, 'demo', null); self::fail('Target should be rejected'); }
+            try { AiSectionPatch::target($html, $path, $tag, $id, 'demo', null);
+            self::fail('Target should be rejected'); }
             catch (InvalidArgumentException) { self::assertTrue(true); }
         }
     }

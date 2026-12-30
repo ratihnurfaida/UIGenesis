@@ -1,3 +1,4 @@
+// Menguji pembayaran dan langganan.
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const base = process.env.MANAGEMENT_BROWSER_URL, token = process.env.MANAGEMENT_BROWSER_TOKEN;

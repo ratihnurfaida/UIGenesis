@@ -1,15 +1,18 @@
 <?php
+// Menyediakan rute khusus pengujian terisolasi.
 
 // This router is for the loopback-only, isolated test server.
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/';
 $port = (int) getenv('WEBHOOK_PREP_PORT');
 $method = $_SERVER['REQUEST_METHOD'] ?? '';
 if (getenv('WEBHOOK_PREP_SERVER') !== '1' || ($_SERVER['REMOTE_ADDR'] ?? '') !== '127.0.0.1' || $port < 1024) {
-    http_response_code(403); exit;
+    http_response_code(403);
+    exit;
 }
 $webhook = $method === 'POST' && $path === '/midtrans/sandbox/notification';
 $localHost = ($_SERVER['HTTP_HOST'] ?? '') === '127.0.0.1:'.$port;
-if (!$webhook && !$localHost) { http_response_code(403); exit; }
+if (!$webhook && !$localHost) { http_response_code(403);
+exit; }
 $public = realpath(dirname(__DIR__, 2).'/public');
 $asset = realpath($public.$path);
 if ($method === 'GET' && str_starts_with($path, '/assets/') && $asset
@@ -22,7 +25,8 @@ $allowed = $webhook || ($method === 'GET' && ($testPath || $path === '/subscript
     || preg_match('~^/subscription/local-status/(?:qris|bank|wallet)/(?:MID|MVA|MEW)-[A-Z0-9]{26}$~D', $path)))
     || ($method === 'POST' && ($path === '/subscription/payments'
         || preg_match('~^/subscription/(?:midtrans/MID|midtrans-bank/MVA|midtrans-wallet/MEW)-[A-Z0-9]{26}/cancel$~D', $path)));
-if (!$allowed || ($testPath && $method !== 'GET')) { http_response_code(403); exit; }
+if (!$allowed || ($testPath && $method !== 'GET')) { http_response_code(403);
+exit; }
 
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 require_once dirname(__DIR__).'/Support/IsolatedDraftDatabase.php';
@@ -89,5 +93,6 @@ try {
     $response->send();
     $kernel->terminate($request, $response);
 } catch (Throwable) {
-    http_response_code(503); echo 'Lingkungan pengujian belum siap.';
+    http_response_code(503);
+    echo 'Lingkungan pengujian belum siap.';
 }

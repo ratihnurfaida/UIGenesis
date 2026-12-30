@@ -1,9 +1,11 @@
 <?php
+// Menghitung estimasi biaya pengujian AI.
 
 namespace App\Support;
 
 final class AiBenchmarkCost
 {
+    // Menghitung batas biaya dari ukuran permintaan.
     public static function estimate(string $provider, string $model, ?int $input, ?int $output, array $details): ?float
     {
         if ($input === null || $output === null) return null;

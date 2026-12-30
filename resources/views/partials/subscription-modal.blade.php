@@ -1,4 +1,4 @@
-<div class="modal-backdrop subscription-backdrop" id="upgradeModal" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle">
+{{-- Menampilkan pilihan paket dalam dialog. --}}<div class="modal-backdrop subscription-backdrop" id="upgradeModal" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle">
   <section class="subscription-panel" tabindex="-1">
     <header class="subscription-header">
       <h2 id="upgradeTitle">Paket Langganan</h2>

@@ -1,4 +1,5 @@
 <?php
+// Menyiapkan panduan layout halaman desain.
 
 namespace App\Support;
 

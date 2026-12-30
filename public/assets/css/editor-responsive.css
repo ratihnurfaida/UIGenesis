@@ -1,3 +1,4 @@
+/* Menyesuaikan editor pada berbagai ukuran layar. */
 /* Mobile device preview. Bundled sites scroll inside the iframe at their
    actual viewport width. The device chrome occupies its own space. */
 body.app-theme .device[data-device=mobile] {

@@ -1,3 +1,4 @@
+// Menguji tampilan dan akses pengguna.
 // Chrome viewport and touch checks. Run only through the isolated test harness.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -15,9 +16,10 @@ async function until(fn, label, ms = 20000) {
 let chrome, ws;
 (async () => {
   const profile = path.join(process.env.DRAFT_TEST_DIR, process.env.DRAFT_SECTION_STORAGE, 'mobile-chrome');
-  chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',
-    ['--headless=new','--no-sandbox','--disable-background-networking','--no-first-run',
-      '--remote-debugging-port=0','--user-data-dir=' + profile,'about:blank'], { windowsHide: true, stdio: 'ignore' });
+  chrome = spawn(process.env.DRAFT_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    ['--headless=new', '--no-sandbox', '--disable-background-networking', '--no-first-run', '--no-proxy-server',
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
+      '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
   const port = await until(() => fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0], 'Chrome');
   const targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
   ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl);
@@ -74,7 +76,7 @@ let chrome, ws;
     await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   }
   const prototype = expression => ev(`(()=>{const d=document.querySelector('.uig-prototype-dialog iframe')?.contentDocument;return d && (${expression});})()`);
-  const widths = [320,360,375,390,412,430,768,820,1024,1280,1366,1440];
+  const widths = [320, 360, 375, 390, 412, 430, 768, 820, 1024, 1280, 1366, 1440];
   const overflow = [];
   async function sweep(label) {
     for (const width of widths) {
@@ -91,11 +93,18 @@ let chrome, ws;
   }
   await send('Page.navigate', { url: base + '/__draft_test/login' });
   await until(() => ev('location.pathname==="/dashboard" && !!window.UIGDraftSync'), 'synthetic login');
+  for (const width of [390, 768, 1366]) {
+    await viewport(width);
+    const toast = await ev(`(()=>{window.toast('Notifikasi pengujian');const e=document.querySelector('.toast-wrap');
+      const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {center:r.left+r.width/2,top:r.top,pointer:s.pointerEvents,viewport:innerWidth};})()`);
+    assert.ok(Math.abs(toast.center-toast.viewport/2)<=2 && toast.top<40 && toast.pointer==='none', 'Toast position ' + width);
+  }
+  console.log('PASS top-center notification on mobile, tablet and desktop');
   if (process.env.UIG_MOBILE_PAYMENT_ONLY !== '1') {
-    for (const hash of ['overview','projects','generator','settings']) {
+    for (const hash of ['overview', 'projects', 'generator', 'settings']) {
       await ev('location.hash=' + JSON.stringify(hash)); await sleep(350); await sweep('dashboard#' + hash);
     }
-    for (const route of ['/subscription','/subscription/checkout/pro']) {
+    for (const route of ['/subscription', '/subscription/checkout/pro']) {
       await navigate(route); await sweep(route);
     }
   }

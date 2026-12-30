@@ -1,3 +1,4 @@
+// Menyimpan riwayat undo dan redo editor.
 /* Session-only template editor history. No database revisions or storage. */
 (function (root, factory) {
   const api = factory();

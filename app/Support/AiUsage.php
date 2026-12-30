@@ -1,4 +1,5 @@
 <?php
+// Mencatat permintaan dan penggunaan layanan AI.
 
 namespace App\Support;
 
@@ -65,7 +66,8 @@ final class AiUsage
             'status' => $response ? ($response->successful() ? 'provider_ok' : 'provider_error') : 'unknown',
             'http_status' => $response?->status(), 'input_tokens' => $input, 'output_tokens' => $output,
             'total_tokens' => $total, 'estimated_cost_usd' => $cost, 'finished_at' => now(), 'updated_at' => now(),
-            'duration_ms' => $duration, 'usage_details' => $details ? json_encode($details, JSON_THROW_ON_ERROR) : null,
+            'duration_ms' => $duration,
+            'usage_details' => $details ? json_encode($details, JSON_THROW_ON_ERROR) : null,
         ]);
     }
 

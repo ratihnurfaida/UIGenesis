@@ -1,3 +1,4 @@
+/* Mengatur layout dan panel workspace editor. */
 .editor-workspace-heading[hidden], .workspace-ai-panel[hidden], .workspace-manual-group[hidden] { display: none !important; }
 .stage-edit .canvas-inspector[hidden] { display: none !important; }
 body.app-theme:has(#view-generator.active #generatorFlow.stage-edit) { overflow: hidden; font-family: Inter, sans-serif; }
@@ -7,6 +8,7 @@ body.app-theme:has(#view-generator.active #generatorFlow.stage-edit) :is(.app > 
 body.app-theme:has(#view-generator.active #generatorFlow.stage-edit) :is(.app > .main,.app > .main > .content,#view-generator,#generatorFlow) {
   display: block; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; overflow: hidden;
 }
+/* Layout workspace editor */
 .stage-edit #mockupSection {
   display: grid; grid-template-columns: 190px minmax(0,1fr); grid-template-rows: auto auto minmax(0,1fr);
   gap: 0; height: 100%; min-height: 0; background: #e9edf3; color: #172033;
@@ -181,6 +183,15 @@ body.app-theme .gen.stage-edit .stage {
   color: #27364b; font-family: Inter, sans-serif;
 }
 .prototype-interaction-panel h3, .prototype-interaction-panel p { margin: 0; }
+.prototype-interaction-panel summary { cursor: pointer; font-size: 13px; font-weight: 700; color: #334155; }
+.prototype-interaction-panel:not([open]) > :not(summary) { display: none !important; }
+.prototype-interaction-panel[open] > summary { margin-bottom: 4px; }
+.stage-edit .workspace-ai-panel textarea#aiElementPrompt {
+  min-height: 120px; resize: vertical; line-height: 1.5; padding: 10px;
+}
+.stage-edit #aiElementGenerate:disabled { opacity: .55; cursor: not-allowed; }
+.stage-edit #aiElementGenerate { min-height: 40px; }
+.stage-edit #aiElementPanel > .prototype-interaction-panel { margin-top: 6px; border-top: 1px solid #d9e0e9; border-bottom: 0; }
 .prototype-interaction-panel h3 { font-size: 14px; font-weight: 700; }
 .prototype-interaction-panel :is(p,small,label) { font-size: 12px; color: #475569; }
 .prototype-interaction-panel label { display: grid; gap: 4px; }

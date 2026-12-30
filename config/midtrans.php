@@ -1,4 +1,5 @@
 <?php
+// Mengatur koneksi pembayaran Midtrans.
 
 return [
     'server_key' => env('MIDTRANS_SERVER_KEY'),

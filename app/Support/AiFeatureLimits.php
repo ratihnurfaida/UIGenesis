@@ -1,4 +1,5 @@
 <?php
+// Memeriksa batas harian fitur AI.
 
 namespace App\Support;
 

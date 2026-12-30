@@ -1,4 +1,4 @@
-<div class="workspace-heading">
+{{-- Menampilkan ringkasan workspace. --}}<div class="workspace-heading">
   <h2 id="welcomeText">Selamat datang, {{ $user['name'] }}.</h2>
   <p>Mulai desain baru atau lanjutkan pekerjaan Anda.</p>
 </div>

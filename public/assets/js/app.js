@@ -1,3 +1,4 @@
+// Menyediakan fungsi antarmuka dan utilitas warna bersama.
 /* =========================================================
    UIGenesis — shared helpers: color math, auth (dummy), storage, UI
    ========================================================= */
@@ -154,6 +155,7 @@ async function copyText(text) {
   }
 }
 
+// Menyiapkan dan mengirim ZIP hasil ekspor.
 function download(filename, content, mime = 'text/html') {
   const blob = new Blob([content], { type: mime + ';charset=utf-8' });
   const a = document.createElement('a');

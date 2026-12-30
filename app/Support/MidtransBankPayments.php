@@ -1,4 +1,5 @@
 <?php
+// Mengelola pembayaran bank dan status Virtual Account.
 
 namespace App\Support;
 
@@ -12,6 +13,7 @@ final class MidtransBankPayments
 {
     public const BANKS = ['bca' => 'BCA', 'bni' => 'BNI', 'bri' => 'BRI'];
 
+    // Menyiapkan dependensi yang diperlukan.
     public function __construct(private MidtransCoreApi $api) {}
 
     public function enabled(): bool
@@ -30,6 +32,7 @@ final class MidtransBankPayments
         return $order;
     }
 
+    // Membuat data baru setelah validasi.
     public function create(string $userId, array $data): object
     {
         abort_unless($this->enabled() && isset(self::BANKS[$data['bank'] ?? '']), 404);
@@ -62,7 +65,10 @@ final class MidtransBankPayments
                 'reference' => $reference, 'user_id' => $userId, 'request_id' => $data['request_id'],
                 'billing_name' => trim($data['billing_name']), 'billing_email' => trim($data['billing_email']),
                 'bank' => $data['bank'], 'amount' => config('plans.pro.price'), 'currency' => 'IDR',
-                'status' => 'pending', 'expires_at' => now()->addMinutes(30), 'created_at' => now(), 'updated_at' => now(),
+                'status' => 'pending',
+                'expires_at' => now()->addMinutes(30),
+                'created_at' => now(),
+                'updated_at' => now(),
             ]);
             return [$this->owned($reference, $userId), true];
         }, 3);
@@ -70,7 +76,8 @@ final class MidtransBankPayments
         try {
             $payload = $this->api->chargeBank($order->reference, $order->bank, $order->billing_name, $order->billing_email);
             $va = $this->validate($order, $payload, true);
-            if ($va !== null) DB::table('midtrans_bank_orders')->where('reference', $order->reference)->update(['va_number' => $va, 'updated_at' => now()]);
+            if ($va !== null) DB::table('midtrans_bank_orders')->where('reference', $order->reference)->update(['va_number' => $va,
+                'updated_at' => now()]);
         } catch (MidtransChargeRejected) {
             DB::table('midtrans_bank_orders')->where('reference', $order->reference)->where('status', 'pending')
                 ->update(['status' => 'failed', 'resolved_at' => now(), 'updated_at' => now()]);
@@ -94,7 +101,10 @@ final class MidtransBankPayments
             if ($locked->status !== 'pending') return;
             $status = match ($payload['transaction_status']) {
                 'settlement' => ($payload['fraud_status'] ?? 'accept') === 'accept' ? 'success' : 'pending',
-                'deny', 'failure' => 'failed', 'expire' => 'expired', 'cancel' => 'cancelled', default => 'pending',
+                'deny',
+                'failure' => 'failed',
+                'expire' => 'expired',
+                'cancel' => 'cancelled', default => 'pending',
             };
             if ($status === 'success') {
                 if (!$va && !$locked->va_number) throw new RuntimeException('Bank belum dapat diverifikasi.');
@@ -108,6 +118,7 @@ final class MidtransBankPayments
         return $this->owned($reference, $userId);
     }
 
+    // Membatalkan perubahan yang masih dapat dibatalkan.
     public function cancel(string $reference, string $userId): object
     {
         $order = $this->refresh($reference, $userId);

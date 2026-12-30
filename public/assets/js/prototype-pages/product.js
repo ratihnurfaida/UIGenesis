@@ -1,3 +1,4 @@
+// Menyusun halaman produk prototype.
 /* Prototype screen: Product */
 window.UIGenesisPrototypePages = window.UIGenesisPrototypePages || {};
 window.UIGenesisPrototypePages.Product = (state, ui) => {

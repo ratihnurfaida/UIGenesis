@@ -1,3 +1,4 @@
+// Mengidentifikasi dan menandai target pengeditan.
 /* Target identity and read-only selection for the design preview. */
 (function (global) {
   'use strict';
@@ -6,12 +7,13 @@
   const EXCLUDED = 'script,style,link,meta,base,iframe,object,embed,svg,svg *,[data-uig-editor-ui]';
   const CANDIDATES = 'section,article,header,nav,footer,main,aside,h1,h2,h3,h4,h5,h6,p,span,strong,b,em,small,ul,ol,li,a,button,img,figure,figcaption,input,textarea,select,label,div,[role],[data-section]';
   const SECTION_NAMES = /(?:^|\s)(?:(?:section|ug|mk)[-_])?(hero|navbar|navigation|nav|product[-_]?grid|products|catalog|katalog|testimonials?|ulasan|footer|pricing|features|fitur)(?:[-_]section)?(?=$|\s)/i;
-  const ELEMENT_TAGS = new Set(['h1','h2','h3','h4','h5','h6','p','span','strong','b','em','small','a','button','img','li','label','div',
-    'section','article','header','nav','footer','aside','ul','ol','figure','figcaption']);
+  const ELEMENT_TAGS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'span', 'strong', 'b', 'em', 'small', 'a', 'button', 'img', 'li', 'label', 'div',
+    'section', 'article', 'header', 'nav', 'footer', 'aside', 'ul', 'ol', 'figure', 'figcaption']);
   function sectionKind(el) {
     if (!el || el.nodeType !== 1 || el.hasAttribute('data-generated-page')) return null;
     const tag = el.tagName.toLowerCase();
     if (!['section', 'article', 'header', 'nav', 'footer', 'div', 'ul', 'ol'].includes(tag)) return null;
+    if (el.matches('[data-product-card],.product-card,.product-item,.ug-product-card')) return 'product-card';
     const label = [el.getAttribute('data-section'), el.id, el.className?.baseVal || el.className].filter(Boolean).join(' ');
     const match = label.match(SECTION_NAMES);
     if (tag === 'nav' || el.getAttribute('role') === 'navigation') return 'navbar';
@@ -34,8 +36,14 @@
       const siblings = [...(node.parentElement?.children || [])].filter(s => !s.matches('[data-uig-editor-ui]'));
       path.unshift(node.tagName.toLowerCase() + '-' + siblings.indexOf(node));
     }
-    return ['uig', encodeURIComponent(namespace || 'design'), ...path].join('_');
+    // A single-page preview wraps each source page in a generated section.
+    // IDs must use the same source-relative path as the server.
+    const pages = root.hasAttribute('data-generated-page')
+      ? [...root.ownerDocument.querySelectorAll('[data-generated-page]')] : [];
+    const prefix = pages.length ? ['main-1', 'section-' + pages.indexOf(root)] : [];
+    return ['uig', encodeURIComponent(namespace || 'design'), ...prefix, ...path].join('_');
   }
+  // Menyiapkan daftar data untuk ditampilkan.
   function index(root) {
     const ids = new Map();
     root.querySelectorAll('[' + ID + ']').forEach(el => {
@@ -90,12 +98,12 @@
     if (semantic?.tagName === 'BUTTON' || semantic?.getAttribute('role') === 'button'
         || (semantic?.tagName === 'A' && /(?:^|\s)(?:btn|button)(?:[-_\s]|$)/i.test(semantic.className))) return 'Tombol';
     if (semantic?.tagName === 'A') return 'Tautan';
-    if (['P','SPAN','STRONG','B','EM','SMALL','LABEL','FIGCAPTION','LI'].includes(el.tagName)) return 'Teks';
+    if (['P', 'SPAN', 'STRONG', 'B', 'EM', 'SMALL', 'LABEL', 'FIGCAPTION', 'LI'].includes(el.tagName)) return 'Teks';
     return 'Wadah desain';
   }
   function sectionName(kind) {
     return 'Bagian ' + ({ hero: 'Hero', navbar: 'Navigasi', navigation: 'Navigasi', nav: 'Navigasi',
-      'product-grid': 'Produk', products: 'Produk', catalog: 'Katalog', katalog: 'Katalog', pricing: 'Harga',
+      'product-grid': 'Produk', 'product-card': 'Kartu produk', products: 'Produk', catalog: 'Katalog', katalog: 'Katalog', pricing: 'Harga',
       testimonials: 'Testimoni', testimonial: 'Testimoni', ulasan: 'Ulasan', footer: 'Footer',
       features: 'Fitur', fitur: 'Fitur', section: 'Konten', article: 'Artikel', header: 'Header',
       div: 'Konten', ul: 'Daftar', ol: 'Daftar' }[kind] || 'Konten');
@@ -140,6 +148,12 @@
     const status = host.querySelector('#targetPickerStatus');
     let active = false, root = null, selected = null, choices = null, scope = 'element', unbind = () => {}, frame = null;
     const watchedFrames = new WeakSet();
+    function preparePreview() {
+      if (!root) return;
+      const pages = automatic ? [...root.querySelectorAll('[data-generated-page]')] : [];
+      if (pages.length) pages.forEach(page => prepare(page, namespace()));
+      else prepare(root, namespace());
+    }
     const clear = () => {
       selected?.element?.removeAttribute(SELECTED); selected?.element?.removeAttribute('data-uig-target-kind'); selected = null;
       choices = null; scope = 'element';
@@ -158,13 +172,14 @@
       onSelect?.(selected);
     }
     function setScope(next) {
-      if (!automatic || !choices || !['element','section'].includes(next) || !choices[next] || next === scope) return;
+      if (!automatic || !choices || !['element', 'section'].includes(next) || !choices[next] || next === scope) return;
       scope = next; onClear?.(); highlight(choices[scope], scope);
     }
     function choose(node) {
       clear();
       if (automatic) {
-        choices = resolveAutomatic(node, root, namespace());
+        const pageRoot = node?.closest?.('[data-generated-page]');
+        choices = resolveAutomatic(node, pageRoot && root.contains(pageRoot) ? pageRoot : root, namespace());
         if (choices.element) highlight(choices.element, 'element');
         else status.textContent = 'Target tidak valid atau ID duplikat.';
         return;
@@ -191,10 +206,10 @@
       }
       if (root === nextRoot && frame === nextFrame) {
         if (selected && !root.contains(selected.element)) clear();
-        prepare(root, namespace()); return;
+        preparePreview(); return;
       }
       unbind(); clear(); root = nextRoot; frame = nextFrame;
-      prepare(root, namespace());
+      preparePreview();
       if (!doc.getElementById('uig-target-picker-style')) {
         const style = doc.createElement('style'); style.id = 'uig-target-picker-style';
         style.setAttribute('data-uig-editor-ui', 'target-style');

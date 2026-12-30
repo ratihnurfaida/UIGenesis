@@ -1,4 +1,5 @@
 <?php
+// Menyesuaikan kode identitas agar mudah dibaca.
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
@@ -50,6 +51,7 @@ return new class extends Migration
         'feature_options' => [['project_features', 'feature_option_id', false]],
     ];
 
+    // Menerapkan perubahan struktur database.
     public function up(): void
     {
         // Session payloads can still contain the old numeric account ID.
@@ -120,6 +122,7 @@ return new class extends Migration
         $this->updateSnapshotReferences($maps);
     }
 
+    // Membalik perubahan struktur database.
     public function down(): void
     {
         $maps = [];
@@ -187,17 +190,25 @@ return new class extends Migration
     private function addForeignKeys(): void
     {
         $rules = [
-            'projects' => ['user_id' => ['users', 'CASCADE'], 'app_category_id' => ['app_categories', 'CASCADE'], 'design_style_id' => ['design_styles', 'CASCADE'], 'website_type_id' => ['website_types', 'CASCADE'], 'font_id' => ['fonts', 'CASCADE']],
+            'projects' => ['user_id' => ['users', 'CASCADE'],
+            'app_category_id' => ['app_categories', 'CASCADE'],
+            'design_style_id' => ['design_styles', 'CASCADE'],
+            'website_type_id' => ['website_types', 'CASCADE'],
+            'font_id' => ['fonts', 'CASCADE']],
             'page_options' => ['app_category_id' => ['app_categories', 'CASCADE']],
             'feature_options' => ['app_category_id' => ['app_categories', 'CASCADE']],
-            'projects_pages' => ['project_id' => ['projects', 'CASCADE'], 'page_option_id' => ['page_options', 'CASCADE']],
-            'project_features' => ['project_id' => ['projects', 'CASCADE'], 'feature_option_id' => ['feature_options', 'CASCADE']],
+            'projects_pages' => ['project_id' => ['projects', 'CASCADE'],
+            'page_option_id' => ['page_options', 'CASCADE']],
+            'project_features' => ['project_id' => ['projects', 'CASCADE'],
+            'feature_option_id' => ['feature_options', 'CASCADE']],
             'palettes' => ['user_id' => ['users', 'SET NULL'], 'design_style_id' => ['design_styles', 'CASCADE']],
             'palette_colors' => ['palette_id' => ['palettes', 'CASCADE']],
-            'project_palettes' => ['project_id' => ['projects', 'CASCADE'], 'palette_id' => ['palettes', 'CASCADE']],
+            'project_palettes' => ['project_id' => ['projects', 'CASCADE'],
+            'palette_id' => ['palettes', 'CASCADE']],
             'subscriptions' => ['user_id' => ['users', 'CASCADE'], 'plan_id' => ['plans', 'CASCADE']],
             'generation_runs' => ['user_id' => ['users', 'CASCADE'], 'project_id' => ['projects', 'CASCADE']],
-            'project_versions' => ['project_id' => ['projects', 'CASCADE'], 'created_by_user_id' => ['users', 'SET NULL']],
+            'project_versions' => ['project_id' => ['projects', 'CASCADE'],
+            'created_by_user_id' => ['users', 'SET NULL']],
             'exports' => ['user_id' => ['users', 'RESTRICT'], 'project_id' => ['projects', 'RESTRICT']],
             'activity_logs' => ['user_id' => ['users', 'RESTRICT'], 'project_id' => ['projects', 'SET NULL']],
             'user_drafts' => ['user_id' => ['users', 'CASCADE']],

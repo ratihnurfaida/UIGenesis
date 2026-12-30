@@ -1,4 +1,4 @@
-<!doctype html>
+{{-- Menampilkan workspace dan dashboard pengguna. --}}<!doctype html>
 <html lang="id">
 <head>
   <meta charset="utf-8">
@@ -400,8 +400,8 @@
               <p id="aiElementStatus" role="status" aria-live="polite"></p>
             </aside>
             <aside class="canvas-inspector tw:sticky tw:top-3 tw:grid tw:min-w-0 tw:max-h-[calc(100vh-150px)] tw:content-start tw:gap-3 tw:overflow-auto tw:rounded-[18px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:p-[18px] tw:text-[var(--text-primary)] tw:shadow-sm tw:[&_option]:bg-[var(--surface)]" id="canvasInspector" hidden aria-label="Properti elemen terpilih">
-              <section id="prototypeInteractionPanel" class="prototype-interaction-panel" hidden aria-label="Interaksi prototype">
-                <h3>Interaksi</h3>
+              <details id="prototypeInteractionPanel" class="prototype-interaction-panel" hidden>
+                <summary>Pengaturan interaksi</summary>
                 <p id="prototypeInteractionHint">Atur aksi saat elemen diklik di prototype.</p>
                 <label>Aksi saat diklik
                   <select id="prototypeInteractionAction">
@@ -414,7 +414,7 @@
                 <button type="button" id="prototypeInteractionApply">Terapkan interaksi</button>
                 <button type="button" id="prototypeInteractionRemove" hidden>Hapus interaksi</button>
                 <small id="prototypeInteractionStatus" role="status" aria-live="polite"></small>
-              </section>
+              </details>
               <p id="canvasEmptyState" hidden>Pilih elemen pada canvas untuk melihat propertinya.</p>
               <section class="inspector-section workspace-manual-group" id="canvasTypographyGroup" hidden>
                 <h4>Tipografi</h4>
@@ -624,6 +624,7 @@
 <script src="{{ asset('assets/js/editor-ai-section.js') }}?v={{ filemtime(public_path('assets/js/editor-ai-section.js')) }}"></script>
 <script src="{{ asset('assets/js/prototype-interactions.js') }}?v={{ filemtime(public_path('assets/js/prototype-interactions.js')) }}"></script>
 <script src="{{ asset('assets/js/interactive-prototype.js') }}?v={{ filemtime(public_path('assets/js/interactive-prototype.js')) }}"></script>
+<script src="{{ asset('assets/js/brand-logo.js') }}?v={{ filemtime(public_path('assets/js/brand-logo.js')) }}"></script>
 <script src="{{ asset('assets/js/mockups.js') }}?v={{ filemtime(public_path('assets/js/mockups.js')) }}"></script>
 <script src="{{ asset('assets/js/palette-system.js') }}?v={{ filemtime(public_path('assets/js/palette-system.js')) }}"></script>
 <script src="{{ asset('assets/js/mockup-contrast.js') }}?v={{ filemtime(public_path('assets/js/mockup-contrast.js')) }}"></script>

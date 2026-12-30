@@ -1,4 +1,5 @@
 <?php
+// Mengelola langganan dari pembayaran simulasi.
 
 namespace App\Support;
 
@@ -123,6 +124,7 @@ final class SimulatedSubscriptions
         return $query->first();
     }
 
+    // Mengambil keadaan yang berlaku saat ini.
     public function current(string $userId): ?object
     {
         if (!$this->enabled()) return null;

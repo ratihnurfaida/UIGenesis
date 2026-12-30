@@ -1,4 +1,5 @@
 <?php
+// Mengatur pilihan provider dan sumber gambar AI.
 
 return [
     // Paid image generation requires both explicit configuration and an explicit request.
