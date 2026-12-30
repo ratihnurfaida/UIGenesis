@@ -1,3 +1,4 @@
+// Memvalidasi pilihan pembayaran pada checkout.
 (() => {
   const form = document.querySelector('#checkoutForm');
   if (!form) return;
@@ -11,6 +12,7 @@
   const selected = () => methods.find(input => input.checked && !input.disabled)?.value || '';
   let sent = false;
   let submitted = form.dataset.resume === '1';
+  // Memperbarui data setelah pemeriksaan akses.
   function update() {
     const method = selected();
     let providerValid = method === 'midtrans_qris';

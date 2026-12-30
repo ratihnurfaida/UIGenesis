@@ -1,3 +1,4 @@
+// Menyusun halaman detail prototype.
 /* Prototype screen: Detail */
 window.UIGenesisPrototypePages = window.UIGenesisPrototypePages || {};
 window.UIGenesisPrototypePages.Detail = (state, ui) => ui.frame(state, `

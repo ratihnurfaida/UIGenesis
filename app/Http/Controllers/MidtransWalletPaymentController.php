@@ -1,4 +1,5 @@
 <?php
+// Menangani pembayaran dompet digital melalui Midtrans.
 
 namespace App\Http\Controllers;
 
@@ -12,6 +13,7 @@ use RuntimeException;
 
 final class MidtransWalletPaymentController
 {
+    // Memvalidasi dan menyimpan data baru.
     public function store(Request $request, MidtransWalletPayments $payments)
     {
         abort_unless($payments->enabled(), 404);
@@ -24,6 +26,7 @@ final class MidtransWalletPaymentController
         return redirect()->route('subscription.midtrans-wallet.show', ['reference' => $order->reference], 303);
     }
 
+    // Mengambil data yang dipilih pengguna.
     public function show(Request $request, string $reference, MidtransWalletPayments $payments, SimulatedSubscriptions $subscriptions)
     {
         abort_unless($payments->enabled(), 404);
@@ -31,11 +34,16 @@ final class MidtransWalletPaymentController
         $order = $payments->owned($reference, $user);
         $subscription = $order->status === 'success' ? $subscriptions->summary(DB::table('subscriptions')
             ->where('midtrans_wallet_reference', $reference)->where('user_id', $user)->first()) : null;
-        $order->method = 'wallet'; $order->duration_days = config('plans.pro.duration_days');
-        $providers = SimulatedPayments::PROVIDERS; $providers['wallet'] = MidtransWalletPayments::PROVIDERS;
-        return response()->view('subscription-payment', ['order' => $order, 'methods' => SimulatedPayments::METHODS,
+        $order->method = 'wallet';
+        $order->duration_days = config('plans.pro.duration_days');
+        $providers = SimulatedPayments::PROVIDERS;
+        $providers['wallet'] = MidtransWalletPayments::PROVIDERS;
+        return response()->view('subscription-payment', ['order' => $order,
+            'methods' => SimulatedPayments::METHODS,
             'providers' => $providers, 'statuses' => SimulatedPayments::STATUSES, 'subscription' => $subscription,
-            'hasActiveSubscription' => $subscriptions->current($user) !== null, 'isMidtrans' => true, 'isMidtransWallet' => true])
+            'hasActiveSubscription' => $subscriptions->current($user) !== null,
+            'isMidtrans' => true,
+            'isMidtransWallet' => true])
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -50,10 +58,12 @@ final class MidtransWalletPaymentController
                 : redirect()->route('subscription.midtrans-wallet.show', $reference)->with('paymentError', 'Status belum dapat diverifikasi. Coba kembali.');
         }
         $url = route('subscription.midtrans-wallet.show', $reference);
-        return $request->expectsJson() ? response()->json(['status' => $order->status, 'url' => $url])->header('Cache-Control', 'private, no-store')
+        return $request->expectsJson() ? response()->json(['status' => $order->status,
+            'url' => $url])->header('Cache-Control', 'private, no-store')
             : redirect()->to($url);
     }
 
+    // Membatalkan perubahan yang masih dapat dibatalkan.
     public function cancel(Request $request, string $reference, MidtransWalletPayments $payments)
     {
         abort_unless($payments->enabled(), 404);

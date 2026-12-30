@@ -1,4 +1,5 @@
 <?php
+// Menampilkan riwayat aktivitas pengguna.
 
 namespace App\Http\Controllers;
 
@@ -9,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 class ActivityController
 {
+    // Memvalidasi dan menyimpan data baru.
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([

@@ -1,4 +1,5 @@
 <?php
+// Mendaftarkan rute halaman dan endpoint aplikasi.
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AiPaletteController;
@@ -52,7 +53,8 @@ Route::middleware('auth.session')->group(function (): void {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/subscription', [SubscriptionManagementController::class, 'index'])->name('subscription.manage');
     Route::get('/subscription/history/{source}/{reference}', [SubscriptionManagementController::class, 'detail'])
-        ->where(['source' => 'local|qris|bank|wallet', 'reference' => '[A-Z0-9-]{1,40}'])->name('subscription.history.detail');
+        ->where(['source' => 'local|qris|bank|wallet',
+            'reference' => '[A-Z0-9-]{1,40}'])->name('subscription.history.detail');
     Route::get('/subscription/local-status/{source}/{reference}', [SubscriptionManagementController::class, 'localStatus'])
         ->where(['source' => 'local|qris|bank|wallet', 'reference' => '[A-Z0-9-]{1,40}'])
         ->middleware('throttle:60,1')->name('subscription.local-status');

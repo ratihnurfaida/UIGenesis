@@ -1,4 +1,4 @@
-<svg width="0" height="0" class="tw:absolute" aria-hidden="true" focusable="false">
+{{-- Menampilkan identitas visual UIGenesis. --}}<svg width="0" height="0" class="tw:absolute" aria-hidden="true" focusable="false">
   <symbol id="ug-mark" viewBox="0 0 64 64">
     <rect x="2" y="2" width="60" height="60" rx="17" fill="#4f46e5"/>
     <path d="M41.2 18.9A16 16 0 1 0 48 32H35" fill="none" stroke="#fff" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/>

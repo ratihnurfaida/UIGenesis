@@ -1,4 +1,5 @@
 <?php
+// Memeriksa penggunaan rekomendasi palet AI.
 
 namespace App\Support;
 

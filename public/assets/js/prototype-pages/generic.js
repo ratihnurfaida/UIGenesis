@@ -1,3 +1,4 @@
+// Menyusun halaman prototype umum.
 /* Prototype screen: category-specific pages without a dedicated template */
 window.UIGenesisPrototypePages = window.UIGenesisPrototypePages || {};
 window.UIGenesisPrototypePages.Generic = (state, ui, pageName) => {

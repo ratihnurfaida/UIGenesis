@@ -1,4 +1,5 @@
 <?php
+// Menangani unggahan aset milik pengguna.
 
 namespace App\Http\Controllers;
 
@@ -8,6 +9,7 @@ use Illuminate\Support\Str;
 
 class UserAssetController
 {
+    // Menangani permintaan utama.
     public function __invoke(Request $request): JsonResponse
     {
         $data = $request->validate([

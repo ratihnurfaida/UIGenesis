@@ -1,4 +1,5 @@
 <?php
+// Menguji utilitas desain.
 
 namespace Tests\Unit;
 
@@ -57,7 +58,9 @@ final class DesignHelperTest extends TestCase
     public function test_legacy_payload_bounds_names_and_retains_supported_type(): void
     {
         $method = new ReflectionMethod(ProjectController::class, 'legacyPayload');
-        $result = $method->invoke(new ProjectController(), ['name' => str_repeat('é', 130), 'type' => 'portfolio', 'created' => 1]);
+        $result = $method->invoke(new ProjectController(), ['name' => str_repeat('é', 130),
+            'type' => 'portfolio',
+            'created' => 1]);
         self::assertSame(120, mb_strlen($result['name']));
         self::assertSame(80, mb_strlen($result['brand']));
         self::assertSame('portfolio', $result['type']);

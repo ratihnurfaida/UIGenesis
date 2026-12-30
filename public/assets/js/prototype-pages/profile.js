@@ -1,3 +1,4 @@
+// Menyusun halaman profil prototype.
 /* Prototype screen: Profile */
 window.UIGenesisPrototypePages = window.UIGenesisPrototypePages || {};
 window.UIGenesisPrototypePages.Profile = (state, ui) => ui.frame(state, `

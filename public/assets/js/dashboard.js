@@ -1,3 +1,4 @@
+// Mengatur alur dashboard, editor, dan penyimpanan desain.
 /* =========================================================
    UIGenesis — Dashboard controller
    ========================================================= */
@@ -19,6 +20,7 @@
     const hex = [...bytes].map(n => n.toString(16).padStart(2, '0')).join('');
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
   }
+  // Mengirim permintaan AI dengan pencegahan duplikasi.
   async function aiFetch(url, options) {
     const fingerprint = url + '\0' + options.body;
     let entry = pendingAiKeys.get(fingerprint);
@@ -60,6 +62,7 @@
   }
   installAiCreditHints();
   const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+  // Mengunggah gambar milik pengguna.
   async function uploadUserImage(file, filename = file.name || 'image.webp') {
     if (!endpoints.imageUpload) throw new Error('Endpoint penyimpanan gambar belum tersedia.');
     const body = new FormData();
@@ -94,6 +97,7 @@
     $$('[data-plan-detail]').forEach(detail => { detail.hidden = detail.dataset.planDetail !== currentPlan(); });
   }
   let lastPlanRefresh = 0;
+  // Memperbarui informasi kuota dari server.
   async function refreshPlanUsage() {
     if (!endpoints.planUsage || Date.now() - lastPlanRefresh < 10000) return;
     lastPlanRefresh = Date.now();
@@ -149,6 +153,7 @@
   let workspaceZoom = 'fit';
   let previewReturnStep = null, previewPageKey = '';
   let aiElementRequest = null, aiElementProposal = null, aiElementGeneration = 0;
+  // Mencatat posisi tampilan editor.
   function captureEditorViewport() {
     const frame = mockEl.querySelector('iframe[data-bundled-template]');
     const root = frame?.contentDocument?.body || mockEl;
@@ -176,6 +181,7 @@
       ? pendingEditorViewport.viewport : captureEditorViewport();
     return viewport;
   }
+  // Mengembalikan posisi tampilan editor.
   function restoreEditorViewport(viewport, page) {
     const sequence = ++editorViewportRestore;
     if (!viewport) return;
@@ -282,6 +288,7 @@
     releasePreviewHold();
     updateEditorHistoryControls();
   }
+  // Mencatat perubahan untuk undo dan redo.
   function recordEditorHistory() {
     if (editorHistorySuspended || !editorHistory.current || !(state.templateReady || isAiGeneratedProject())
         || !$('#generatorFlow').classList.contains('stage-edit')) return;
@@ -299,6 +306,7 @@
     const root = element.ownerDocument === document ? mockEl : element.ownerDocument.body;
     return UIGEditorTargets.identify(element, root, state.type + '_' + (state.currentPage || 'Home'));
   }
+  // Memulihkan desain dari riwayat editor.
   function moveEditorHistory(direction) {
     if (!$('#generatorFlow').classList.contains('stage-edit') || !(state.templateReady || isAiGeneratedProject())) return;
     const previousPage = state.currentPage;
@@ -339,8 +347,8 @@
   document.addEventListener('keydown', event => editorHistoryShortcut(event));
   document.addEventListener('input', event => {
     const id = event.target.id;
-    if (['canvasTextInput','canvasCssInput','canvasImageSourceInput','canvasTextColorInput','canvasFillColorInput',
-      'canvasColorInput','canvasBackgroundInput'].includes(id)) {
+    if (['canvasTextInput', 'canvasCssInput', 'canvasImageSourceInput', 'canvasTextColorInput', 'canvasFillColorInput',
+      'canvasColorInput', 'canvasBackgroundInput'].includes(id)) {
       groupEditorInput(id + ':' + (selectedCanvasElement?.getAttribute('data-uig-editor-id') || state.currentPage));
     }
   }, true);
@@ -352,9 +360,12 @@
     key: i => localStorage.key(i), getItem: key => localStorage.getItem(key),
     setItem: (key, value) => localStorage.setItem(key, value), removeItem: key => localStorage.removeItem(key)
   };
+  // Mengirim perubahan draft dengan batas waktu.
   async function draftRequest(method, path, body, base = draftBase) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
+
+    // Batas waktu penyimpanan draft selama 45 detik.
+    const timer = setTimeout(() => controller.abort(), 45000);
     try {
       const response = await fetch(base + path, {
         method, credentials: 'same-origin', signal: controller.signal,
@@ -436,6 +447,7 @@
     },
     onChange: updateDraftEntry
   });
+  // Mengambil keadaan desain untuk disimpan sebagai draft.
   function captureDraft() {
     const flowStep = $('#generatorFlow')?.className.match(/stage-([a-z]+)/)?.[1] || savedFlowStep || 'form';
     return clone({
@@ -483,6 +495,7 @@
       suppressDraftCapture = previous;
     }
   }
+  // Menjadwalkan penyimpanan draft.
   function saveDraft(paletteChanged = false) {
     if (suppressDraftCapture) return;
     recordEditorHistory();
@@ -512,6 +525,7 @@
     activeDraft = payload;
     draftSync.change(activeRecord, payload, state.projectId || editingId || null);
   }
+  // Mengirim antrean perubahan draft secara berurutan.
   async function flushDraftSave() {
     if (!activeRecord) return null;
     const record = activeRecord;
@@ -2005,8 +2019,7 @@
     if (!element) return null;
     if (element.ownerDocument !== document) {
       if (isAiGeneratedProject() && state.application?.site_structure === 'single_page') {
-        return [...element.ownerDocument.querySelectorAll('[data-generated-page]')]
-          .find(el => el.dataset.generatedPage === state.currentPage) || null;
+        return element.closest('[data-generated-page]');
       }
       return element.ownerDocument.body;
     }
@@ -2015,7 +2028,10 @@
   function syncPrototypeInteractionPanel(element) {
     const panel = $('#prototypeInteractionPanel');
     const host = isAiGeneratedProject() ? $('#aiElementPanel') : $('#canvasInspector');
-    if (panel.parentElement !== host) host.prepend(panel);
+    if (panel.parentElement !== host) {
+      if (isAiGeneratedProject()) host.append(panel);
+      else host.prepend(panel);
+    }
     interactionElement = interactionNode(element);
     const editing = $('#generatorFlow').classList.contains('stage-edit');
     panel.hidden = !editing || !interactionElement;
@@ -2032,7 +2048,7 @@
   function renderInteractionTargets(preselected) {
     const action = $('#prototypeInteractionAction').value;
     const select = $('#prototypeInteractionTarget');
-    const needsTarget = ['page','scroll','modal'].includes(action);
+    const needsTarget = ['page', 'scroll', 'modal'].includes(action);
     $('#prototypeInteractionTargetLabel').hidden = !needsTarget;
     select.replaceChildren();
     interactionDestinations = [];
@@ -2080,9 +2096,9 @@
     if (!interactionElement?.isConnected || !$('#generatorFlow').classList.contains('stage-edit')) return;
     const action = remove ? 'none' : $('#prototypeInteractionAction').value;
     const select = $('#prototypeInteractionTarget');
-    if (['page','scroll','modal'].includes(action) && (!select.value || select.value === '__missing')) return;
-    const destination = ['scroll','modal'].includes(action) ? interactionDestinations[Number(select.value)]?.element : null;
-    if (['scroll','modal'].includes(action) && !destination?.isConnected) return;
+    if (['page', 'scroll', 'modal'].includes(action) && (!select.value || select.value === '__missing')) return;
+    const destination = ['scroll', 'modal'].includes(action) ? interactionDestinations[Number(select.value)]?.element : null;
+    if (['scroll', 'modal'].includes(action) && !destination?.isConnected) return;
     if (action === 'page' && !currentPrototypePages().includes(select.value)) return;
     try {
       // Allocate an ID without mutating the live document before validation.
@@ -2170,7 +2186,7 @@
       });
     } else {
       textGroup.hidden = false;
-      ['#canvasTypographyGroup','#canvasLayoutGroup','#canvasBorderGroup'].forEach(id => { $(id).hidden = true; });
+      ['#canvasTypographyGroup', '#canvasLayoutGroup', '#canvasBorderGroup'].forEach(id => { $(id).hidden = true; });
     }
   }
   function cleanCanvasMarkup(container) {
@@ -2649,20 +2665,20 @@
       { name: 'Terakota Kota', colors: { primary:'#a54e36', secondary:'#cf9174', accent:'#356c68', background:'#f4e5d8', text:'#392721' } }
     ],
     playful: [
-      { name:'Jeruk Tropis', colors:{primary:'#c44b24',secondary:'#f7aa41',accent:'#287d73',background:'#fff0cc',text:'#422917'} },
-      { name:'Permen Langit', colors:{primary:'#5754b8',secondary:'#8db9e9',accent:'#d44e83',background:'#e7e7ff',text:'#27244b'} }
+      { name:'Jeruk Tropis', colors:{primary:'#c44b24', secondary:'#f7aa41', accent:'#287d73', background:'#fff0cc', text:'#422917'} },
+      { name:'Permen Langit', colors:{primary:'#5754b8', secondary:'#8db9e9', accent:'#d44e83', background:'#e7e7ff', text:'#27244b'} }
     ],
     elegant: [
-      { name:'Hijau Zamrud', colors:{primary:'#276353',secondary:'#8caa91',accent:'#b99155',background:'#e7eee5',text:'#23362d'} },
-      { name:'Anggur Senja', colors:{primary:'#a86d88',secondary:'#c29ca9',accent:'#d0ad76',background:'#342431',text:'#f5e8ed'} }
+      { name:'Hijau Zamrud', colors:{primary:'#276353', secondary:'#8caa91', accent:'#b99155', background:'#e7eee5', text:'#23362d'} },
+      { name:'Anggur Senja', colors:{primary:'#a86d88', secondary:'#c29ca9', accent:'#d0ad76', background:'#342431', text:'#f5e8ed'} }
     ],
     natural: [
-      { name:'Tanah Liat', colors:{primary:'#98543b',secondary:'#c99570',accent:'#62764c',background:'#efdfc9',text:'#38271e'} },
-      { name:'Rawa Teduh', colors:{primary:'#40766a',secondary:'#7aa68e',accent:'#bb8c55',background:'#dcebe1',text:'#203b32'} }
+      { name:'Tanah Liat', colors:{primary:'#98543b', secondary:'#c99570', accent:'#62764c', background:'#efdfc9', text:'#38271e'} },
+      { name:'Rawa Teduh', colors:{primary:'#40766a', secondary:'#7aa68e', accent:'#bb8c55', background:'#dcebe1', text:'#203b32'} }
     ],
     minimal: [
-      { name:'Arang Dingin', colors:{primary:'#566575',secondary:'#95a2af',accent:'#647c91',background:'#e4eaf0',text:'#222d38'} },
-      { name:'Pasir Hangat', colors:{primary:'#75604e',secondary:'#aa9681',accent:'#876f62',background:'#eee2d1',text:'#302820'} }
+      { name:'Arang Dingin', colors:{primary:'#566575', secondary:'#95a2af', accent:'#647c91', background:'#e4eaf0', text:'#222d38'} },
+      { name:'Pasir Hangat', colors:{primary:'#75604e', secondary:'#aa9681', accent:'#876f62', background:'#eee2d1', text:'#302820'} }
     ]
   };
   function legacyPaletteForStyle(style, index) {
@@ -2672,12 +2688,12 @@
   }
   const refinedColors = {
     modern: {
-      2: {primary:'#275781',secondary:'#8fb9d7',accent:'#d48b47',background:'#dcebf5',text:'#183348'},
-      7: {primary:'#4a5158',secondary:'#a0a3a1',accent:'#b17d62',background:'#e8e4dc',text:'#292d30'}
+      2: {primary:'#275781', secondary:'#8fb9d7', accent:'#d48b47', background:'#dcebf5', text:'#183348'},
+      7: {primary:'#4a5158', secondary:'#a0a3a1', accent:'#b17d62', background:'#e8e4dc', text:'#292d30'}
     },
     minimal: {
-      0: {primary:'#51665e',secondary:'#a7b5a5',accent:'#a47e69',background:'#e5e9dd',text:'#2c332f'},
-      2: {primary:'#496673',secondary:'#a2b8c5',accent:'#a99077',background:'#dce8ef',text:'#25343d'}
+      0: {primary:'#51665e', secondary:'#a7b5a5', accent:'#a47e69', background:'#e5e9dd', text:'#2c332f'},
+      2: {primary:'#496673', secondary:'#a2b8c5', accent:'#a99077', background:'#dce8ef', text:'#25343d'}
     }
   };
   function paletteForStyle(style, index) {
@@ -2788,6 +2804,7 @@
       note.hidden = !message;
     });
   }
+  // Meminta rekomendasi palet untuk formulir desain.
   async function showRecommendations() {
     const brief = briefValues();
     appBrief = {
@@ -3127,6 +3144,16 @@
       return;
     }
     button.textContent = 'AI sedang membuat halaman dan gambar…';
+    // Jangan autosave hasil sementara di atas desain yang sudah valid.
+    const previousDesign = state.templateReady || state.application?.aiMockup?.pages?.some(page =>
+      typeof page.html === 'string' && page.html.trim()) ? structuredClone(state) : null;
+    const restorePreviousDesign = () => {
+      if (!previousDesign) return false;
+      state = previousDesign;
+      syncControls(); syncSwatches(); applyColors(); renderPageSwitcher(); renderMockup(true);
+      setFlowStep('finished');
+      return true;
+    };
     setFlowStep('mockup');
     $('#mockupLoadingSkeleton').hidden = false;
     const progress = $('#mockupProgress');
@@ -3205,7 +3232,7 @@
         state.colors = { ...palette.colors };
         state.mode = Color.isDark(state.colors.background) ? 'dark' : 'light';
         syncControls(); syncSwatches(); applyColors();
-        saveDraft();
+        if (!previousDesign) saveDraft();
       };
       const receivePage = (event, withImage) => {
         const pages = state.application?.aiMockup?.pages || [];
@@ -3224,7 +3251,7 @@
         streamCount.textContent = `${pages.length} / ${brief.pages.length} halaman`;
         renderPageSwitcher();
         renderMockup(true);
-        saveDraft();
+        if (!previousDesign) saveDraft();
       };
       const handleStreamEvent = event => {
         if (event.type === 'start') initializeStream(event);
@@ -3266,6 +3293,10 @@
       if (buffered.trim()) handleStreamEvent(JSON.parse(buffered));
 
       if (streamError) {
+        if (restorePreviousDesign()) {
+          toast(streamError + ' Desain sebelumnya tetap tersedia.', 'error');
+          return;
+        }
         const partialPages = state.application?.aiMockup?.pages || [];
         if (partialPages.length) {
           state.application.aiMockup.isGenerating = false;
@@ -3300,6 +3331,10 @@
       saveDraft();
       toast('Semua halaman mockup AI selesai dibuat');
     } catch (error) {
+      if (restorePreviousDesign()) {
+        toast((error.message || 'Mockup AI belum dapat dibuat.') + ' Desain sebelumnya tetap tersedia.', 'error');
+        return;
+      }
       const partialPages = state.application?.aiMockup?.pages || [];
       if (partialPages.length) {
         state.application.aiMockup.isGenerating = false;
@@ -3547,6 +3582,7 @@
     selectCanvasElement(null, mockEl);
     if (changed && state && mockEl.innerHTML) persistCanvasPage(true);
   }
+  // Menyimpan perubahan pada halaman editor.
   function persistCanvasPage(force = false, restoredSnapshot = false) {
     if (restoredSnapshot) { saveDraft(); return; }
     if (!force && !$('#generatorFlow').classList.contains('stage-edit')) return;
@@ -3838,6 +3874,7 @@
   }
   else window.addEventListener('resize', fitPreview);
 
+  // Menampilkan mockup sesuai halaman terpilih.
   function renderMockup(full) {
     if (full) {
       canvasBaselines.delete(mockEl);
@@ -3855,7 +3892,25 @@
         const doc = aiFrame.contentDocument;
         if (!doc || doc.__uigenesisPageLinks) return;
         renderMockupContrast();
+
+        // Mencegah navigasi bawaan saat memilih elemen di editor.
         doc.addEventListener('click', event => {
+          if (!$('#generatorFlow').classList.contains('stage-edit')) return;
+
+          const target = event.target.closest?.(
+            'a[href], area[href], button, input[type="submit"], input[type="image"]'
+          );
+
+          if (target) {
+            event.preventDefault();
+          }
+        }, true);
+
+        doc.addEventListener('click', event => {
+          // Navigasi halaman dinonaktifkan selama mode edit.
+          if ($('#generatorFlow').classList.contains('stage-edit')) {
+            return;
+          }
           const link = event.target.closest('[data-prototype-page], [data-proto-goto]');
           const navLink = event.target.closest('nav a');
           if (!link && !(navLink && state.application?.site_structure !== 'single_page')) return;
@@ -3899,6 +3954,7 @@
               if (hasSavedBundledEdit && typeof savedMarkup === 'string') {
                 mountedDoc.body.innerHTML = savedMarkup.slice(bundledCanvasEditPrefix.length);
               }
+              window.UIGBrandLogo?.apply(mountedDoc, state.logo, state.brand);
               applyDeletedTemplatePages(mountedDoc, page);
               bindDeletedPageNavigation(mountedDoc);
               if (mountedDoc.querySelector('[data-uig-balanced-cards]')) UIGEditorDeletion.attachCardBalance(mountedDoc.body);
@@ -3914,6 +3970,7 @@
         if (hasSavedBundledEdit && typeof savedMarkup === 'string') {
           doc.body.innerHTML = savedMarkup.slice(bundledCanvasEditPrefix.length);
         }
+        window.UIGBrandLogo?.apply(doc, state.logo, state.brand);
         applyDeletedTemplatePages(doc, page);
         bindDeletedPageNavigation(doc);
         if (doc.querySelector('[data-uig-balanced-cards]')) UIGEditorDeletion.attachCardBalance(doc.body);
@@ -4331,6 +4388,7 @@
     const { draft_id, project_id, revision, created_at, updated_at, local_recovery, _localId, ...payload } = entry;
     return payload;
   }
+  // Membuka kembali draft dari workspace.
   async function resumeWorkspaceDraft(selectedDraft, action) {
     const requestSequence = ++resumeRequestSequence;
     const requestedHash = location.hash;
@@ -4466,6 +4524,7 @@
     }
   }
 
+  // Menyiapkan HTML desain untuk ekspor.
   async function makePortableMockupHtml(project) {
     let html = buildMockupHtml({ ...project, brand: project.brand || project.name });
     const urls = [...new Set([...html.matchAll(/(?:https?:\/\/[^"'\s)]+)?\/uploads\/uigenesis\/[^"'\s)]+/g)].map(match => match[0]))];
@@ -4544,6 +4603,7 @@
     } catch (error) { console.warn('Palet pratinjau belum dapat diterapkan:', error); }
   }, true);
 
+  // Menampilkan proyek dan draft pengguna.
   function renderProjects() {
     const all = workspaceItems();
     const q = $('#projSearch').value.trim().toLocaleLowerCase('id');
@@ -4655,6 +4715,7 @@
   $('#projGrid').addEventListener('click', handleWorkspaceAction);
   $('#recentList').addEventListener('click', handleWorkspaceAction);
 
+  // Menampilkan format ekspor sesuai paket.
   function renderExportPolicy() {
     const formats = planPolicy().exports || [];
     $$('#exportFrameworkOptions [data-framework]').forEach(button => {
@@ -4710,7 +4771,7 @@
       const response = await fetch(`${endpoints.exportProject}/${encodeURIComponent(projectId)}/export/${encodeURIComponent(framework)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/zip', 'X-CSRF-TOKEN': csrfToken() },
-        body: JSON.stringify({ exportHtml: buildMockupHtml(exportState) }),
+        body: JSON.stringify({ exportHtml: buildMockupHtml(exportState), exportLogo: exportState.logo || null }),
       });
       if (!response.ok) {
         const result = await response.json().catch(() => ({}));
@@ -4865,27 +4926,27 @@
     const frame = mockEl.querySelector('iframe[data-ai-code-page]');
     const doc = frame?.contentDocument;
     const single = state.application?.site_structure === 'single_page';
-    const root = single ? [...(doc?.querySelectorAll('[data-generated-page]') || [])]
-      .find(el => el.dataset.generatedPage === state.currentPage) : doc?.body;
-    const page = state.application?.aiMockup?.pages?.find(item => item.name === state.currentPage);
+    const root = single ? target?.element?.closest('[data-generated-page]') : doc?.body;
+    const name = single ? root?.dataset.generatedPage : frame?.dataset.aiCodePage;
+    const page = state.application?.aiMockup?.pages?.find(item => item.name === name);
     const path = UIGAiElement.locate(target?.element, root);
     const mode = targetPicker?.getScope() || 'element';
     if (!page || typeof page.html !== 'string' || !path || !target?.element) return null;
     const tag = target.element.tagName.toLowerCase();
-    const sourceNode = UIGAiElement.atPath(UIGAiElement.parse(page.html), path);
+    const sourceBody = UIGAiElement.parse(page.html);
+    const sourceNode = UIGAiElement.atPath(sourceBody, path);
+    const namespace = (state.type || 'design') + '_' + (single ? 'single' : name);
+    const singleIndex = single ? state.application.aiMockup.pages.findIndex(item => item.name === name) : null;
     const normalize = text => (text || '').replace(/\s+/g, ' ').trim();
     if (mode === 'section') {
       if (!sourceNode || !UIGEditorTargets.sectionKind(sourceNode) || sourceNode.tagName.toLowerCase() !== tag) return null;
-      const namespace = (state.type || 'design') + '_' + (single ? 'single' : state.currentPage);
-      const singleIndex = single ? state.application.aiMockup.pages.findIndex(item => item.name === state.currentPage) : null;
-      try { UIGAiSection.targets(UIGAiElement.parse(page.html), path, target.id, namespace, singleIndex); } catch (_) { return null; }
-      return { target, page, path, tag, html: page.html, name: state.currentPage, mode, namespace, singleIndex };
+      try { UIGAiSection.targets(sourceBody, path, target.id, namespace, singleIndex); } catch (_) { return null; }
+      return { target, page, path, tag, html: page.html, name, mode, namespace, singleIndex };
     }
     if (!UIGAiElement.canTarget(target.element) || !UIGAiElement.canTarget(sourceNode) || sourceNode.tagName.toLowerCase() !== tag
-        || normalize(sourceNode.textContent) !== normalize(target.element.textContent)) return null;
-    const namespace = (state.type || 'design') + '_' + (single ? 'single' : state.currentPage);
-    const singleIndex = single ? state.application.aiMockup.pages.findIndex(item => item.name === state.currentPage) : null;
-    return { target, page, path, tag, html: page.html, name: state.currentPage, mode, namespace, singleIndex };
+        || normalize(sourceNode.textContent) !== normalize(target.element.textContent)
+        || !UIGAiElement.matchesIdentity(sourceBody, path, target.id, namespace, singleIndex)) return null;
+    return { target, page, path, tag, html: page.html, name, mode, namespace, singleIndex };
   }
   function updateAiScopeControls() {
     const choices = targetPicker?.getChoices(), scope = targetPicker?.getScope() || 'element';
@@ -4903,8 +4964,10 @@
     updateAiScopeControls();
     $('#aiElementTarget').textContent = location
       ? 'Terpilih · ' + (location.mode === 'section' ? UIGEditorTargets.sectionName(target.kind) : UIGEditorTargets.targetName(target.element))
-      : 'Bagian ini belum dapat diedit. Pilih bagian lain atau area induknya.';
-    $('#aiElementGenerate').disabled = !location || !$('#aiElementPrompt').value.trim();
+      : !target ? 'Pilih bagian desain pada canvas.'
+        : targetPicker?.getScope() === 'section' ? 'Area ini tidak cocok dengan sumber desain. Pilih area lain.'
+          : 'Bagian ini tidak cocok dengan sumber desain. Pilih teks, gambar, tombol, atau area lain.';
+    $('#aiElementGenerate').disabled = !location || !$('#aiElementPrompt').value.trim() || Boolean(aiElementRequest);
   }
   async function aiElementPost(url, body, signal) {
     const send = [endpoints.aiElementPreview, endpoints.aiSectionPreview].includes(url) ? aiFetch : fetch;
@@ -4915,6 +4978,40 @@
     if (!response.ok) throw Error(result.message || 'Permintaan edit gagal.');
     return result;
   }
+  function localLabel(loc, instruction) {
+  if (loc.mode !== 'element' || !['a', 'button'].includes(loc.tag)) return null;
+  const m = instruction.match(/^(?:ubah|ganti)\s+(?:teks|tulisan|label|kalimat)(?:\s*nya)?(?:\s+(?:tombol|tautan))?\s+(?:menjadi|jadi|ke)\s+["“]([^"“”\r\n]+)["”](?:\s+tanpa mengubah warna dan ukuran tombol)?[.!]?$/iu);
+  if (!m) return null;
+  const label = m[1].trim();
+  if (!label || label.length > 500 || /[<>\x00-\x1f]/.test(label)) throw Error('Masukkan label teks biasa.');
+  const body = UIGAiElement.parse(loc.html);
+  const el = UIGAiElement.atPath(body, loc.path);
+  if (!el || el.localName !== loc.tag || !UIGAiElement.matchesIdentity(body, loc.path, loc.target.id, loc.namespace, loc.singleIndex))
+    throw Error('Pilih ulang tombol yang ingin diubah.');
+  const [a, b] = UIGAiElement.sourceRange(loc.html, loc.path, el);
+  const labels = [];
+  function inspect(parent) {
+    for (const child of parent.childNodes) {
+      if (child.nodeType === 3) {
+        if (/[\p{L}\p{N}]/u.test(child.data)) labels.push(child);
+        continue;
+      }
+      if (child.nodeType !== 1 || child.matches('svg, img, [hidden], [aria-hidden="true"]')) continue;
+      if (!child.matches('span,b,strong,em,i,small,u')) throw Error('Pilih teks di dalam tombol secara langsung.');
+      inspect(child);
+    }
+  }
+  inspect(el);
+  if (labels.length !== 1) throw Error('Label tombol tidak jelas. Pilih langsung bagian teksnya.');
+  const t=labels[0], old=t.data;
+  const [, before, original, after]=old.match(/^([\s←→↗↘↓↑›»]*)([\s\S]*?)([\s←→↗↘↓↑›»]*)$/u);
+  if (original===label) throw Error('Teks tombol sudah sama.');
+  t.data=before+label+after;
+  if (el.getAttribute('aria-label')?.trim()===original) el.setAttribute('aria-label', label);
+  el.setAttribute('data-uig-editor-id', loc.target.id);
+  return {html:loc.html.slice(0, a)+el.outerHTML+loc.html.slice(b), original, label};
+}
+  // Meminta pratinjau perubahan elemen kepada AI.
   async function generateAiElement() {
     const loc = aiElementLocation(), instruction = $('#aiElementPrompt').value.trim();
     if (!loc || !instruction || !isAiGeneratedProject()) return;
@@ -4928,6 +5025,20 @@
       const ref = record?.draftId ? { draft_id: record.draftId, revision: record.revision }
         : editingId ? { project_id: editingId } : null;
       if (!ref) throw Error('Tunggu draft tersimpan sebelum meminta edit AI.');
+      // Suntingan literal diproses lokal, tanpa mengirim permintaan AI.
+      const local = localLabel(loc, instruction);
+      if (local) {
+        if (aiElementLocation()?.html !== loc.html || aiElementLocation()?.target.id !== loc.target.id) throw Error("Target berubah. Pilih ulang tombol.");
+        aiElementProposal = {loc, local, instruction, generation};
+        const sample = document.createElement("button");
+        sample.type = "button"; sample.inert = true; sample.textContent = local.label;
+        for (const [key, value] of Object.entries(UIGAiElement.styleContext(loc.target.element))) sample.style.setProperty(key, value);
+        $("#aiElementPreview").replaceChildren(sample);
+        $("#aiElementDiff").textContent = local.original + " → " + local.label;
+        $("#aiElementReview").hidden = false;
+        $("#aiElementStatus").textContent = "Pratinjau teks lokal tanpa AI. Ikon tetap dipertahankan saat diterapkan.";
+        return;
+      }
       const sourceHash = await UIGAiElement.hash(loc.html);
       $('#aiRequestCancel').hidden = false;
       const section = loc.mode === 'section';
@@ -4946,6 +5057,31 @@
         $('#aiElementDiff').textContent = result.patch.operations.map(op =>
           op.type === 'text' ? 'Teks: ' + op.value : op.type === 'move' ? 'Pindahkan sebelum ' + op.value : op.property + ': ' + op.value).join('\n');
         $('#aiElementReview').hidden = false; $('#aiElementStatus').textContent = 'Tinjau section sebelum menerapkan.';
+        return;
+      }
+      if (Array.isArray(result.patch.text)) {
+        const edited = UIGAiElement.apply(loc.html, loc.path, loc.tag, loc.target.id, result.patch);
+        const heading = UIGAiElement.atPath(UIGAiElement.parse(edited), loc.path);
+        const sample = document.createElement(loc.tag);
+        sample.inert = true;
+        // Salin hanya teks dan format dasar ke pratinjau, tanpa atribut HTML sumber.
+        function copyText(source, destination) {
+          for (const child of source.childNodes) {
+            if (child.nodeType === 3) destination.append(document.createTextNode(child.data));
+            else if (child.nodeType === 1 && child.matches('br,em,strong,span,b,i,small,u')) {
+              const inline = document.createElement(child.localName);
+              copyText(child, inline);
+              destination.append(inline);
+            }
+          }
+        }
+        copyText(heading, sample);
+        for (const item of result.patch.styles) sample.style.setProperty(item.property, item.value);
+        preview.replaceChildren(sample);
+        $('#aiElementDiff').textContent = ['Teks: ' + result.patch.text.join(' '),
+          ...result.patch.styles.map(item => item.property + ': ' + item.value)].join('\n');
+        $('#aiElementReview').hidden = false;
+        $('#aiElementStatus').textContent = 'Tinjau judul dari AI. Tampilan akhir mengikuti gaya desain.';
         return;
       }
       if (loc.target.element.children.length) {
@@ -4983,16 +5119,23 @@
       }
     }
   }
+  // Menerapkan perubahan elemen yang disetujui.
   async function applyAiElement() {
     const proposal = aiElementProposal;
     if (!proposal || !isAiGeneratedProject()) return;
     $('#aiElementApply').disabled = true;
     try {
-      const result = await aiElementPost(proposal.loc.mode === 'section' ? endpoints.aiSectionConfirm : endpoints.aiElementConfirm, { ticket: proposal.ticket });
+      const result = proposal.local ? null : await aiElementPost(proposal.loc.mode === 'section' ? endpoints.aiSectionConfirm : endpoints.aiElementConfirm, { ticket: proposal.ticket });
       const loc = aiElementLocation();
       if (aiElementProposal !== proposal || !loc || loc.html !== proposal.loc.html || loc.target.id !== proposal.loc.target.id
           || loc.name !== proposal.loc.name) throw Error('Target telah berubah. Buat usulan baru.');
-      loc.page.html = loc.mode === 'section'
+      if (proposal.local) {
+        if (loc.mode !== "element" || proposal.generation !== aiElementGeneration || $("#aiElementPrompt").value.trim() !== proposal.instruction)
+          throw Error("Instruksi berubah. Buat pratinjau baru.");
+        const current = localLabel(loc, proposal.instruction);
+        if (!current || current.html !== proposal.local.html) throw Error("Target berubah. Buat pratinjau baru.");
+        loc.page.html = current.html;
+      } else loc.page.html = loc.mode === 'section'
         ? UIGAiSection.apply(loc.html, loc.path, loc.tag, loc.target.id, loc.namespace, loc.singleIndex, result.patch)
         : UIGAiElement.apply(loc.html, loc.path, loc.tag, loc.target.id, result.patch);
       resetAiElementReview(); saveDraft(); renderMockup(true);
@@ -5128,8 +5271,8 @@
     } else { saveDraft(); renderMockup(true); }
     $$('#previewPageNav [data-preview-page]').find(item => item.dataset.previewPage === state.currentPage)?.focus();
   });
-  [['#previewRegenerate','#regenerateAiPageBtn'], ['#previewRename','#editTemplateSettingsBtn'],
-    ['#previewTemplate','#chooseAnotherTemplateBtn']].forEach(([preview, original]) => {
+  [['#previewRegenerate', '#regenerateAiPageBtn'], ['#previewRename', '#editTemplateSettingsBtn'],
+    ['#previewTemplate', '#chooseAnotherTemplateBtn']].forEach(([preview, original]) => {
     $(preview).addEventListener('click', () => { $('#previewMore').open = false; $(original).click(); });
   });
   $('#previewContrast').addEventListener('click', () => {
@@ -5163,7 +5306,7 @@
   };
   $('#workspaceZoomIn').addEventListener('click', () => changeWorkspaceZoom(.1));
   $('#workspaceZoomOut').addEventListener('click', () => changeWorkspaceZoom(-.1));
-  [['#workspacePagesToggle','workspace-pages-open'],['#workspacePanelToggle','workspace-panel-open']].forEach(([id, name]) => {
+  [['#workspacePagesToggle', 'workspace-pages-open'], ['#workspacePanelToggle', 'workspace-panel-open']].forEach(([id, name]) => {
     $(id).addEventListener('click', () => {
       const open = $('#generatorFlow').classList.toggle(name);
       $(id).setAttribute('aria-expanded', String(open));
@@ -5184,7 +5327,7 @@
     onClear: () => { resetAiElementReview(); updateAiScopeControls(); if (isAiGeneratedProject()) syncPrototypeInteractionPanel(null); },
     onSelect: target => { if (isAiGeneratedProject()) { showAiElementTarget(target); syncPrototypeInteractionPanel(target.element); } },
     onKeyDown: event => {
-      if (!(event.ctrlKey || event.metaKey) || !['z','y'].includes(event.key.toLowerCase())) return false;
+      if (!(event.ctrlKey || event.metaKey) || !['z', 'y'].includes(event.key.toLowerCase())) return false;
       editorHistoryShortcut(event, true); return true;
     },
   });

@@ -1,4 +1,5 @@
 <?php
+// Mengelola pembayaran QRIS melalui Midtrans.
 
 namespace App\Support;
 
@@ -10,6 +11,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 final class MidtransQrisPayments
 {
+    // Menyiapkan dependensi yang diperlukan.
     public function __construct(private MidtransCoreApi $api) {}
 
     public function enabled(): bool
@@ -34,6 +36,7 @@ final class MidtransQrisPayments
         return $order;
     }
 
+    // Membuat data baru setelah validasi.
     public function create(string $userId, array $data): object
     {
         abort_unless($this->enabled(), 404);
@@ -83,7 +86,8 @@ final class MidtransQrisPayments
             $payload = $this->api->charge($order->reference, $order->billing_name, $order->billing_email);
             $this->validatePayload($order, $payload);
             $qr = $this->api->qrUrl($payload);
-            if ($qr) DB::table('midtrans_qris_orders')->where('reference', $order->reference)->update(['qr_url' => $qr, 'updated_at' => now()]);
+            if ($qr) DB::table('midtrans_qris_orders')->where('reference', $order->reference)->update(['qr_url' => $qr,
+                'updated_at' => now()]);
             // Activation is reserved for an authenticated Get Status response.
         } catch (RuntimeException) {
             // Do not create another charge when the provider may have received it.
@@ -102,6 +106,7 @@ final class MidtransQrisPayments
         return $this->owned($reference, $userId);
     }
 
+    // Membatalkan perubahan yang masih dapat dibatalkan.
     public function cancel(string $reference, string $userId): object
     {
         $order = $this->refresh($reference, $userId);
@@ -110,6 +115,7 @@ final class MidtransQrisPayments
         return $this->refresh($reference, $userId);
     }
 
+    // Memvalidasi data sebelum diproses.
     private function validatePayload(object $order, array $payload): void
     {
         $amount = (string) ($payload['gross_amount'] ?? '');

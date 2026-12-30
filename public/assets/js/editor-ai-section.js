@@ -1,9 +1,10 @@
+// Mengelola pratinjau perubahan section dengan AI.
 /* Scoped section proposals. No proposal modifies the live canvas before confirmation. */
 (function (global) {
   'use strict';
-  const tags = new Set(['section','article','header','nav','footer','aside','div','ul','ol','li','h1','h2','h3','h4','h5','h6','p','span','strong','b','em','small','a','button','label','figure','figcaption','img']);
-  const textTags = new Set(['li','h1','h2','h3','h4','h5','h6','p','span','strong','b','em','small','a','button','label','figcaption','div']);
-  const styles = new Set(['color','background-color','font-family','font-size','font-weight','line-height','letter-spacing','width','height','border-color','border-width','border-style','border-radius','display','flex-direction','flex-wrap','align-items','justify-content','gap','padding','order','grid-template-columns']);
+  const tags = new Set(['section', 'article', 'header', 'nav', 'footer', 'aside', 'div', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'span', 'strong', 'b', 'em', 'small', 'a', 'button', 'label', 'figure', 'figcaption', 'img']);
+  const textTags = new Set(['li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'span', 'strong', 'b', 'em', 'small', 'a', 'button', 'label', 'figcaption', 'div']);
+  const styles = new Set(['color', 'background-color', 'font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'width', 'height', 'border-color', 'border-width', 'border-style', 'border-radius', 'display', 'flex-direction', 'flex-wrap', 'align-items', 'justify-content', 'gap', 'padding', 'order', 'grid-template-columns']);
   function targets(body, path, id, namespace, singleIndex) {
     const root = UIGAiElement.atPath(body, path);
     if (!root) throw Error('Section tidak ditemukan.');
@@ -45,7 +46,7 @@
       if (op.type === 'text' && op.property === '' && target.textEditable && op.value.length <= 1000 && !/[<>\x00-\x08\x0b\x0c\x0e-\x1f]/.test(op.value))
         target.el.textContent = op.value;
       else if (op.type === 'style' && styles.has(op.property) && !/[;{}<>]|url\s*\(|var\s*\(|!important/i.test(op.value))
-        target.el.style.setProperty(op.property, op.value);
+        UIGAiElement.applyStyle(target.el, op.property, op.value);
       else if (op.type === 'move' && op.property === '' && section.complete && target.parent
           && op.target !== op.value && section.map.get(op.value)?.parent === target.parent)
         section.map.get(op.value).el.before(target.el);
@@ -54,6 +55,7 @@
     if (patch.operations.some(op => op.type === 'move'))
       for (const [id, target] of section.map) target.el.setAttribute('data-uig-editor-id', id);
   }
+  // Menerapkan perubahan yang sudah divalidasi.
   function apply(html, path, tag, id, namespace, singleIndex, patch) {
     const body = UIGAiElement.parse(html), section = targets(body, path, id, namespace, singleIndex);
     if (section.root.tagName.toLowerCase() !== tag) throw Error('Section telah berubah.');
@@ -61,6 +63,7 @@
     applyOperations(section, patch);
     return html.slice(0, start) + section.root.outerHTML + html.slice(end);
   }
+  // Menyiapkan pratinjau perubahan desain.
   function preview(html, path, id, namespace, singleIndex, patch, liveRoot) {
     const section = targets(UIGAiElement.parse(html), path, id, namespace, singleIndex);
     const live = new Map([...(liveRoot?.querySelectorAll('[data-uig-editor-id]') || [])]
@@ -71,7 +74,7 @@
       const el = live.get(key);
       if (!el) continue;
       const computed = el.ownerDocument.defaultView.getComputedStyle(el);
-      for (const property of ['color','background-color','font-family','font-size','font-weight','line-height','letter-spacing','display','flex-direction','flex-wrap','align-items','justify-content','gap','padding','border-radius','text-align','grid-template-columns']) {
+      for (const property of ['color', 'background-color', 'font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'display', 'flex-direction', 'flex-wrap', 'align-items', 'justify-content', 'gap', 'padding', 'border-radius', 'text-align', 'grid-template-columns']) {
         const value = computed.getPropertyValue(property);
         if (value && value.length < 180 && !/[;{}<>]|url\s*\(|var\s*\(/i.test(value)) target.el.style.setProperty(property, value);
       }

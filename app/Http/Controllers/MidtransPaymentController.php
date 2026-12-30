@@ -1,4 +1,5 @@
 <?php
+// Menangani pembayaran QRIS melalui Midtrans.
 
 namespace App\Http\Controllers;
 
@@ -45,6 +46,7 @@ final class MidtransPaymentController
         return response()->json(['received' => true]);
     }
 
+    // Memvalidasi dan menyimpan data baru.
     public function store(Request $request, MidtransQrisPayments $payments)
     {
         abort_unless($payments->enabled(), 404);
@@ -57,6 +59,7 @@ final class MidtransPaymentController
         return redirect()->route('subscription.midtrans.show', ['reference' => $order->reference], 303);
     }
 
+    // Mengambil data yang dipilih pengguna.
     public function show(Request $request, string $reference, MidtransQrisPayments $payments, SimulatedSubscriptions $subscriptions)
     {
         abort_unless($payments->enabled(), 404);
@@ -68,7 +71,9 @@ final class MidtransPaymentController
         $order->provider = null;
         $order->duration_days = config('plans.pro.duration_days');
         return response()->view('subscription-payment', [
-            'order' => $order, 'methods' => SimulatedPayments::METHODS, 'providers' => SimulatedPayments::PROVIDERS,
+            'order' => $order,
+            'methods' => SimulatedPayments::METHODS,
+            'providers' => SimulatedPayments::PROVIDERS,
             'statuses' => SimulatedPayments::STATUSES, 'subscription' => $subscription,
             'hasActiveSubscription' => $subscriptions->current($userId) !== null, 'isMidtrans' => true,
         ])->header('Cache-Control', 'private, no-store');
@@ -93,6 +98,7 @@ final class MidtransPaymentController
             : redirect()->to($url);
     }
 
+    // Membatalkan perubahan yang masih dapat dibatalkan.
     public function cancel(Request $request, string $reference, MidtransQrisPayments $payments)
     {
         abort_unless($payments->enabled(), 404);

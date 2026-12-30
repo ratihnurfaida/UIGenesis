@@ -1,4 +1,5 @@
 <?php
+// Mengelola gambar Openverse dan aset lokal.
 
 namespace App\Services;
 
@@ -12,6 +13,7 @@ final class OpenverseImages
     private array $metrics = ['openverse' => 0, 'local' => 0, 'unresolved' => 0, 'not_needed' => 0];
     private OpenverseClient $client;
 
+    // Menyiapkan dependensi yang diperlukan.
     public function __construct(?OpenverseClient $client = null)
     {
         $this->client = $client ?? new OpenverseClient();
@@ -23,7 +25,8 @@ final class OpenverseImages
     /** Resolve a locally owned image first, then search, then configured local assets. */
     public function resolve(array $context, string $user, ?string $existing = null): ?array
     {
-        if (!self::wantsImage($context)) { $this->metrics['not_needed']++; return null; }
+        if (!self::wantsImage($context)) { $this->metrics['not_needed']++;
+        return null; }
         if ($existing && ($owned = $this->owned($existing, $user))) {
             $this->metrics[$owned['source']] = ($this->metrics[$owned['source']] ?? 0) + 1;
             return $owned;
@@ -173,7 +176,7 @@ final class OpenverseImages
         }
         $prompt = preg_replace('/[^a-zA-Z0-9\s-]/', ' ', (string) ($context['prompt'] ?? ''));
         $words = preg_split('/\s+/', strtolower(trim($prompt)), -1, PREG_SPLIT_NO_EMPTY);
-        $stop = ['a','an','the','of','in','on','with','and','for','to','high','quality','beautiful','professional','image','photo','photograph','photography','wide','angle','no','text','logo','logos','realistic','detailed','lighting','style','cinematic','showing','featuring','clean','modern','editorial','hero','scene','matching','app','category','soft','natural','uncluttered','composition','visual','none'];
+        $stop = ['a', 'an', 'the', 'of', 'in', 'on', 'with', 'and', 'for', 'to', 'high', 'quality', 'beautiful', 'professional', 'image', 'photo', 'photograph', 'photography', 'wide', 'angle', 'no', 'text', 'logo', 'logos', 'realistic', 'detailed', 'lighting', 'style', 'cinematic', 'showing', 'featuring', 'clean', 'modern', 'editorial', 'hero', 'scene', 'matching', 'app', 'category', 'soft', 'natural', 'uncluttered', 'composition', 'visual', 'none'];
         $words = array_values(array_unique(array_filter($words ?: [], static fn ($word) => strlen($word) > 2 && !in_array($word, $stop, true))));
         if ($words && $words !== ['none']) return implode(' ', array_slice($words, 0, 5));
         return match ($context['category'] ?? '') {
@@ -193,12 +196,14 @@ final class OpenverseImages
                 || ($item['mature'] ?? null) !== false || !empty($item['unstable__sensitivity'])
                 || !self::httpsUrl($item['url'] ?? null) || !self::httpsUrl($item['foreign_landing_url'] ?? null)
                 || !self::relevant($query, $item)) continue;
-            $w = (int) ($item['width'] ?? 0); $h = (int) ($item['height'] ?? 0);
+            $w = (int) ($item['width'] ?? 0);
+            $h = (int) ($item['height'] ?? 0);
             if ($w < 640 || $h < 480 || $w * $h > 80_000_000) continue;
             $ratio = $w / $h;
             if (!self::matchesShape($ratio, $shape)) continue;
             $targetRatio = match ($shape) { 'wide' => 1.6, 'tall' => .75, default => 1.0 };
-            $results[] = ['item' => $item, 'score' => $rank + abs(log($ratio / $targetRatio)) * 3 - min($w * $h / 2_000_000, 2)];
+            $results[] = ['item' => $item,
+                'score' => $rank + abs(log($ratio / $targetRatio)) * 3 - min($w * $h / 2_000_000, 2)];
         }
         usort($results, static fn ($a, $b) => $a['score'] <=> $b['score']);
         return array_column($results, 'item');
@@ -228,6 +233,7 @@ final class OpenverseImages
         return false;
     }
 
+    // Memeriksa lisensi gambar yang diizinkan.
     public static function validLicense(array $item, string $license): bool
     {
         if (strtolower((string) ($item['license'] ?? '')) !== $license) return false;
@@ -237,6 +243,7 @@ final class OpenverseImages
             && is_string($item['creator'] ?? null) && trim($item['creator']) !== '';
     }
 
+    // Memvalidasi dan menyimpan data baru.
     private function store(array $item, string $user, string $shape): ?array
     {
         $owner = substr(hash('sha256', $user), 0, 16);
@@ -274,8 +281,9 @@ final class OpenverseImages
             $file = public_path($relative);
             File::ensureDirectoryExists(dirname($file));
             if (File::put($file, $image['bytes'], true) === false) return null;
-            $metadata = array_intersect_key($item, array_flip(['id','title','creator','creator_url','foreign_landing_url','url','license','license_version','license_url','provider','source','attribution']));
-            $metadata['width'] = $image['width']; $metadata['height'] = $image['height'];
+            $metadata = array_intersect_key($item, array_flip(['id', 'title', 'creator', 'creator_url', 'foreign_landing_url', 'url', 'license', 'license_version', 'license_url', 'provider', 'source', 'attribution']));
+            $metadata['width'] = $image['width'];
+            $metadata['height'] = $image['height'];
             $metaFile = storage_path('app/private/design-image-metadata/'.$owner.'/'.$id.'.json');
             File::ensureDirectoryExists(dirname($metaFile));
             if (File::put($metaFile, json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), true) === false) return null;
@@ -305,7 +313,9 @@ final class OpenverseImages
         }
         if (preg_match('~^generated-ai/'.preg_quote($owner, '~').'/[a-f0-9]{16}/page-[0-9]+\.jpg$~D', $path)
             || (preg_match('~^uploads/uigenesis/'.preg_quote($user, '~').'/[a-zA-Z0-9_-]+\.(?:jpg|jpeg|png|webp)$~D', $path))) {
-            return is_file(public_path($path)) ? ['url' => url($path), 'source' => 'project', 'metadata' => []] : null;
+            return is_file(public_path($path)) ? ['url' => url($path),
+                'source' => 'project',
+                'metadata' => []] : null;
         }
         return null;
     }

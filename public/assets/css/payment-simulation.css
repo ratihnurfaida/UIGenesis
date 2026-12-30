@@ -1,6 +1,8 @@
+/* Mengatur tampilan simulasi pembayaran. */
 .checkout-field select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--control-border); border-radius: 9px; background: var(--surface); color: var(--text-primary); font: inherit; }
 [data-provider-for][hidden] { display: none; }
 
+/* Tombol tindakan pembayaran */
 .payment-primary, .payment-secondary, .payment-danger, .payment-cancel {
   display: inline-flex;
   align-items: center;

@@ -1,3 +1,4 @@
+// Mengatur perpindahan elemen pada layout editor.
 /* Manual template layout tools. Preview UI is excluded from canvas serialization. */
 (function (global, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -59,7 +60,7 @@
     }
     return el;
   }
-  const resizeAllowed = (el,root) => !!resizeTarget(el,root);
+  const resizeAllowed = (el, root) => !!resizeTarget(el, root);
   function attach(root, options) {
     const doc = root.ownerDocument, win = doc.defaultView;
     const overlay = doc.createElement('div');
@@ -89,13 +90,13 @@
     label.style.cssText = 'position:absolute;display:none;pointer-events:none;background:#5146df;color:white;border-radius:5px;padding:4px 7px;font:12px sans-serif';
     const sectionActions=doc.createElement('div');
     sectionActions.style.cssText='position:absolute;display:none;gap:4px;pointer-events:auto;padding:3px;border-radius:7px;background:#fff;box-shadow:0 2px 8px #19154a30';
-    const sectionButtons=[['Pindah ke atas',false],['Pindah ke bawah',true]].map(([text,forward])=>{
+    const sectionButtons=[['Pindah ke atas', false], ['Pindah ke bawah', true]].map(([text, forward])=>{
       const button=doc.createElement('button');button.type='button';button.textContent=text;
       button.style.cssText='font:600 12px/1.3 sans-serif;color:#4035b3;background:#f1efff;border:1px solid #d5cffc;border-radius:5px;padding:5px 7px;cursor:pointer;touch-action:manipulation';
-      button.addEventListener('click',()=>{
+      button.addEventListener('click', ()=>{
         if (!selected || !options.enabled()) return;
         options.identify(selected);
-        if (reorderWithKeyboard(selected,forward)) options.commit(selected);
+        if (reorderWithKeyboard(selected, forward)) options.commit(selected);
         refresh();
       });
       sectionActions.append(button);return button;
@@ -105,42 +106,42 @@
     let selected = null, drag = null, raf = 0, scrollRaf=0, lastScrollTime=0;
     const rect = el => el.getBoundingClientRect();
     // Coordinates from an iframe are converted to the top preview viewport.
-    function toTop(view,x,y) {
+    function toTop(view, x, y) {
       for (let frame=view.frameElement;frame;frame=view.frameElement) {
         const r=rect(frame), sx=r.width/(frame.offsetWidth||r.width)||1, sy=r.height/(frame.offsetHeight||r.height)||1;
         x=r.left+(frame.clientLeft+x)*sx;y=r.top+(frame.clientTop+y)*sy;view=frame.ownerDocument.defaultView;
       }
-      return {x,y};
+      return {x, y};
     }
-    function fromTop(view,x,y) {
+    function fromTop(view, x, y) {
       const chain=[];
       for (let frame=view.frameElement;frame;frame=frame.ownerDocument.defaultView.frameElement) chain.push(frame);
       for (const frame of chain.reverse()) {
         const r=rect(frame), sx=r.width/(frame.offsetWidth||r.width)||1, sy=r.height/(frame.offsetHeight||r.height)||1;
         x=(x-r.left)/sx-frame.clientLeft;y=(y-r.top)/sy-frame.clientTop;
       }
-      return {x,y};
+      return {x, y};
     }
     function topRect(el) {
       const view=el.ownerDocument.defaultView, r=rect(el);
-      const a=toTop(view,r.left,r.top), b=toTop(view,r.right,r.bottom);
-      return {left:a.x,top:a.y,right:b.x,bottom:b.y};
+      const a=toTop(view, r.left, r.top), b=toTop(view, r.right, r.bottom);
+      return {left:a.x, top:a.y, right:b.x, bottom:b.y};
     }
-    function intersect(a,b) {
-      return {left:Math.max(a.left,b.left),top:Math.max(a.top,b.top),right:Math.min(a.right,b.right),bottom:Math.min(a.bottom,b.bottom)};
+    function intersect(a, b) {
+      return {left:Math.max(a.left, b.left), top:Math.max(a.top, b.top), right:Math.min(a.right, b.right), bottom:Math.min(a.bottom, b.bottom)};
     }
     function visibleBounds(el) {
       let bounds=topRect(el), node=el;
       while (node) {
         const view=node.ownerDocument.defaultView;
-        const a=toTop(view,0,0),b=toTop(view,view.innerWidth,view.innerHeight);
-        bounds=intersect(bounds,{left:a.x,top:a.y,right:b.x,bottom:b.y});
+        const a=toTop(view, 0, 0), b=toTop(view, view.innerWidth, view.innerHeight);
+        bounds=intersect(bounds, {left:a.x, top:a.y, right:b.x, bottom:b.y});
         for (let p=node.parentElement;p;p=p.parentElement) {
           const style=view.getComputedStyle(p);
-          if (/(auto|scroll|hidden|clip)/.test(style.overflowY)) bounds=intersect(bounds,topRect(p));
+          if (/(auto|scroll|hidden|clip)/.test(style.overflowY)) bounds=intersect(bounds, topRect(p));
         }
         node=view.frameElement;
-        if (node) bounds=intersect(bounds,topRect(node));
+        if (node) bounds=intersect(bounds, topRect(node));
       }
       return bounds;
     }
@@ -175,10 +176,10 @@
     function portBounds(port) {
       const view=port.ownerDocument.defaultView;
       if (port===port.ownerDocument.scrollingElement) {
-        const a=toTop(view,0,0),b=toTop(view,view.innerWidth,view.innerHeight);
-        return intersect({left:a.x,top:a.y,right:b.x,bottom:b.y},previewBounds());
+        const a=toTop(view, 0, 0), b=toTop(view, view.innerWidth, view.innerHeight);
+        return intersect({left:a.x, top:a.y, right:b.x, bottom:b.y}, previewBounds());
       }
-      return intersect(visibleBounds(port),previewBounds());
+      return intersect(visibleBounds(port), previewBounds());
     }
     function stopAutoScroll() {
       if (scrollRaf) win.cancelAnimationFrame(scrollRaf);
@@ -187,29 +188,29 @@
     function autoScroll(time) {
       scrollRaf=0;
       if (!drag || drag.mode!=='move' || !drag.active) { lastScrollTime=0;return; }
-      const dt=lastScrollTime?Math.min(32,time-lastScrollTime):16;lastScrollTime=time;
+      const dt=lastScrollTime?Math.min(32, time-lastScrollTime):16;lastScrollTime=time;
       const pointer=drag.pointer;
       const ports=scrollPorts();
       let scrolled=false;
       for (const port of ports) {
-        const bounds=portBounds(port),height=bounds.bottom-bounds.top;
+        const bounds=portBounds(port), height=bounds.bottom-bounds.top;
         if (height<20 || pointer.x<bounds.left || pointer.x>bounds.right
           || pointer.y<bounds.top-16 || pointer.y>bounds.bottom+16) continue;
-        const edge=Math.min(72,height*.22);
-        const up=clamp((bounds.top+edge-pointer.y)/edge,0,1);
-        const down=clamp((pointer.y-(bounds.bottom-edge))/edge,0,1);
+        const edge=Math.min(72, height*.22);
+        const up=clamp((bounds.top+edge-pointer.y)/edge, 0, 1);
+        const down=clamp((pointer.y-(bounds.bottom-edge))/edge, 0, 1);
         const strength=down-up;
         if (!strength) continue;
         const view=port.ownerDocument.defaultView;
-        const a=toTop(view,0,0),b=toTop(view,0,100),scale=(b.y-a.y)/100||1;
+        const a=toTop(view, 0, 0), b=toTop(view, 0, 100), scale=(b.y-a.y)/100||1;
         const delta=Math.sign(strength)*(2+16*Math.abs(strength)**2)*(dt/16)/scale;
         const before=port.scrollTop;
-        port.scrollTo({top:before+delta,left:port.scrollLeft,behavior:'instant'});
+        port.scrollTo({top:before+delta, left:port.scrollLeft, behavior:'instant'});
         if (port.scrollTop!==before) {
           scrolled=true;
-          const local=fromTop(win,pointer.x,pointer.y);
+          const local=fromTop(win, pointer.x, pointer.y);
           drag.rect=rect(drag.el);
-          showPlan(drag,local.x,local.y);refresh();
+          showPlan(drag, local.x, local.y);refresh();
           break;
         }
       }
@@ -221,32 +222,32 @@
       else lastScrollTime=0;
     }
     function place(node, r) {
-      Object.assign(node.style, {left:r.left+'px',top:r.top+'px',width:Math.max(0,r.width)+'px',height:Math.max(0,r.height)+'px'});
+      Object.assign(node.style, {left:r.left+'px', top:r.top+'px', width:Math.max(0, r.width)+'px', height:Math.max(0, r.height)+'px'});
     }
     function refresh() {
       if (!selected?.isConnected || !options.enabled()) { overlay.style.display='none'; return; }
       if (!overlay.isConnected) doc.body.append(overlay);
       const r = rect(selected);
-      overlay.style.display='block'; place(box,r);
-      const bounds=previewBounds(), a=fromTop(win,bounds.left,bounds.top), b=fromTop(win,bounds.right,bounds.bottom);
+      overlay.style.display='block'; place(box, r);
+      const bounds=previewBounds(), a=fromTop(win, bounds.left, bounds.top), b=fromTop(win, bounds.right, bounds.bottom);
       move.style.top=Math.max(0, a.y-r.top)+'px';
       move.style.left=Math.max(0, a.x-r.left)+'px';
       resize.style.right=Math.max(0, r.right-b.x)+'px';
       resize.style.bottom=Math.max(0, r.bottom-b.y)+'px';
-      resize.style.display = resizeAllowed(selected,root) ? 'grid' : 'none';
+      resize.style.display = resizeAllowed(selected, root) ? 'grid' : 'none';
       move.style.display=kind(selected) && !managed(selected) ? 'grid' : 'none';
       const section=kind(selected)==='section' && !managed(selected);
       const siblings=section?[...selected.parentElement.children].filter(el=>kind(el)==='section'):[];
       const index=siblings.indexOf(selected);
-      const up=section && siblings.slice(0,index).some(el=>canPlace(selected,el,root));
-      const down=section && siblings.slice(index+1).some(el=>canPlace(selected,el,root));
+      const up=section && siblings.slice(0, index).some(el=>canPlace(selected, el, root));
+      const down=section && siblings.slice(index+1).some(el=>canPlace(selected, el, root));
       const visible=r.bottom>a.y && r.top<b.y && r.right>a.x && r.left<b.x;
       sectionActions.style.display=section && (up||down) && visible && !drag?'flex':'none';
       if (sectionActions.style.display==='flex') {
         sectionButtons[0].disabled=!up;sectionButtons[1].disabled=!down;
         sectionButtons.forEach(button=>{button.style.opacity=button.disabled?'.45':'1';});
-        sectionActions.style.left=Math.max(a.x,r.left)+30+'px';
-        sectionActions.style.top=Math.max(a.y,r.top)+3+'px';
+        sectionActions.style.left=Math.max(a.x, r.left)+30+'px';
+        sectionActions.style.top=Math.max(a.y, r.top)+3+'px';
       }
     }
     function schedule() { if (!raf) raf=win.requestAnimationFrame(()=>{raf=0;refresh();}); }
@@ -262,10 +263,10 @@
       const existing=el.style.translate;
       if (!existing && win.getComputedStyle(el).translate !== 'none') return null;
       if (existing && existing !== 'none' && !/^-?[\d.]+px(?:\s+-?[\d.]+px)?$/.test(existing)) return null;
-      const nums=(existing||'').match(/-?[\d.]+(?=px)/g)?.map(Number)||[0,0];
-      const minX=Math.min(0,p.left-r.left), maxX=Math.max(0,p.right-r.right);
-      const minY=Math.min(0,p.top-r.top), maxY=Math.max(0,p.bottom-r.bottom);
-      let x=clamp(dx,minX,maxX), y=clamp(dy,minY,maxY);
+      const nums=(existing||'').match(/-?[\d.]+(?=px)/g)?.map(Number)||[0, 0];
+      const minX=Math.min(0, p.left-r.left), maxX=Math.max(0, p.right-r.right);
+      const minY=Math.min(0, p.top-r.top), maxY=Math.max(0, p.bottom-r.bottom);
+      let x=clamp(dx, minX, maxX), y=clamp(dy, minY, maxY);
       const centerX=r.left+r.width/2, centerY=r.top+r.height/2;
       const candidatesX=[p.left+p.width/2], candidatesY=[p.top+p.height/2];
       for (const sibling of parent.children) {
@@ -281,15 +282,15 @@
           const shift=candidate-center, distance=Math.abs(shift-value);
           if (distance<best && shift>=min && shift<=max) { best=distance;delta=shift;line=candidate; }
         }
-        return {delta,line};
+        return {delta, line};
       }
-      const sx=snap(x,centerX,candidatesX,minX,maxX), sy=snap(y,centerY,candidatesY,minY,maxY);
+      const sx=snap(x, centerX, candidatesX, minX, maxX), sy=snap(y, centerY, candidatesY, minY, maxY);
       x=sx.delta; y=sy.delta;
       const scaleX=r.width/(el.offsetWidth||r.width)||1, scaleY=r.height/(el.offsetHeight||r.height)||1;
-      return {x,y,guideX:sx.line,guideY:sy.line,value:(nums[0]+x/scaleX)+'px '+((nums[1]||0)+y/scaleY)+'px'};
+      return {x, y, guideX:sx.line, guideY:sy.line, value:(nums[0]+x/scaleX)+'px '+((nums[1]||0)+y/scaleY)+'px'};
     }
     function planResize(el, dx) {
-      const target=resizeTarget(el,root);
+      const target=resizeTarget(el, root);
       if (!target) return null;
       const r=rect(target), p=rect(target.parentElement);
       const parentStyle=win.getComputedStyle(target.parentElement);
@@ -298,15 +299,15 @@
         && target.parentElement.children.length>1;
       const previousPercent=target.style.width.match(/^([\d.]+)%$/);
       const basis=grid ? (previousPercent ? r.width/(Number(previousPercent[1])/100) : r.width) : p.width;
-      const max=grid||row?Math.min(r.width,basis):p.width;
+      const max=grid||row?Math.min(r.width, basis):p.width;
       const scale=r.width/(target.offsetWidth||r.width)||1;
       // Bounds are measured in viewport pixels, including preview zoom.
-      const min=Math.min(80*scale,r.width*.75,max);
-      const width=clamp(r.width+dx,min,max);
+      const min=Math.min(80*scale, r.width*.75, max);
+      const width=clamp(r.width+dx, min, max);
       if (!p.width || !r.width) return null;
       const ratio=parentStyle && win.getComputedStyle(target).aspectRatio.match(/^([\d.]+)(?:\s*\/\s*([\d.]+))?$/);
-      return {target,width:(width/basis*100).toFixed(3)+'%',pixels:width,
-        ratio:ratio?Number(ratio[1])/Number(ratio[2]||1):r.width/Math.max(r.height,1)};
+      return {target, width:(width/basis*100).toFixed(3)+'%', pixels:width,
+        ratio:ratio?Number(ratio[1])/Number(ratio[2]||1):r.width/Math.max(r.height, 1)};
     }
     function applyLocal(el, plan) { if (!plan || (!plan.x && !plan.y)) return false; el.style.translate=plan.value; return true; }
     function applyResize(el, plan) {
@@ -323,67 +324,67 @@
       }
       return true;
     }
-    function destination(x,y,el) {
-      const stack=doc.elementsFromPoint(x,y).filter(n=>!n.closest(ui));
+    function destination(x, y, el) {
+      const stack=doc.elementsFromPoint(x, y).filter(n=>!n.closest(ui));
       let incompatible=false;
       for (const n of stack) {
         for (let target=n;target && target!==root;target=target.parentElement) {
-          if (canPlace(el,target,root)) {
+          if (canPlace(el, target, root)) {
             const r=rect(target), parent=target.parentElement, layout=win.getComputedStyle(parent);
             const horizontal=(layout.display.includes('flex') && layout.flexDirection.startsWith('row'))
               || (layout.display.includes('grid') && [...parent.children].some(sibling => {
                 if (sibling===target || sibling===el || sibling.matches(ui)) return false;
-                const s=rect(sibling); return Math.abs(s.top-r.top)<Math.min(12,r.height/3) && Math.abs(s.left-r.left)>12;
+                const s=rect(sibling); return Math.abs(s.top-r.top)<Math.min(12, r.height/3) && Math.abs(s.left-r.left)>12;
               }));
             const before=horizontal ? x<r.left+r.width/2 : y<r.top+r.height/2;
-            return {target,before,horizontal,r};
+            return {target, before, horizontal, r};
           }
           if (kind(target) && target!==el && !target.contains(el) && !el.contains(target)) incompatible=true;
         }
       }
       return incompatible ? {invalid:true} : null;
     }
-    function showPlan(d,x,y) {
+    function showPlan(d, x, y) {
       clearMarks();
-      const dx=x-d.x,dy=y-d.y;
+      const dx=x-d.x, dy=y-d.y;
       if (d.mode==='resize') {
-        d.plan=planResize(d.el,dx); d.destination=null;
+        d.plan=planResize(d.el, dx); d.destination=null;
         if (d.plan) { const r=rect(d.plan.target), width=d.plan.pixels;
-          place(indicator,{left:r.left,top:r.top,width,height:width/d.plan.ratio}); indicator.style.display='block'; }
+          place(indicator, {left:r.left, top:r.top, width, height:width/d.plan.ratio}); indicator.style.display='block'; }
         return;
       }
-      d.destination=destination(x,y,d.el);
+      d.destination=destination(x, y, d.el);
       if (d.destination && !d.destination.invalid) {
-        const {r,before,horizontal}=d.destination;
-        place(guide,horizontal ? {left:before?r.left:r.right,top:r.top,width:3,height:r.height}
-          : {left:r.left,top:before?r.top:r.bottom,width:r.width,height:3});
+        const {r, before, horizontal}=d.destination;
+        place(guide, horizontal ? {left:before?r.left:r.right, top:r.top, width:3, height:r.height}
+          : {left:r.left, top:before?r.top:r.bottom, width:r.width, height:3});
         guide.style.display='block'; d.plan=null;
       } else {
-        d.plan=planLocal(d.el,dx,dy);
+        d.plan=planLocal(d.el, dx, dy);
         const r=d.rect, p=d.el.parentElement && rect(d.el.parentElement);
         const valid=!d.destination?.invalid && d.plan && x>=p.left && x<=p.right && y>=p.top && y<=p.bottom;
-        place(indicator,{left:r.left+(d.plan?.x||0),top:r.top+(d.plan?.y||0),width:r.width,height:r.height});
+        place(indicator, {left:r.left+(d.plan?.x||0), top:r.top+(d.plan?.y||0), width:r.width, height:r.height});
         indicator.style.borderColor=valid?'#6558ed':'#c83250'; indicator.style.display='block';
         label.textContent=valid?'Posisi lokal':'Lokasi tidak valid';
-        Object.assign(label.style,{left:clamp(x+12,0,Math.max(0,win.innerWidth-130))+'px',top:Math.max(0,y-26)+'px',display:'block'});
+        Object.assign(label.style, {left:clamp(x+12, 0, Math.max(0, win.innerWidth-130))+'px', top:Math.max(0, y-26)+'px', display:'block'});
         if (valid && d.plan) {
           const p=rect(d.el.parentElement);
           if (d.plan.guideX!==null) {
-            place(alignmentX,{left:d.plan.guideX,top:p.top,width:2,height:p.height});alignmentX.style.display='block';
+            place(alignmentX, {left:d.plan.guideX, top:p.top, width:2, height:p.height});alignmentX.style.display='block';
           }
           if (d.plan.guideY!==null) {
-            place(alignmentY,{left:p.left,top:d.plan.guideY,width:p.width,height:2});alignmentY.style.display='block';
+            place(alignmentY, {left:p.left, top:d.plan.guideY, width:p.width, height:2});alignmentY.style.display='block';
           }
         }
         if (!valid) d.plan=null;
       }
     }
-    function start(e,mode,element=selected) {
+    function start(e, mode, element=selected) {
       if (!element || managed(element) || !options.enabled() || e.button!==0 || drag) return;
       e.preventDefault();e.stopPropagation();options.identify(element);
       selected=element; options.select?.(element);
-      drag={el:element,mode,id:e.pointerId,pointerType:e.pointerType,x:e.clientX,y:e.clientY,rect:rect(element),plan:null,destination:null,
-        pointer:toTop(win,e.clientX,e.clientY),active:false};
+      drag={el:element, mode, id:e.pointerId, pointerType:e.pointerType, x:e.clientX, y:e.clientY, rect:rect(element), plan:null, destination:null,
+        pointer:toTop(win, e.clientX, e.clientY), active:false};
       // A card's pointerdown bubbles to the canvas root. Capturing on the
       // root retargets pointerup/click to the body and replaces the card
       // selection. Keep capture on the card or the actual handle instead.
@@ -393,34 +394,34 @@
     function motion(e) {
       if (!drag || drag.id!==e.pointerId) return;
       e.preventDefault();
-      if (Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<(drag.pointerType==='touch'?8:4) && !drag.plan && !drag.destination) return;
-      drag.pointer=toTop(win,e.clientX,e.clientY);drag.active=true;
+      if (Math.hypot(e.clientX-drag.x, e.clientY-drag.y)<(drag.pointerType==='touch'?8:4) && !drag.plan && !drag.destination) return;
+      drag.pointer=toTop(win, e.clientX, e.clientY);drag.active=true;
       if (drag.mode==='move' && !scrollRaf) scrollRaf=win.requestAnimationFrame(autoScroll);
-      showPlan(drag,e.clientX,e.clientY);
+      showPlan(drag, e.clientX, e.clientY);
     }
-    function finish(e,cancel) {
+    function finish(e, cancel) {
       if (!drag || drag.id!==e.pointerId) return;
       stopAutoScroll();
       const d=drag;drag=null;clearMarks();
       if (!cancel) {
         let changed=false;
-        if (d.mode==='resize') changed=applyResize(d.el,d.plan);
+        if (d.mode==='resize') changed=applyResize(d.el, d.plan);
         else if (d.destination && !d.destination.invalid) {
-          const {target,before}=d.destination;
-          if (canPlace(d.el,target,root)) { target.parentElement.insertBefore(d.el,before?target:target.nextSibling); changed=true; }
-        } else if (!d.destination?.invalid) changed=applyLocal(d.el,d.plan);
+          const {target, before}=d.destination;
+          if (canPlace(d.el, target, root)) { target.parentElement.insertBefore(d.el, before?target:target.nextSibling); changed=true; }
+        } else if (!d.destination?.invalid) changed=applyLocal(d.el, d.plan);
         if (changed) options.commit(d.el);
       }
       refresh();
     }
-    function reorderWithKeyboard(el,forward) {
+    function reorderWithKeyboard(el, forward) {
       const candidates=[...root.querySelectorAll(cards+','+sections+','+items+',.mk-img')].filter(node=>kind(node)===kind(el));
       const index=candidates.indexOf(el);
       if (index<0) return false;
-      const ordered=forward?candidates.slice(index+1):candidates.slice(0,index).reverse();
-      const target=ordered.find(node=>canPlace(el,node,root));
+      const ordered=forward?candidates.slice(index+1):candidates.slice(0, index).reverse();
+      const target=ordered.find(node=>canPlace(el, node, root));
       if (!target) return false;
-      target.parentElement.insertBefore(el,forward?target.nextSibling:target);
+      target.parentElement.insertBefore(el, forward?target.nextSibling:target);
       return true;
     }
     const directStart=e=>{
@@ -428,47 +429,47 @@
       if (e.pointerType==='touch') return;
       const target=e.target;
       if (target.closest(ui+',input,textarea,select,button,a,[contenteditable=true]') || kind(target)!=='card') return;
-      start(e,'move',target);
+      start(e, 'move', target);
     };
-    root.addEventListener('pointerdown',directStart);
-    doc.addEventListener('pointermove',motion,true);
-    doc.addEventListener('pointerup',e=>finish(e,false),true);
-    doc.addEventListener('pointercancel',e=>finish(e,true),true);
-    doc.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag) finish({pointerId:drag.id},true);},true);
-    for (const [button,mode] of [[move,'move'],[resize,'resize']]) {
-      button.addEventListener('pointerdown',e=>start(e,mode));
-      button.addEventListener('lostpointercapture',e=>finish(e,true));
-      button.addEventListener('keydown',e=>{
-        if (e.key==='Escape' && drag) { finish({pointerId:drag.id},true);return; }
-        const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+    root.addEventListener('pointerdown', directStart);
+    doc.addEventListener('pointermove', motion, true);
+    doc.addEventListener('pointerup', e=>finish(e, false), true);
+    doc.addEventListener('pointercancel', e=>finish(e, true), true);
+    doc.addEventListener('keydown', e=>{if(e.key==='Escape'&&drag) finish({pointerId:drag.id}, true);}, true);
+    for (const [button, mode] of [[move, 'move'], [resize, 'resize']]) {
+      button.addEventListener('pointerdown', e=>start(e, mode));
+      button.addEventListener('lostpointercapture', e=>finish(e, true));
+      button.addEventListener('keydown', e=>{
+        if (e.key==='Escape' && drag) { finish({pointerId:drag.id}, true);return; }
+        const arrows={ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1]};
         if (!arrows[e.key] || !selected || !options.enabled()) return;
         e.preventDefault();e.stopPropagation();options.identify(selected);
-        const [x,y]=arrows[e.key], step=e.shiftKey?10:2;
-        const changed=mode==='resize' ? applyResize(selected,planResize(selected,(x||y)*step))
+        const [x, y]=arrows[e.key], step=e.shiftKey?10:2;
+        const changed=mode==='resize' ? applyResize(selected, planResize(selected, (x||y)*step))
           : e.shiftKey ? reorderWithKeyboard(selected, x+y>0)
-          : applyLocal(selected,planLocal(selected,x*step,y*step));
+          : applyLocal(selected, planLocal(selected, x*step, y*step));
         if (changed) options.commit(selected);refresh();
       });
     }
     const views=[];for(let view=win;view;view=view.frameElement?.ownerDocument.defaultView) {
-      views.push(view);view.addEventListener('scroll',schedule,true);view.addEventListener('resize',schedule);
+      views.push(view);view.addEventListener('scroll', schedule, true);view.addEventListener('resize', schedule);
     }
     const parentListeners=[];
     for(const view of views.slice(1)) {
       const parentDoc=view.document;
       const parentMove=e=>{
         if(!drag || drag.id!==e.pointerId) return;
-        const top=toTop(view,e.clientX,e.clientY), local=fromTop(win,top.x,top.y);
-        motion({pointerId:e.pointerId,clientX:local.x,clientY:local.y,preventDefault:()=>e.preventDefault()});
+        const top=toTop(view, e.clientX, e.clientY), local=fromTop(win, top.x, top.y);
+        motion({pointerId:e.pointerId, clientX:local.x, clientY:local.y, preventDefault:()=>e.preventDefault()});
       };
-      const parentUp=e=>finish(e,false), parentCancel=e=>finish(e,true);
-      const parentKey=e=>{if(e.key==='Escape'&&drag)finish({pointerId:drag.id},true);};
-      parentDoc.addEventListener('pointermove',parentMove,true);parentDoc.addEventListener('pointerup',parentUp,true);
-      parentDoc.addEventListener('pointercancel',parentCancel,true);parentDoc.addEventListener('keydown',parentKey,true);
-      parentListeners.push(()=>{parentDoc.removeEventListener('pointermove',parentMove,true);parentDoc.removeEventListener('pointerup',parentUp,true);
-        parentDoc.removeEventListener('pointercancel',parentCancel,true);parentDoc.removeEventListener('keydown',parentKey,true);});
+      const parentUp=e=>finish(e, false), parentCancel=e=>finish(e, true);
+      const parentKey=e=>{if(e.key==='Escape'&&drag)finish({pointerId:drag.id}, true);};
+      parentDoc.addEventListener('pointermove', parentMove, true);parentDoc.addEventListener('pointerup', parentUp, true);
+      parentDoc.addEventListener('pointercancel', parentCancel, true);parentDoc.addEventListener('keydown', parentKey, true);
+      parentListeners.push(()=>{parentDoc.removeEventListener('pointermove', parentMove, true);parentDoc.removeEventListener('pointerup', parentUp, true);
+        parentDoc.removeEventListener('pointercancel', parentCancel, true);parentDoc.removeEventListener('keydown', parentKey, true);});
     }
-    return {select,refresh,destroy(){stopAutoScroll();overlay.remove();parentListeners.forEach(fn=>fn());for(const view of views){view.removeEventListener('scroll',schedule,true);view.removeEventListener('resize',schedule);}if(raf)win.cancelAnimationFrame(raf);}};
+    return {select, refresh, destroy(){stopAutoScroll();overlay.remove();parentListeners.forEach(fn=>fn());for(const view of views){view.removeEventListener('scroll', schedule, true);view.removeEventListener('resize', schedule);}if(raf)win.cancelAnimationFrame(raf);}};
   }
-  return {attach,kind,canPlace,resizeAllowed};
+  return {attach, kind, canPlace, resizeAllowed};
 });

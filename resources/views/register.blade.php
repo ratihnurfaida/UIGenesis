@@ -1,4 +1,4 @@
-<!doctype html>
+{{-- Menampilkan formulir pendaftaran pengguna. --}}<!doctype html>
 <html lang="id">
 <head>
   <meta charset="utf-8">

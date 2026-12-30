@@ -1,9 +1,10 @@
+// Menguji tampilan dan penggunaan template.
 const fs = require('node:fs');
 const path = require('node:path');
-const fixture = fs.readFileSync(path.join(__dirname,'template-image-regression.cjs'),'utf8');
-const prefix = fixture.slice(0,fixture.indexOf('  const keys ='))
-  .replace('docs/design-creation-refinement/template-image-regression/screenshots','docs/design-creation-refinement/template-background-fix/screenshots')
-  .replace('uig-image-audit-','uig-lantera-selection-');
+const fixture = fs.readFileSync(path.join(__dirname, 'template-image-regression.cjs'), 'utf8');
+const prefix = fixture.slice(0, fixture.indexOf('  const keys ='))
+  .replace('docs/design-creation-refinement/template-image-regression/screenshots', 'docs/design-creation-refinement/template-background-fix/screenshots')
+  .replace('uig-image-audit-', 'uig-lantera-selection-');
 const body = `
   await client.send('Page.navigate',{url:base+'/dashboard#generator'});
   await until(()=>client.eval("document.readyState==='complete' && !document.querySelector('#methodSection').hidden"),'dashboard');
@@ -69,4 +70,4 @@ const body = `
   await until(()=>client.eval("(async()=>{const read=()=>{const d=document.querySelector('#mockup iframe[data-bundled-template]')?.contentDocument;return d?.getElementById('uigenesis-template-palette') && d.defaultView.getComputedStyle(d.body).backgroundColor==='rgb(120, 180, 210)'};if(!read())return false;await new Promise(r=>setTimeout(r,800));return read()})()"),'restored background');
   console.log('LULUS: pemilihan latar mast, warna lokal, background global, autosave dan pemulihan draft simulasi.');
 `;
-new Function('require','__dirname',prefix+body+fixture.slice(fixture.indexOf('})().catch(')))(require,__dirname);
+new Function('require', '__dirname', prefix+body+fixture.slice(fixture.indexOf('})().catch(')))(require, __dirname);

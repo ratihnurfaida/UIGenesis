@@ -1,3 +1,4 @@
+// Mengelola penghapusan dan pemulihan elemen editor.
 /* Deletion rules for the manual template canvas. Never remove stored assets. */
 (function (root, factory) {
   const api = factory();
@@ -22,7 +23,7 @@
     const view = parent.ownerDocument.defaultView, style = view.getComputedStyle(parent);
     if (style.direction !== 'ltr') return null;
     const styles = children.map(el => view.getComputedStyle(el));
-    if (styles.some(s => !['static','relative'].includes(s.position) || s.left !== 'auto' || s.right !== 'auto'
+    if (styles.some(s => !['static', 'relative'].includes(s.position) || s.left !== 'auto' || s.right !== 'auto'
       || s.translate !== 'none' || s.order !== '0' || s.gridColumnStart !== 'auto' || s.gridColumnEnd !== 'auto'
       || s.gridRowStart !== 'auto' || s.gridRowEnd !== 'auto'
       || parseFloat(s.marginLeft) || parseFloat(s.marginRight))) return null;

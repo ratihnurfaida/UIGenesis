@@ -1,4 +1,5 @@
 <?php
+// Menguji pemilihan dan penerapan warna.
 // Installed only by the token-protected isolated browser router.
 use Illuminate\Support\Facades\Http;
 

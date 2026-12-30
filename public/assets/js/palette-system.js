@@ -1,3 +1,4 @@
+// Memeriksa dan menyarankan kombinasi warna palet.
 /* Palette checks and suggestions shared by the picker and editor. */
 (function (root, factory) {
   const api = factory();

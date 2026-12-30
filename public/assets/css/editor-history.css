@@ -1,3 +1,4 @@
+/* Mengatur tampilan riwayat pengeditan. */
 .editor-history-controls:not([hidden]) { display: inline-flex; gap: 4px; align-items: center; }
 .editor-history-controls[hidden] { display: none !important; }
 .editor-history-controls button {

@@ -1,4 +1,5 @@
 <?php
+// Memastikan sesi pengguna masih valid.
 
 namespace App\Http\Middleware;
 

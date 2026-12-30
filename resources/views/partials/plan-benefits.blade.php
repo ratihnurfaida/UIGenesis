@@ -1,4 +1,4 @@
-@php($policy = config('plans.'.$plan))
+{{-- Menampilkan manfaat paket langganan. --}}@php($policy = config('plans.'.$plan))
 <ul class="subscription-benefits">
   <li>{{ $policy['generations'] }} generate AI {{ $plan === 'pro' ? 'per periode' : 'per akun, tanpa reset' }}</li>
   <li>Maksimal {{ $policy['max_pages'] }} halaman per generate</li>

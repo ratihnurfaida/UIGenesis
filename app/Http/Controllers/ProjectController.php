@@ -1,4 +1,5 @@
 <?php
+// Mengelola penyimpanan dan penghapusan proyek.
 
 namespace App\Http\Controllers;
 
@@ -14,10 +15,14 @@ use Throwable;
 class ProjectController
 {
     private const CATEGORIES = [
-        'commerce' => 'E-commerce', 'productivity' => 'Produktivitas', 'education' => 'Edukasi', 'wellness' => 'Kesehatan & kebugaran',
+        'commerce' => 'E-commerce',
+        'productivity' => 'Produktivitas',
+        'education' => 'Edukasi',
+        'wellness' => 'Kesehatan & kebugaran',
         'food' => 'Kuliner', 'portfolio' => 'Portofolio', 'content' => 'Konten & komunitas',
     ];
 
+    // Memvalidasi dan menyimpan data baru.
     public function store(Request $request): JsonResponse
     {
         $payload = $this->validatedPayload($request);
@@ -28,6 +33,7 @@ class ProjectController
         return response()->json(['project' => $project, 'replayed' => $replayed], $replayed ? 200 : 201);
     }
 
+    // Memperbarui data setelah pemeriksaan akses.
     public function update(Request $request, string $project): JsonResponse
     {
         $payload = $this->validatedPayload($request);
@@ -38,6 +44,7 @@ class ProjectController
         return response()->json(['project' => $saved, 'replayed' => $replayed]);
     }
 
+    // Memeriksa identitas permintaan dan revision.
     private function saveEnvelope(Request $request): array
     {
         return $request->validate([
@@ -47,6 +54,7 @@ class ProjectController
         ]);
     }
 
+    // Menghapus data setelah pemeriksaan akses.
     public function destroy(Request $request, string $project): JsonResponse
     {
         $userId = $this->userId($request);
@@ -64,6 +72,7 @@ class ProjectController
         return response()->json(['ok' => true]);
     }
 
+    // Menghapus data milik pengguna yang memenuhi syarat.
     public function destroyAll(Request $request): JsonResponse
     {
         $userId = $this->userId($request);
@@ -100,6 +109,7 @@ class ProjectController
         return response()->json(['projects' => $imported]);
     }
 
+    // Memvalidasi data sebelum penyimpanan.
     private function validatedPayload(Request $request): array
     {
         $input = $request->validate([
@@ -146,6 +156,7 @@ class ProjectController
         return $input;
     }
 
+    // Menyimpan data beserta riwayatnya.
     private function persist(Request $request, array $payload, ?string $projectId, array $envelope): array
     {
         $userId = $this->userId($request);
@@ -211,7 +222,10 @@ class ProjectController
                     $fontId = $newFontId;
                     DB::table('fonts')->insert([
                         'id' => $fontId, 'name' => $payload['font'], 'css_family' => $payload['font'],
-                        'category' => 'sans-serif', 'is_active' => true, 'created_at' => $now, 'updated_at' => $now,
+                        'category' => 'sans-serif',
+                        'is_active' => true,
+                        'created_at' => $now,
+                        'updated_at' => $now,
                     ]);
                 }
             }
@@ -281,6 +295,7 @@ class ProjectController
         }, 3);
     }
 
+    // Menyelaraskan pilihan proyek yang tersimpan.
     private function syncProjectOptions(string $projectId, string $categoryId, string $categoryCode, array $app): void
     {
         $now = now();
@@ -319,12 +334,16 @@ class ProjectController
                     'sort_order' => $order, 'created_at' => $now, 'updated_at' => $now,
                 ]);
             }
-            if ($featureId) $featureIds[] = ['project_id' => $projectId, 'feature_option_id' => $featureId, 'created_at' => $now, 'updated_at' => $now];
+            if ($featureId) $featureIds[] = ['project_id' => $projectId,
+                'feature_option_id' => $featureId,
+                'created_at' => $now,
+                'updated_at' => $now];
         }
         DB::table('project_features')->where('project_id', $projectId)->delete();
         if ($featureIds) DB::table('project_features')->insertOrIgnore($featureIds);
     }
 
+    // Menyelaraskan palet dengan data proyek.
     private function syncPalette(string $projectId, string $userId, ?string $paletteId, string $styleId, array $colors, $now): string
     {
         if ($paletteId && !DB::table('palettes')->where('id', $paletteId)->where(function ($query) use ($userId) {
@@ -354,11 +373,18 @@ class ProjectController
             $paletteId = ReadableCode::nextId('palettes');
             DB::table('palettes')->insert([
                 'id' => $paletteId,
-                'user_id' => $userId, 'design_style_id' => $styleId, 'name' => 'Palet proyek', 'source' => 'custom',
+                'user_id' => $userId,
+                'design_style_id' => $styleId,
+                'name' => 'Palet proyek',
+                'source' => 'custom',
                 'created_at' => $now, 'updated_at' => $now,
             ]);
             $rows = [];
-            foreach ($colors as $role => $hex) $rows[] = ['palette_id' => $paletteId, 'role' => $role, 'hex_value' => strtoupper($hex), 'created_at' => $now, 'updated_at' => $now];
+            foreach ($colors as $role => $hex) $rows[] = ['palette_id' => $paletteId,
+                'role' => $role,
+                'hex_value' => strtoupper($hex),
+                'created_at' => $now,
+                'updated_at' => $now];
             DB::table('palette_colors')->insert($rows);
         } else {
             $ownsPalette = DB::table('palettes')->where('id', $paletteId)->where(function ($query) use ($userId): void {
@@ -391,7 +417,11 @@ class ProjectController
     {
         $type = in_array($legacy['type'] ?? null, ['landing', 'ecommerce', 'saas', 'portfolio', 'blog', 'dashboard'], true) ? $legacy['type'] : 'landing';
         $colors = is_array($legacy['colors'] ?? null) ? $legacy['colors'] : [];
-        $fallbacks = ['primary' => '#456B78', 'secondary' => '#A8C0BF', 'accent' => '#D28D6E', 'background' => '#F6F7F5', 'text' => '#29373A'];
+        $fallbacks = ['primary' => '#456B78',
+            'secondary' => '#A8C0BF',
+            'accent' => '#D28D6E',
+            'background' => '#F6F7F5',
+            'text' => '#29373A'];
         foreach ($fallbacks as $role => $fallback) if (!is_string($colors[$role] ?? null) || !preg_match('/^#[0-9A-Fa-f]{6}$/', $colors[$role])) $colors[$role] = $fallback;
         return [
             'name' => mb_substr((string) ($legacy['name'] ?? $legacy['brand'] ?? 'Proyek lama'), 0, 120),
@@ -408,6 +438,7 @@ class ProjectController
         ];
     }
 
+    // Mengambil identitas pengguna dari sesi.
     private function userId(Request $request): string
     {
         return (string) $request->session()->get('uig_user_id', '');

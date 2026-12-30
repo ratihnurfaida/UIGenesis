@@ -1,4 +1,5 @@
 <?php
+// Menangani pengaturan profil pengguna.
 
 namespace App\Http\Controllers;
 
@@ -9,6 +10,7 @@ use Illuminate\Validation\Rule;
 
 class ProfileController
 {
+    // Memperbarui data setelah pemeriksaan akses.
     public function update(Request $request): JsonResponse
     {
         $id = (string) $request->session()->get('uig_user_id', '');

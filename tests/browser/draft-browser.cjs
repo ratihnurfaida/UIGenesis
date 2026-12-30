@@ -1,3 +1,4 @@
+// Menguji penyimpanan dan pemulihan draft.
 // Chrome DevTools Protocol regression runner. Requires the isolated PHP server.
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -362,7 +363,7 @@ async function main() {
   await until(() => a.eval('document.querySelector("#draftSaveStatus").textContent.includes("tersimpan otomatis")'), 'replayed autosave and queued edit', 20000);
   const autosaveEvents=await a.eval('__autosaveRegression.events');
   assert.ok(autosaveEvents.every(e=>e.status===200), 'no false conflict on reopen');
-  assert.ok(autosaveEvents.some((e,i)=>i>0&&e.id===autosaveEvents[i-1].id), 'retry uses the same request id');
+  assert.ok(autosaveEvents.some((e, i)=>i>0&&e.id===autosaveEvents[i-1].id), 'retry uses the same request id');
   await a.eval('window.fetch=__autosaveRegression.original');
   // An equivalent legacy journal must not create a false conflict or be removed.
   const draftPath=autosaveEvents.at(-1).path;
@@ -444,7 +445,7 @@ async function main() {
   await until(() => a.eval('document.readyState==="complete" && Object.keys(localStorage).some(k=>k.startsWith("uig:draft:v2:")&&JSON.parse(localStorage.getItem(k)).conflict?.type==="recovery")'), 'divergent legacy recovery');
   assert.ok(await a.eval('!!localStorage.getItem("uig_draft_"+window.UIGENESIS_USER_ID)'), 'divergent legacy retained');
   const legacyRemote = await a.eval(`fetch('/user-drafts/${legacyFixture.id}',{headers:{Accept:'application/json'}}).then(r=>r.json()).then(d=>({revision:d.draft.revision,name:d.draft.payload.appBrief.name}))`);
-  assert.deepEqual(legacyRemote, {revision:legacyFixture.revision,name:'Server uji'}, 'legacy recovery cannot overwrite server');
+  assert.deepEqual(legacyRemote, {revision:legacyFixture.revision, name:'Server uji'}, 'legacy recovery cannot overwrite server');
   await a.send('Page.navigate', { url: url + '/dashboard#generator' });
   await until(() => a.eval('!document.querySelector("#methodSection").hidden'), 'storage failure start');
   await a.click('#methodSection [data-generation-mode="ai"]');

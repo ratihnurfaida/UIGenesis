@@ -1,3 +1,4 @@
+// Mengatur panel workspace pada layar kecil.
 /* Mobile controls for the existing editor. No design data is stored here. */
 (() => {
   const flow = document.querySelector('#generatorFlow');

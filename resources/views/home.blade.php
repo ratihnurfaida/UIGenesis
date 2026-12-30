@@ -1,4 +1,4 @@
-<!doctype html>
+{{-- Menampilkan halaman utama UIGenesis. --}}<!doctype html>
 <html lang="id">
 <head>
   <meta charset="utf-8">

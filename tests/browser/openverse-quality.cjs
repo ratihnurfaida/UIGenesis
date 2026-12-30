@@ -1,3 +1,4 @@
+// Menguji penggunaan gambar desain.
 // Offline visual fixture. All outputs stay in the caller's disposable directory.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -18,8 +19,8 @@ let chrome, ws;
 (async () => {
   const profile = path.join(scratch, 'chrome-' + process.pid + '-' + Date.now());
   chrome = spawn(process.env.DRAFT_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    ['--headless=new','--no-sandbox','--disable-gpu','--no-first-run','--disable-background-networking',
-      '--remote-debugging-port=0','--user-data-dir=' + profile,'about:blank'], { windowsHide: true, stdio: 'ignore' });
+    ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run', '--disable-background-networking',
+      '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
   const port = await until(() => fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(), 'Chrome');
   const targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
   ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl);
@@ -36,7 +37,7 @@ let chrome, ws;
   const ev = async expression => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
   await send('Page.enable'); await send('Network.enable');
   await send('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] });
-  for (const [label, width, height] of [['desktop',1440,900],['mobile',390,844]]) {
+  for (const [label, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844]]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     const navigation = await send('Page.navigate', { url: pathToFileURL(path.join(scratch, 'public/index.html')).href });
     if (navigation.errorText) throw Error('Navigation: ' + navigation.errorText);

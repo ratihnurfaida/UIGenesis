@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$InstanceDirectory)
+param([Parameter(Mandatory=$true)][string]$InstanceDirectory, [string]$ReviewSnapshot)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
 $dir = (Resolve-Path -LiteralPath $InstanceDirectory).Path
@@ -17,6 +17,7 @@ try {
     $credentials = [Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
     $env:DRAFT_TEST_DIR = $dir; $env:DRAFT_TEST_PASSWORD = $credentials.test
     $env:SECTION_TEST_SIMULATION = '1'; $env:DRAFT_SECTION_STORAGE = $suffix
+    if ($ReviewSnapshot) { $env:UIG_EDITOR_REVIEW_SNAPSHOT = (Resolve-Path -LiteralPath $ReviewSnapshot).Path }
     $env:DRAFT_BROWSER_TOKEN = [guid]::NewGuid().ToString('N')
     $env:DRAFT_BROWSER_USER = 'USR-BROWSER-'+[guid]::NewGuid().ToString('N').Substring(0,12)
     & ./scripts/manage-multiple-draft-test-instance.ps1 -Action start -InstanceDirectory $dir
@@ -35,7 +36,8 @@ try {
         '-S',"127.0.0.1:$port",'-t','public','tests/browser/draft-router.php'
     ) -RedirectStandardOutput (Join-Path $storage 'server.out.log') -RedirectStandardError (Join-Path $storage 'server.err.log')
     Start-Sleep -Seconds 2
-    & node tests/browser/ai-section-integration.cjs
+    if ($ReviewSnapshot) { & node tests/browser/ai-snapshot-review.cjs }
+    else { & node tests/browser/ai-section-integration.cjs }
     $result = $LASTEXITCODE
     if ($result -ne 0) {
         Get-Content (Join-Path $storage 'server.err.log') | Select-String 'Section test router:' | ForEach-Object { $_.Line }
@@ -48,7 +50,7 @@ try {
     }
     if ($started) { & ./scripts/manage-multiple-draft-test-instance.ps1 -Action stop -InstanceDirectory $dir }
     [Array]::Clear($bytes,0,$bytes.Length)
-    Remove-Item Env:DRAFT_TEST_DIR,Env:DRAFT_TEST_PASSWORD,Env:SECTION_TEST_SIMULATION,Env:DRAFT_SECTION_STORAGE,Env:DRAFT_BROWSER_TOKEN,Env:DRAFT_BROWSER_USER,Env:DRAFT_BROWSER_URL -ErrorAction SilentlyContinue
+    Remove-Item Env:DRAFT_TEST_DIR,Env:DRAFT_TEST_PASSWORD,Env:SECTION_TEST_SIMULATION,Env:DRAFT_SECTION_STORAGE,Env:DRAFT_BROWSER_TOKEN,Env:DRAFT_BROWSER_USER,Env:DRAFT_BROWSER_URL,Env:UIG_EDITOR_REVIEW_SNAPSHOT -ErrorAction SilentlyContinue
     $credentials = $null
     if (Test-Path -LiteralPath $storage) {
         $resolved = (Resolve-Path -LiteralPath $storage).Path

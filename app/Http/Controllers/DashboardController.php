@@ -1,4 +1,5 @@
 <?php
+// Menyiapkan data untuk dashboard pengguna.
 
 namespace App\Http\Controllers;
 
@@ -45,7 +46,11 @@ class DashboardController
                 $snapshot['font'] = $snapshot['font'] ?? 'Inter';
                 $snapshot['radius'] = $snapshot['radius'] ?? 'rounded';
                 $snapshot['mode'] = $snapshot['mode'] ?? 'light';
-                $snapshot['colors'] = $snapshot['colors'] ?? ['primary' => '#456B78', 'secondary' => '#A8C0BF', 'accent' => '#D28D6E', 'background' => '#F6F7F5', 'text' => '#29373A'];
+                $snapshot['colors'] = $snapshot['colors'] ?? ['primary' => '#456B78',
+                    'secondary' => '#A8C0BF',
+                    'accent' => '#D28D6E',
+                    'background' => '#F6F7F5',
+                    'text' => '#29373A'];
                 $snapshot['created'] = isset($snapshot['created']) ? (int) $snapshot['created'] : (strtotime($row->created_at) * 1000);
                 $snapshot['updated'] = strtotime($row->updated_at) * 1000;
                 return $snapshot;
@@ -65,7 +70,9 @@ class DashboardController
                 $draft = Drafts::format($row);
                 return [...(is_array($draft['payload']) ? $draft['payload'] : []),
                     'draft_id' => $draft['draft_id'], 'project_id' => $draft['project_id'],
-                    'revision' => $draft['revision'], 'created_at' => $draft['created_at'], 'updated_at' => $draft['updated_at']];
+                    'revision' => $draft['revision'],
+                    'created_at' => $draft['created_at'],
+                    'updated_at' => $draft['updated_at']];
             })
             ->values()
             ->all();
@@ -83,7 +90,9 @@ class DashboardController
             'simulatedSubscriptionSummary' => $subscriptions->summary($simulatedSubscription),
             'projects' => $projects,
             'drafts' => $drafts,
-            'stats' => ['palettes' => (int) ($stats->palettes ?? 0), 'mockups' => (int) ($stats->mockups ?? 0), 'exports' => (int) ($stats->exports ?? 0)],
+            'stats' => ['palettes' => (int) ($stats->palettes ?? 0),
+            'mockups' => (int) ($stats->mockups ?? 0),
+            'exports' => (int) ($stats->exports ?? 0)],
         ]);
     }
 }

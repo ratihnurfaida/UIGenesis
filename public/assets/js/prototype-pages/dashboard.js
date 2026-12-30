@@ -1,3 +1,4 @@
+// Menyusun halaman dashboard prototype.
 /* Prototype screen: Dashboard */
 window.UIGenesisPrototypePages = window.UIGenesisPrototypePages || {};
 window.UIGenesisPrototypePages.Dashboard = (state, ui) => {

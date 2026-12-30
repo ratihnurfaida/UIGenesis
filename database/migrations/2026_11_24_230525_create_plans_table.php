@@ -1,4 +1,5 @@
 <?php
+// Membuat tabel paket.
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
@@ -16,9 +17,9 @@ return new class extends Migration
             $table->string('code', 30)->unique();
             $table->string('name', 80);
             $table->decimal('price', 10, 2);
-            $table->unsignedInteger('quota_limit')->nullable(); 
+            $table->unsignedInteger('quota_limit')->nullable();
             $table->enum('quota_period', ['lifetime', 'monthly', 'unlimited']);
-            $table->boolean('is_active')->default(true);  
+            $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
     }

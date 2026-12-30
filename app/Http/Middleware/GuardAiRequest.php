@@ -1,4 +1,5 @@
 <?php
+// Memeriksa izin dan batas permintaan AI.
 
 namespace App\Http\Middleware;
 

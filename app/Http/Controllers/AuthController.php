@@ -1,4 +1,5 @@
 <?php
+// Menangani autentikasi dan pemulihan akun.
 
 namespace App\Http\Controllers;
 
@@ -32,6 +33,7 @@ class AuthController
         return view('forgot-password');
     }
 
+    // Mengirim tautan reset kata sandi.
     public function sendPasswordReset(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -79,6 +81,7 @@ class AuthController
         return view('reset-password', ['email' => $email, 'token' => $token]);
     }
 
+    // Memperbarui kata sandi melalui token reset.
     public function resetPassword(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -151,6 +154,7 @@ class AuthController
         return redirect()->route('login')->with('status', $message);
     }
 
+    // Memeriksa tautan verifikasi email.
     public function verifyEmail(string $token): RedirectResponse
     {
         $account = DB::table('users')
@@ -296,10 +300,13 @@ class AuthController
         $request->session()->regenerate();
         $request->session()->put([
             'uig_user_id' => (string) $account->id,
-            'uig_user' => ['name' => $account->username, 'email' => $account->email, 'plan' => ucfirst($account->plan ?? 'free')],
+            'uig_user' => ['name' => $account->username,
+            'email' => $account->email,
+            'plan' => ucfirst($account->plan ?? 'free')],
         ]);
     }
 
+    // Mengirim tautan verifikasi akun.
     private function sendVerification(string $email, string $token): bool
     {
         try {

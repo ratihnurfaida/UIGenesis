@@ -1,4 +1,5 @@
 <?php
+// Menyesuaikan identitas pada data proyek tersimpan.
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +13,7 @@ return new class extends Migration
         'fonts' => 'FNT', 'page_options' => 'PAG', 'feature_options' => 'FTR',
     ];
 
+    // Menerapkan perubahan struktur database.
     public function up(): void
     {
         $maps = $this->maps();
@@ -34,6 +36,7 @@ return new class extends Migration
         }
     }
 
+    // Membalik perubahan struktur database.
     public function down(): void
     {
         $maps = [];

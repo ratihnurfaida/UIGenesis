@@ -1,3 +1,4 @@
+// Mengatur tampilan dan tindakan pada pembayaran.
 (() => {
   const dialog = document.querySelector('.payment-dialog');
   const opener = document.querySelector('[data-cancel-open]');

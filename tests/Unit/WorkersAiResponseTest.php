@@ -1,4 +1,5 @@
 <?php
+// Menguji pembacaan respons Cloudflare Workers AI.
 
 namespace Tests\Unit;
 
@@ -20,7 +21,8 @@ final class WorkersAiResponseTest extends TestCase
             'chat completion' => [['result' => ['choices' => [['message' => ['content' => '{"pages":[{"name":"Home"}]}']]]]], $object],
             'fenced content' => [['result' => ['content' => "```json\n{\"pages\":[{\"name\":\"Home\"}]}\n```"]], $object],
             'prose around JSON' => [['response' => 'Hasil: {"pages":[{"name":"Home"}]} selesai.'], $object],
-            'invalid then valid' => [['result' => ['response' => '{broken'], 'response' => '{"pages":[{"name":"Home"}]}'], $object],
+            'invalid then valid' => [['result' => ['response' => '{broken'],
+            'response' => '{"pages":[{"name":"Home"}]}'], $object],
             'missing key' => [['response' => '{"other":1}'], null],
             'invalid JSON' => [['response' => '{broken'], null],
             'empty response' => [['result' => ['response' => '  ']], null],

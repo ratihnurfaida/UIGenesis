@@ -1,4 +1,5 @@
 <?php
+// Menyiapkan palet bawaan UIGenesis.
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +49,7 @@ return new class extends Migration
         ],
     ];
 
+    // Menerapkan perubahan struktur database.
     public function up(): void
     {
         $now = now();
@@ -86,13 +88,16 @@ return new class extends Migration
                 foreach (['primary', 'secondary', 'accent', 'background', 'text'] as $index => $role) {
                     DB::table('palette_colors')->updateOrInsert(
                         ['palette_id' => $paletteId, 'role' => $role],
-                        ['hex_value' => strtoupper($hexValues[$index]), 'updated_at' => $now, 'created_at' => $now],
+                        ['hex_value' => strtoupper($hexValues[$index]),
+                            'updated_at' => $now,
+                            'created_at' => $now],
                     );
                 }
             }
         }
     }
 
+    // Membalik perubahan struktur database.
     public function down(): void
     {
         $paletteNames = collect(self::LIBRARY)->flatMap(

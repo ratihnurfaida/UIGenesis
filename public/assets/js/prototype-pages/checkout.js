@@ -1,3 +1,4 @@
+// Menyusun halaman checkout prototype.
 /* Prototype screen: Checkout */
 window.UIGenesisPrototypePages = window.UIGenesisPrototypePages || {};
 window.UIGenesisPrototypePages.Checkout = (state, ui) => ui.frame(state, `

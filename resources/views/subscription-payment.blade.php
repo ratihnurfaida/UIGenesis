@@ -1,4 +1,4 @@
-<!doctype html>
+{{-- Menampilkan status pembayaran langganan. --}}<!doctype html>
 <html lang="id">
 <head>
   <meta charset="utf-8">

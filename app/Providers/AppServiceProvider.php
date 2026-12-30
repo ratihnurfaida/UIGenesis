@@ -1,4 +1,5 @@
 <?php
+// Menyiapkan layanan aplikasi Laravel.
 
 namespace App\Providers;
 
@@ -11,6 +12,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void {}
 
+    // Menyiapkan layanan saat aplikasi dimulai.
     public function boot(): void
     {
         RateLimiter::for('ai-actions', fn (Request $request) =>

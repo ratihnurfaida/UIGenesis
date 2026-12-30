@@ -1,4 +1,5 @@
 <?php
+// Menyatukan data akun ke tabel pengguna.
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
@@ -8,6 +9,7 @@ use Illuminate\Support\Str;
 
 return new class extends Migration
 {
+    // Menerapkan perubahan struktur database.
     public function up(): void
     {
         $missingColumns = array_filter(
@@ -67,6 +69,7 @@ return new class extends Migration
         });
     }
 
+    // Membalik perubahan struktur database.
     public function down(): void
     {
         Schema::table('users', function (Blueprint $table): void {

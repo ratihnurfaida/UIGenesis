@@ -1,3 +1,4 @@
+// Menguji sinkronisasi dan pemulihan draft.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DraftSync, DraftError, clone, legacyEqual, sameRecovery, copyPayload } = require('../../public/assets/js/draft-sync.js');

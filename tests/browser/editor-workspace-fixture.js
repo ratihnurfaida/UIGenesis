@@ -1,3 +1,4 @@
+// Menyiapkan data dan skema untuk pengujian terisolasi.
 (async function () {
   const output = document.querySelector('#results');
   const assert = (ok, message) => { if (!ok) throw Error(message); };

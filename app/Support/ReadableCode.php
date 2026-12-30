@@ -1,4 +1,5 @@
 <?php
+// Membuat kode identitas yang mudah dibaca.
 
 namespace App\Support;
 

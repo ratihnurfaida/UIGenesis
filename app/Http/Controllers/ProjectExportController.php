@@ -1,4 +1,5 @@
 <?php
+// Mengemas desain dan aset ke dalam ZIP ekspor.
 
 namespace App\Http\Controllers;
 
@@ -11,25 +12,32 @@ use ZipArchive;
 
 class ProjectExportController
 {
+    // Menangani permintaan utama.
     public function __invoke(Request $request, string $project, string $framework)
     {
         return $this->download($request, $project, $framework);
     }
 
+    // Memvalidasi desain yang akan diekspor.
     public function exportCurrent(Request $request, string $project, string $framework)
     {
-        $data = $request->validate(['exportHtml' => ['required', 'string', 'max:6000000']]);
-        return $this->download($request, $project, $framework, $data['exportHtml']);
+        $data = $request->validate([
+            'exportHtml' => ['required', 'string', 'max:6000000'],
+            'exportLogo' => ['nullable', 'string', 'max:550000'],
+        ]);
+        return $this->download($request, $project, $framework, $data['exportHtml'], $data['exportLogo'] ?? null, true);
     }
 
-    private function download(Request $request, string $project, string $framework, ?string $currentHtml = null)
+    // Menyiapkan dan mengirim ZIP hasil ekspor.
+    private function download(Request $request, string $project, string $framework, ?string $currentHtml = null, ?string $currentLogo = null, bool $current = false)
     {
         abort_unless(in_array($framework, ['html', 'react', 'next', 'laravel'], true), 404);
         $userId = (string) $request->session()->get('uig_user_id', '');
         $row = DB::table('projects')->where('id', $project)->where('user_id', $userId)->where('flow_status', 'completed')->first();
         abort_unless($row, 404);
         if (!PlanPolicy::canExport(PlanPolicy::current($userId), $framework)) {
-            return response()->json(['message' => 'Upgrade ke Pro untuk mengekspor desain ke React dan Next.js.', 'pro_required' => true], 403);
+            return response()->json(['message' => 'Upgrade ke Pro untuk mengekspor desain ke React dan Next.js.',
+                'pro_required' => true], 403);
         }
         $version = DB::table('project_versions')->where('project_id', $project)->orderByDesc('version_number')->first();
         abort_unless($version, 404, 'Versi proyek belum tersedia.');
@@ -75,7 +83,22 @@ class ProjectExportController
         $exportedAssets = [];
         $imageCredits = [];
         $templateBundle = $this->templateBundle($snapshot);
+        if ($templateBundle !== null) {
+            $document = str_replace('src="/assets/template-sites/',
+                'src="'.($framework === 'html' ? '' : '/').'assets/template-sites/', $document);
+        }
+        // Sertakan gambar pengguna agar hasil ekspor dapat dibuka secara mandiri.
         $document = $this->bundleUserImages($document, $userId, $exportedAssets, $templateBundle !== null || $framework !== 'html');
+        $logo = $current ? $currentLogo : ($snapshot['logo'] ?? null);
+        $bundleLogo = null;
+        if ($templateBundle !== null && is_string($logo)) {
+            if (preg_match('~^data:image/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$~D', $logo)) {
+                $bundleLogo = $logo;
+            } elseif (preg_match('~^/uploads/uigenesis/'.preg_quote($userId, '~').'/[A-Za-z0-9_.-]+\.(?:jpe?g|png|webp)$~iD', (string) parse_url($logo, PHP_URL_PATH))) {
+                $bundledLogo = $this->bundleUserImages($logo, $userId, $exportedAssets);
+                if ($bundledLogo !== $logo) $bundleLogo = $bundledLogo;
+            }
+        }
         $document = $this->bundleGeneratedImages($document, $userId, $exportedAssets, $imageCredits, $framework !== 'html');
         $componentExport = in_array($framework, ['react', 'next'], true)
             ? $this->componentExportParts($document)
@@ -90,7 +113,7 @@ class ProjectExportController
                 JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
         }
         if ($templateBundle !== null) {
-            $this->addTemplateAssets($zip, $templateBundle, $framework === 'html' ? '' : 'public/');
+            $this->addTemplateAssets($zip, $templateBundle, $framework === 'html' ? '' : 'public/', $bundleLogo, (string) ($snapshot['brand'] ?? $row->name));
         }
         if ($framework === 'html') {
             $zip->addFromString('index.html', $document);
@@ -133,6 +156,7 @@ class ProjectExportController
             foreach ($exportedAssets as $path => $contents) $zip->addFromString('public/'.$path, $contents);
             $zip->addFromString('README.txt', "Proyek Next.js App Router berisi komponen JSX dan CSS mockup yang dapat dikembangkan langsung.\n\n1. Ekstrak ZIP, lalu buka folder proyek di VS Code.\n2. Jalankan npm install.\n3. Jalankan npm run dev dan buka alamat lokal yang ditampilkan Next.js.\n4. Jalankan npm run build untuk memeriksa build produksi.\n\nGambar yang diunggah ikut disertakan di public/assets/.\n");
         } else {
+            $document = $this->externalizeBladeContainerCss($document, $exportedAssets);
             $zip->addFromString('routes/web.php', "<?php\n\nuse Illuminate\\Support\\Facades\\Route;\n\nRoute::view('/uigenesis', 'uigenesis-preview')->name('uigenesis.preview');\n");
             $zip->addFromString('resources/views/uigenesis-preview.blade.php', $document);
             foreach ($exportedAssets as $path => $contents) $zip->addFromString('public/'.$path, $contents);
@@ -172,6 +196,7 @@ class ProjectExportController
         return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="'.$color.'"/><path d="M8 9h16v4H8zm0 7h10v4H8z" fill="white"/></svg>';
     }
 
+    // Menentukan aset template untuk ekspor.
     private function templateBundle(array $snapshot): ?string
     {
         if (empty($snapshot['templateReady']) && ($snapshot['application']['generationMode'] ?? '') !== 'template') return null;
@@ -186,7 +211,25 @@ class ProjectExportController
         return $bundle && is_dir(base_path('public/assets/template-sites/'.$bundle)) ? $bundle : null;
     }
 
-    private function addTemplateAssets(ZipArchive $zip, string $bundle, string $prefix): void
+    // Memisahkan CSS container yang aman untuk Blade.
+    private function externalizeBladeContainerCss(string $document, array &$assets): string
+    {
+        $index = 0;
+        return preg_replace_callback('~<style>(.*?)</style>~is', function (array $match) use (&$assets, &$index): string {
+            $css = $match[1];
+            // Relative URLs and Blade expressions depend on the original document context.
+            if (!preg_match('/@container\b/i', $css) || preg_match('~@import\b|\{\{|\{!!~i', $css)) return $match[0];
+            preg_match_all('~url\(\s*([\'"]?)(.*?)\1\s*\)~is', $css, $urls);
+            foreach ($urls[2] ?? [] as $url) {
+                if (!preg_match('~^(?:https?:|data:|/|#)~i', trim($url))) return $match[0];
+            }
+            $path = 'assets/uigenesis-preview'.(++$index === 1 ? '' : '-'.$index).'.css';
+            $assets[$path] = $css;
+            return '<link rel="stylesheet" href="{{ asset(\''.$path.'\') }}">';
+        }, $document) ?? $document;
+    }
+
+    private function addTemplateAssets(ZipArchive $zip, string $bundle, string $prefix, ?string $logo = null, string $brand = ''): void
     {
         $base = realpath(base_path('public/assets/template-sites/'.$bundle));
         if (!$base) return;
@@ -195,11 +238,26 @@ class ProjectExportController
             if (!$file->isFile() || $file->isLink()) continue;
             $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($base) + 1));
             if (preg_match('~(^|/)(?:\.\.?|node_modules|\.git)(?:/|$)~i', $relative)) continue;
-            if (!in_array(strtolower($file->getExtension()), ['html','css','js','json','png','jpg','jpeg','webp','gif','svg','ico','woff','woff2','ttf','avif','mp4','webm'], true)) continue;
-            $zip->addFile($file->getPathname(), $prefix.'assets/template-sites/'.$bundle.'/'.$relative);
+            if (!in_array(strtolower($file->getExtension()), ['html', 'css', 'js', 'json', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'ico', 'woff', 'woff2', 'ttf', 'avif', 'mp4', 'webm'], true)) continue;
+            $destination = $prefix.'assets/template-sites/'.$bundle.'/'.$relative;
+            if ($logo !== null && strtolower($file->getExtension()) === 'html') {
+                $depth = dirname($relative) === '.' ? 0 : substr_count(dirname($relative), '/') + 1;
+                $asset = str_starts_with($logo, 'assets/uigenesis/')
+                    ? str_repeat('../', 2 + $depth).substr($logo, strlen('assets/')) : $logo;
+                $helper = file_get_contents(public_path('assets/js/brand-logo.js'));
+                $args = json_encode([$asset, $brand], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+                $script = '<script>'.$helper.';window.UIGBrandLogo.apply(document,...'.$args.');</script>';
+                $html = file_get_contents($file->getPathname());
+                $html = preg_match('~</body>~i', $html)
+                    ? preg_replace_callback('~</body>~i', static fn () => $script.'</body>', $html, 1) : $html.$script;
+                $zip->addFromString($destination, $html);
+            } else {
+                $zip->addFile($file->getPathname(), $destination);
+            }
         }
     }
 
+    // Memasukkan gambar milik pengguna ke paket ekspor.
     private function bundleUserImages(string $document, string $userId, array &$assets, bool $rootRelative = false): string
     {
         $pattern = '~(?:(?:https?:)?//[^/\s"\'()]+)?/uploads/uigenesis/'.preg_quote($userId, '~').'/([A-Za-z0-9_.-]+\.(?:jpe?g|png|webp))~i';
@@ -213,6 +271,7 @@ class ProjectExportController
         }, $document) ?? $document;
     }
 
+    // Memasukkan aset gambar terkelola ke paket ekspor.
     private function bundleGeneratedImages(string $document, string $userId, array &$assets, array &$credits, bool $rootRelative): string
     {
         $owner = substr(hash('sha256', $userId), 0, 16);
@@ -230,6 +289,7 @@ class ProjectExportController
         }, $document) ?? $document;
     }
 
+    // Menyusun komponen untuk ekspor framework.
     private function componentSource(string $name, array $parts, bool $client = false): string
     {
         $runtime = '';
@@ -265,7 +325,8 @@ class ProjectExportController
   }, []);
 JS;
         }
-        return ($client && $imports ? "'use client';\n\n" : '').$imports."export default function ".$name."() {\n".$runtime."\n  return (\n    <>\n".$parts['jsx']."\n    </>\n  );\n}\n";
+        $needsClient = $imports !== '' || str_contains($parts['jsx'], 'ref={element =>');
+        return ($client && $needsClient ? "'use client';\n\n" : '').$imports."export default function ".$name."() {\n".$runtime."\n  return (\n    <>\n".$parts['jsx']."\n    </>\n  );\n}\n";
     }
 
     /** @return array{jsx: string, css: string, scripts: array} */
@@ -305,6 +366,7 @@ JS;
         return ['jsx' => implode("\n", $nodes), 'css' => $css, 'scripts' => $scripts];
     }
 
+    // Mengubah elemen HTML menjadi komponen JSX.
     private function renderJsxNode(\DOMNode $node): string
     {
         if ($node instanceof \DOMText) {
@@ -337,6 +399,17 @@ JS;
             if (str_starts_with($name, 'on')) continue;
             if ($name === 'style') {
                 $attributes[] = 'style={'.$this->jsxStyleObject($value).'}';
+                // React's style prop cannot express !important. Restore those
+                // declarations on this element when it mounts.
+                $important = $this->jsxImportantStyles($value);
+                if ($important) {
+                    $calls = [];
+                    foreach ($important as $property => $cssValue) {
+                        $encode = static fn (string $s): string => json_encode($s, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE);
+                        $calls[] = 'element.style.setProperty('.$encode($property).', '.$encode($cssValue).', "important");';
+                    }
+                    $attributes[] = 'ref={element => { if (element) { '.implode(' ', $calls).' } }}';
+                }
                 continue;
             }
 
@@ -368,12 +441,17 @@ JS;
             'accept-charset' => 'acceptCharset', 'class' => 'className', 'for' => 'htmlFor',
             'http-equiv' => 'httpEquiv', 'tabindex' => 'tabIndex', 'readonly' => 'readOnly',
             'maxlength' => 'maxLength', 'colspan' => 'colSpan', 'rowspan' => 'rowSpan',
-            'srcset' => 'srcSet', 'crossorigin' => 'crossOrigin', 'contenteditable' => 'contentEditable',
+            'srcset' => 'srcSet',
+            'srcdoc' => 'srcDoc',
+            'crossorigin' => 'crossOrigin',
+            'contenteditable' => 'contentEditable',
             'autofocus' => 'autoFocus', 'autocomplete' => 'autoComplete', 'formnovalidate' => 'formNoValidate',
             'checked' => 'defaultChecked', 'selected' => 'defaultSelected',
             'playsinline' => 'playsInline', 'viewbox' => 'viewBox', 'preserveaspectratio' => 'preserveAspectRatio',
             'fill-rule' => 'fillRule', 'clip-rule' => 'clipRule', 'stroke-width' => 'strokeWidth',
-            'stroke-linecap' => 'strokeLinecap', 'stroke-linejoin' => 'strokeLinejoin', 'stroke-dasharray' => 'strokeDasharray',
+            'stroke-linecap' => 'strokeLinecap',
+            'stroke-linejoin' => 'strokeLinejoin',
+            'stroke-dasharray' => 'strokeDasharray',
             'stroke-dashoffset' => 'strokeDashoffset', 'xlink:href' => 'xlinkHref', 'xml:space' => 'xmlSpace',
         ];
         if (isset($knownNames[$name])) return $knownNames[$name];
@@ -388,7 +466,7 @@ JS;
             if (!str_contains($declaration, ':')) continue;
             [$property, $value] = explode(':', $declaration, 2);
             $property = trim($property);
-            $value = trim($value);
+            $value = trim(preg_replace('/\s*!important\s*$/i', '', $value) ?? $value);
             if ($property === '' || $value === '') continue;
             if (!str_starts_with($property, '--')) {
                 $property = preg_replace_callback('/-([a-z])/', static fn (array $match): string => strtoupper($match[1]), $property) ?? $property;
@@ -397,5 +475,19 @@ JS;
         }
 
         return json_encode((object) $properties, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';
+    }
+
+    private function jsxImportantStyles(string $style): array
+    {
+        $properties = [];
+        foreach (explode(';', $style) as $declaration) {
+            if (!str_contains($declaration, ':')) continue;
+            [$property, $value] = explode(':', $declaration, 2);
+            $property = trim($property);
+            if (!preg_match('/^(?:--[a-z0-9_-]+|[a-z][a-z0-9-]*)$/iD', $property)
+                || !preg_match('/^(.+?)\s*!important\s*$/isD', trim($value), $match)) continue;
+            $properties[$property] = trim($match[1]);
+        }
+        return $properties;
     }
 }

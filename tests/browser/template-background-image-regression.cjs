@@ -1,3 +1,4 @@
+// Menguji tampilan dan penggunaan template.
 // Run the existing image regression against the background changes, keeping
 // this run's artifacts separate from the earlier audit.
 const fs = require('node:fs');

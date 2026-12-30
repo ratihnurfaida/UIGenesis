@@ -1,4 +1,5 @@
 <?php
+// Menyusun riwayat langganan pengguna.
 
 namespace App\Support;
 

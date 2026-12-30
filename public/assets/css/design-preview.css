@@ -1,3 +1,4 @@
+/* Mengatur tampilan pratinjau desain. */
 /* The final preview shares the editor's visual language, with a canvas-only layout. */
 #generatorFlow:is(.is-final-preview,.stage-edit) {
   --workspace-indigo: #4f46e5;

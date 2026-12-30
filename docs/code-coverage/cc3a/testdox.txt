@@ -1,0 +1,77 @@
+PHPUnit 11.5.58 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.4.16
+Configuration: C:\laragon\www\UIGenesis\phpunit.xml
+
+.....................................................             53 / 53 (100%)
+
+Time: 00:00.197, Memory: 12.00 MB
+
+Design Helper (Tests\Unit\DesignHelper)
+ ✔ Html preview removes active elements and keeps only main image
+ ✔ Css preview normalizes layout and removes external imports
+ ✔ Legacy payload falls back for invalid settings and preserves valid colors
+ ✔ Legacy payload bounds names and retains supported type
+
+Draft Payload Json (Tests\Unit\DraftPayloadJson)
+ ✔ Json payload retains empty objects lists and unicode
+ ✔ Non json and missing payload return null
+ ✔ Malformed json is rejected
+
+Export Markup Conversion (Tests\Unit\ExportMarkupConversion)
+ ✔ Component conversion separates styles and removes scripts and event handlers
+ ✔ Inline styles convert to react properties and preserve custom properties
+
+Multiple Draft Behavior (Tests\Unit\MultipleDraftBehavior)
+ ✔ Project reference resolves consistent ids with data set "no reference"
+ ✔ Project reference resolves consistent ids with data set "empty references"
+ ✔ Project reference resolves consistent ids with data set "explicit reference"
+ ✔ Project reference resolves consistent ids with data set "state reference"
+ ✔ Project reference resolves consistent ids with data set "matching references"
+ ✔ Unlinked project does not require a database
+ ✔ Matching revision leaves draft unchanged
+ ✔ Format preserves json types and metadata
+ ✔ Format preserves unlinked draft and rejects invalid json
+ ✔ Fingerprint preserves nested types and unicode
+ ✔ Fingerprint rejects non encodable values
+ ✔ Unknown sequence table is rejected before database access
+
+Multiple Draft Manager (Tests\Unit\MultipleDraftManager)
+ ✔ Fingerprint ignores object key order
+ ✔ Fingerprint preserves list order
+ ✔ Fingerprint detects content changes
+
+Page Layout Blueprint (Tests\Unit\PageLayoutBlueprint)
+ ✔ Catalog has consistent unique ids and structural requirements
+ ✔ Page names select the primary layout with data set "home"
+ ✔ Page names select the primary layout with data set "content home"
+ ✔ Page names select the primary layout with data set "dashboard"
+ ✔ Page names select the primary layout with data set "cart"
+ ✔ Page names select the primary layout with data set "checkout"
+ ✔ Page names select the primary layout with data set "detail"
+ ✔ Page names select the primary layout with data set "catalog"
+ ✔ Page names select the primary layout with data set "profile"
+ ✔ Page names select the primary layout with data set "blog"
+ ✔ Page names select the primary layout with data set "calendar"
+ ✔ Assignments are repeatable and avoid reusing layouts when possible
+ ✔ Relevant features are selected before rotating fallbacks
+ ✔ Inspection reports missing structural signals
+ ✔ Inspection accepts required structure and detects repeated skeletons
+ ✔ Skeleton ignores text attributes and caps tag count
+
+Workers Ai Response (Tests\Unit\WorkersAiResponse)
+ ✔ Decodes supported shapes and rejects unusable responses with data set "direct result"
+ ✔ Decodes supported shapes and rejects unusable responses with data set "direct payload"
+ ✔ Decodes supported shapes and rejects unusable responses with data set "nested response object"
+ ✔ Decodes supported shapes and rejects unusable responses with data set "nested response JSON"
+ ✔ Decodes supported shapes and rejects unusable responses with data set "chat completion"
+ ✔ Decodes supported shapes and rejects unusable responses with data set "fenced content"
+ ✔ Decodes supported shapes and rejects unusable responses with data set "prose around JSON"
+ ✔ Decodes supported shapes and rejects unusable responses with data set "invalid then valid"
+ ✔ Decodes supported shapes and rejects unusable responses with data set "missing key"
+ ✔ Decodes supported shapes and rejects unusable responses with data set "invalid JSON"
+ ✔ Decodes supported shapes and rejects unusable responses with data set "empty response"
+ ✔ Decodes supported shapes and rejects unusable responses with data set "required key may be null"
+ ✔ Direct result takes precedence over other candidates
+
+OK (53 tests, 174 assertions)

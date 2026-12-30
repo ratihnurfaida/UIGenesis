@@ -1,3 +1,4 @@
+// Menguji tampilan dan penggunaan template.
 // Reuse the isolated browser fixture and CDP transport from the image regression test.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -133,4 +134,4 @@ const body = `
   fs.writeFileSync(path.join(shots,'measurements-'+phase+(process.env.BACKGROUND_KEYS?'-subset':'')+'.json'),JSON.stringify(results,null,2));
 `;
 const cleanup = fixture.slice(end);
-new Function('require','__dirname',prefix+body+cleanup)(require,__dirname);
+new Function('require', '__dirname', prefix+body+cleanup)(require, __dirname);

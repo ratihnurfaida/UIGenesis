@@ -1,4 +1,5 @@
 <?php
+// Mengelola pembayaran dompet digital melalui Midtrans.
 
 namespace App\Support;
 
@@ -12,6 +13,7 @@ final class MidtransWalletPayments
 {
     public const PROVIDERS = ['gopay' => 'GoPay', 'shopeepay' => 'ShopeePay'];
 
+    // Menyiapkan dependensi yang diperlukan.
     public function __construct(private MidtransCoreApi $api) {}
 
     public function enabled(): bool
@@ -30,6 +32,7 @@ final class MidtransWalletPayments
         return $order;
     }
 
+    // Membuat data baru setelah validasi.
     public function create(string $userId, array $data): object
     {
         abort_unless($this->enabled() && isset(self::PROVIDERS[$data['provider'] ?? '']), 404);
@@ -65,7 +68,9 @@ final class MidtransWalletPayments
             $payload = $this->api->chargeWallet($order->reference, $order->provider, $order->billing_name, $order->billing_email);
             $this->validate($order, $payload, true);
             [$qr, $redirect] = $this->api->walletActions($payload, $order->provider);
-            DB::table('midtrans_wallet_orders')->where('reference', $order->reference)->update(['qr_url' => $qr, 'redirect_url' => $redirect, 'updated_at' => now()]);
+            DB::table('midtrans_wallet_orders')->where('reference', $order->reference)->update(['qr_url' => $qr,
+                'redirect_url' => $redirect,
+                'updated_at' => now()]);
         } catch (MidtransChargeRejected) {
             DB::table('midtrans_wallet_orders')->where('reference', $order->reference)->where('status', 'pending')
                 ->update(['status' => 'failed', 'resolved_at' => now(), 'updated_at' => now()]);
@@ -77,7 +82,8 @@ final class MidtransWalletPayments
 
     private function validate(object $order, array $payload, bool $charge = false): void
     {
-        $status = $payload['transaction_status'] ?? ''; $code = (string) ($payload['status_code'] ?? '');
+        $status = $payload['transaction_status'] ?? '';
+        $code = (string) ($payload['status_code'] ?? '');
         $valid = match ($status) {
             'settlement' => $code === '200', 'pending' => in_array($code, ['200', '201'], true),
             'cancel', 'expire' => in_array($code, ['200', '202'], true),
@@ -106,7 +112,10 @@ final class MidtransWalletPayments
             if ($locked->status !== 'pending') return;
             $status = match ($payload['transaction_status']) {
                 'settlement' => ($payload['fraud_status'] ?? 'accept') === 'accept' ? 'success' : 'pending',
-                'deny', 'failure' => 'failed', 'expire' => 'expired', 'cancel' => 'cancelled', default => 'pending',
+                'deny',
+                'failure' => 'failed',
+                'expire' => 'expired',
+                'cancel' => 'cancelled', default => 'pending',
             };
             if ($status === 'success') $this->activate($locked);
             [$qr, $redirect] = $this->api->walletActions($payload, $locked->provider);
@@ -119,6 +128,7 @@ final class MidtransWalletPayments
         return $this->owned($reference, $userId);
     }
 
+    // Membatalkan perubahan yang masih dapat dibatalkan.
     public function cancel(string $reference, string $userId): object
     {
         $order = $this->refresh($reference, $userId);

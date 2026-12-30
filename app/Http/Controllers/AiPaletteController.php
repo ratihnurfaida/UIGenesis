@@ -1,4 +1,5 @@
 <?php
+// Menangani rekomendasi palet warna dengan AI.
 
 namespace App\Http\Controllers;
 
@@ -10,15 +11,22 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\Rule;
 use JsonException;
 use Throwable;
 
 class AiPaletteController
 {
+    private const STYLE_NAMES = [
+        'modern' => 'Modern', 'playful' => 'Ceria & ekspresif', 'elegant' => 'Elegan',
+        'natural' => 'Natural', 'minimal' => 'Minimalis',
+    ];
+
+    // Menangani permintaan utama.
     public function __invoke(Request $request)
     {
         $input = $request->validate([
-            'style' => ['required', 'string', 'max:40'],
+            'style' => ['required', 'string', 'max:40', Rule::in(array_keys(self::STYLE_NAMES))],
             'category' => ['required', 'string', 'max:40'],
             'app_name' => ['nullable', 'string', 'max:120'],
             'template_name' => ['nullable', 'string', 'max:80'],
@@ -46,7 +54,8 @@ class AiPaletteController
         try {
             $body = [
                     'messages' => [
-                        ['role' => 'system', 'content' => 'Kamu adalah desainer UI/UX. Ikuti instruksi dan keluarkan JSON saja.'],
+                        ['role' => 'system',
+                            'content' => 'Kamu adalah desainer UI/UX. Ikuti instruksi dan keluarkan JSON saja.'],
                         ['role' => 'user', 'content' => $prompt],
                     ],
                     'response_format' => ['type' => 'json_object'],
@@ -102,16 +111,12 @@ class AiPaletteController
                     $input['style'],
                     $input['project_id'] ?? null,
                 );
-                $styleNames = [
-                    'modern' => 'Modern', 'playful' => 'Ceria & ekspresif', 'elegant' => 'Elegan',
-                    'natural' => 'Natural', 'minimal' => 'Minimalis',
-                ];
                 $styleCode = $input['style'];
                 $styleId = DB::table('design_styles')->where('code', $styleCode)->value('id');
                 if (!$styleId) {
                     $styleId = ReadableCode::nextId('design_styles');
                     DB::table('design_styles')->insert([
-                        'id' => $styleId, 'code' => $styleCode, 'name' => $styleNames[$styleCode],
+                        'id' => $styleId, 'code' => $styleCode, 'name' => self::STYLE_NAMES[$styleCode],
                         'description' => 'Gaya palet yang diminta pengguna.', 'is_active' => true,
                         'created_at' => now(), 'updated_at' => now(),
                     ]);
@@ -128,7 +133,9 @@ class AiPaletteController
                     $rows = [];
                     foreach ($roles as $role) $rows[] = [
                         'palette_id' => $palette['id'], 'role' => $role,
-                        'hex_value' => strtoupper($palette['colors'][$role]), 'created_at' => $now, 'updated_at' => $now,
+                        'hex_value' => strtoupper($palette['colors'][$role]),
+                        'created_at' => $now,
+                        'updated_at' => $now,
                     ];
                     DB::table('palette_colors')->insert($rows);
                 }
@@ -143,7 +150,10 @@ class AiPaletteController
                     'model' => $model,
                     'status' => 'completed',
                     'consumes_quota' => false,
-                    'request_payload' => json_encode(['app_name' => $input['app_name'] ?? 'Aplikasi Baru', 'category' => $input['category'], 'style' => $input['style'], 'template_name' => $input['template_name'] ?? null], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'request_payload' => json_encode(['app_name' => $input['app_name'] ?? 'Aplikasi Baru',
+                    'category' => $input['category'],
+                    'style' => $input['style'],
+                    'template_name' => $input['template_name'] ?? null], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                     'response_payload' => json_encode($palettes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                     'started_at' => $startedAt,
                     'finished_at' => now(),

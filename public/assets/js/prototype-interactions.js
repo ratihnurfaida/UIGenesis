@@ -1,3 +1,4 @@
+// Menghubungkan pengaturan interaksi dengan prototype.
 /* User-authored prototype actions. The attributes travel with the design. */
 (function (root, factory) {
   const api = factory();
@@ -15,8 +16,8 @@
   }
   function write(el, rule) {
     if (!rule) { el.removeAttribute(RULE); return; }
-    if (!actions.includes(rule.action) || (!['none','back'].includes(rule.action) && (typeof rule.target !== 'string' || !rule.target || rule.target.length > 200))) throw Error('Tujuan tidak valid.');
-    el.setAttribute(RULE, JSON.stringify(['none','back'].includes(rule.action) ? { action: rule.action } : { action: rule.action, target: rule.target }));
+    if (!actions.includes(rule.action) || (!['none', 'back'].includes(rule.action) && (typeof rule.target !== 'string' || !rule.target || rule.target.length > 200))) throw Error('Tujuan tidak valid.');
+    el.setAttribute(RULE, JSON.stringify(['none', 'back'].includes(rule.action) ? { action: rule.action } : { action: rule.action, target: rule.target }));
   }
   function ensureId(el) {
     if (!el.hasAttribute(ID)) el.setAttribute(ID, 'uig-' + crypto.randomUUID());

@@ -1,4 +1,5 @@
 <?php
+// Menghubungkan draft perubahan dengan proyek.
 
 namespace App\Support;
 
@@ -7,14 +8,19 @@ use Illuminate\Support\Facades\DB;
 final class DraftProjectManager
 {
     private const CATEGORIES = [
-        'commerce' => 'E-commerce', 'productivity' => 'Produktivitas', 'education' => 'Edukasi', 'wellness' => 'Kesehatan & kebugaran',
+        'commerce' => 'E-commerce',
+        'productivity' => 'Produktivitas',
+        'education' => 'Edukasi',
+        'wellness' => 'Kesehatan & kebugaran',
         'food' => 'Kuliner', 'portfolio' => 'Portofolio', 'content' => 'Konten & komunitas',
     ];
 
     private const TYPES = [
         'commerce' => ['ecommerce', 'E-commerce'], 'productivity' => ['saas', 'Produktivitas'],
         'education' => ['landing', 'Landing page'], 'food' => ['ecommerce', 'Kuliner'],
-        'portfolio' => ['portfolio', 'Portofolio'], 'content' => ['blog', 'Blog'], 'wellness' => ['fitness', 'Fitness Studio'],
+        'portfolio' => ['portfolio', 'Portofolio'],
+        'content' => ['blog', 'Blog'],
+        'wellness' => ['fitness', 'Fitness Studio'],
     ];
 
     public static function ensure(string $userId, string $name, string $category, string $style, ?string $projectId = null): string

@@ -1,4 +1,5 @@
 <?php
+// Menguji prototype dan ekspor desain.
 
 // Read-only assertions for the synthetic browser account.
 require getcwd().'/vendor/autoload.php';

@@ -1,4 +1,5 @@
 <?php
+// Mengakses pencarian gambar Openverse.
 
 namespace App\Services;
 
@@ -27,6 +28,7 @@ final class OpenverseClient
         }
     }
 
+    // Mengambil hasil pencarian gambar dari cache.
     private function searchCached(string $query, string $shape, string $license): ?array
     {
         $cache = Cache::store(config('design_images.cache_store', 'file'));

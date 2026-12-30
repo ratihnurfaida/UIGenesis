@@ -1,4 +1,5 @@
-param([Parameter(Mandatory=$true)][string]$InstanceDirectory)
+param([Parameter(Mandatory=$true)][string]$InstanceDirectory, [string]$EditorReviewDirectory,
+    [ValidateSet('all','hybrid','export')][string]$ReviewPart = 'all')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
 $dir = (Resolve-Path -LiteralPath $InstanceDirectory).Path
@@ -46,8 +47,33 @@ try {
         '-S',"127.0.0.1:$port",'-t','public','tests/browser/draft-router.php'
     ) -RedirectStandardOutput (Join-Path $storage 'server.out.log') -RedirectStandardError (Join-Path $storage 'server.err.log')
     Start-Sleep -Seconds 2
-    & node tests/browser/interactive-prototype.cjs
-    $result = $LASTEXITCODE
+    $result = 0
+    if (!$EditorReviewDirectory -or $ReviewPart -eq 'all') {
+        & node tests/browser/interactive-prototype.cjs
+        $result = $LASTEXITCODE
+    }
+    if ($EditorReviewDirectory) {
+        $review = (Resolve-Path -LiteralPath $EditorReviewDirectory).Path
+        $temp = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path
+        if ((Split-Path $review -Parent).TrimEnd([IO.Path]::DirectorySeparatorChar) -ne $temp.TrimEnd([IO.Path]::DirectorySeparatorChar) -or (Split-Path $review -Leaf) -notmatch '^uig-editor-review-[a-f0-9]{32}$') {
+            throw 'An explicit temporary review directory is required.'
+        }
+        $env:IMAGE_TEST_INTEGRATION = '1'
+        if ($ReviewPart -in @('all','hybrid')) {
+            $env:UIG_FINAL_REPORT_DIR = Join-Path $review 'hybrid-tests'
+            $env:EDITOR_HYBRID_TEST = '1'
+            & node tests/browser/editor-viewport-integration.cjs
+            if ($LASTEXITCODE -ne 0) { $result = 1 }
+            Remove-Item Env:EDITOR_HYBRID_TEST
+        }
+        if ($ReviewPart -in @('all','export')) {
+            $env:UIG_FINAL_MODE = 'export'
+            $env:UIG_EXPORT_REVIEW_PRO = '1'
+            $env:UIG_FINAL_REPORT_DIR = Join-Path $review 'export-tests'
+            & node tests/browser/editor-viewport-integration.cjs
+            if ($LASTEXITCODE -ne 0) { $result = 1 }
+        }
+    }
 } finally {
     if ($server -and !$server.HasExited) { Stop-Process -Id $server.Id }
     if ($provisioned) {
@@ -69,7 +95,7 @@ try {
     }
     } finally {
     if ($started) { & ./scripts/manage-multiple-draft-test-instance.ps1 -Action stop -InstanceDirectory $dir }
-    Remove-Item Env:DRAFT_TEST_DIR,Env:PLAN_TEST_ROOT,Env:PLAN_TEST_PASSWORD,Env:DRAFT_BROWSER_TOKEN,Env:DRAFT_BROWSER_USER,Env:DRAFT_BROWSER_URL,Env:SECTION_TEST_SIMULATION,Env:DRAFT_SECTION_STORAGE,Env:UIG_PROTOTYPE_PLAN_TEST -ErrorAction SilentlyContinue
+    Remove-Item Env:DRAFT_TEST_DIR,Env:PLAN_TEST_ROOT,Env:PLAN_TEST_PASSWORD,Env:DRAFT_BROWSER_TOKEN,Env:DRAFT_BROWSER_USER,Env:DRAFT_BROWSER_URL,Env:SECTION_TEST_SIMULATION,Env:DRAFT_SECTION_STORAGE,Env:UIG_PROTOTYPE_PLAN_TEST,Env:UIG_FINAL_REPORT_DIR,Env:IMAGE_TEST_INTEGRATION,Env:EDITOR_HYBRID_TEST,Env:UIG_FINAL_MODE,Env:UIG_EXPORT_REVIEW_PRO -ErrorAction SilentlyContinue
     [Array]::Clear($bytes,0,$bytes.Length)
     Pop-Location
     }

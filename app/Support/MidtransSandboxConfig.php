@@ -1,4 +1,5 @@
 <?php
+// Memeriksa konfigurasi Midtrans Sandbox.
 
 namespace App\Support;
 

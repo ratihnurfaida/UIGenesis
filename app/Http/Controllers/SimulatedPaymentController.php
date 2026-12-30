@@ -1,4 +1,5 @@
 <?php
+// Menangani pembayaran simulasi lokal.
 
 namespace App\Http\Controllers;
 
@@ -15,6 +16,7 @@ final class SimulatedPaymentController
         abort_unless(app()->environment(['local', 'testing']), 404);
     }
 
+    // Memvalidasi dan menyimpan data baru.
     public function store(Request $request, SimulatedPayments $payments)
     {
         $this->sandbox();
@@ -30,7 +32,7 @@ final class SimulatedPaymentController
         // Local simulations remain available to automated tests and their service methods.
         abort_unless(app()->environment('testing'), 404);
         $method = $request->input('payment_method');
-        $method = is_string($method) ? $method : ''; 
+        $method = is_string($method) ? $method : '';
         $data = $request->validate([
             'request_id' => ['required', 'uuid'],
             'billing_name' => ['required', 'string', 'min:2', 'max:120'],
@@ -44,6 +46,7 @@ final class SimulatedPaymentController
         return redirect()->route('subscription.payment.show', ['reference' => $order->reference], 303);
     }
 
+    // Mengambil data yang dipilih pengguna.
     public function show(Request $request, string $reference, SimulatedPayments $payments, SimulatedSubscriptions $subscriptions)
     {
         $this->sandbox();
@@ -52,8 +55,11 @@ final class SimulatedPaymentController
         $subscription = $order->status === 'success'
             ? $subscriptions->summary($subscriptions->forOrder($reference, $userId)) : null;
         $hasActiveSubscription = $subscriptions->current($userId) !== null;
-        return response()->view('subscription-payment', ['order' => $order, 'methods' => SimulatedPayments::METHODS,
-            'providers' => SimulatedPayments::PROVIDERS, 'statuses' => SimulatedPayments::STATUSES, 'subscription' => $subscription,
+        return response()->view('subscription-payment', ['order' => $order,
+            'methods' => SimulatedPayments::METHODS,
+            'providers' => SimulatedPayments::PROVIDERS,
+            'statuses' => SimulatedPayments::STATUSES,
+            'subscription' => $subscription,
             'hasActiveSubscription' => $hasActiveSubscription])
             ->header('Cache-Control', 'private, no-store');
     }
@@ -71,6 +77,7 @@ final class SimulatedPaymentController
             ->header('Cache-Control', 'private, no-store');
     }
 
+    // Membatalkan perubahan yang masih dapat dibatalkan.
     public function cancel(Request $request, string $reference, SimulatedPayments $payments)
     {
         $this->sandbox();

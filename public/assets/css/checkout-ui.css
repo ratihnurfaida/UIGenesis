@@ -1,5 +1,7 @@
+/* Mengatur tampilan formulir checkout. */
 .checkout-page { margin: 0; min-height: 100vh; background: var(--background); color: var(--text-primary); }
 .checkout-icons { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+/* Header checkout */
 .checkout-site-header { background: var(--surface); border-bottom: 1px solid var(--border); }
 .checkout-header-inner, .checkout-main { width: min(1100px, calc(100% - 48px)); margin-inline: auto; }
 .checkout-header-inner { min-height: 70px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }

@@ -1,3 +1,4 @@
+// Menyusun pratinjau dan HTML ekspor desain.
 /* =========================================================
    UIGenesis — Palette engine + Mockup templates
    Mockups are pure HTML strings styled by MOCKUP_CSS and
@@ -611,9 +612,10 @@ const MOCKUP_CSS = `
 const mkIcon = n => icon(n);
 const esc = s => escapeHtml(s);
 
+// Menggunakan logo unggahan atau identitas merek bawaan.
 function mkBrandLogo(brand, logo) {
-  const validLogo = typeof logo === 'string' && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(logo);
-  return `<a class="mk-logo">${validLogo ? `<img src="${esc(logo)}" alt="">` : '<i></i>'}${esc(brand)}</a>`;
+  const validLogo = window.UIGBrandLogo?.source(logo, window.location.href);
+  return `<a class="mk-logo">${validLogo ? `<img src="${esc(validLogo)}" alt="" style="background:transparent;padding:0;border:0">` : '<i></i>'}${esc(brand)}</a>`;
 }
 function mkNav(brand, links, right, logo) {
   return `<header class="mk-nav">${mkBrandLogo(brand, logo)}
@@ -883,6 +885,42 @@ function renderTemplatePage(st, pageName) {
 }
 
 /* ---------- Dispatcher prototype: isi tiap layar ada di file tersendiri ---------- */
+// Single-page source styles belong to their own generated section. Keep media
+// and support rules intact while preventing one page's selectors leaking.
+function scopeAiPageCss(css, index) {
+  const sheet = new CSSStyleSheet();
+  try { sheet.replaceSync(css || ''); } catch (_) { return ''; }
+  const scope = '[data-uig-page-index="' + index + '"]';
+  function selectors(text) {
+    const parts = []; let start = 0, depth = 0, quote = '';
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (c === '\\') { i++; continue; }
+      if (quote) { if (c === quote) quote = ''; continue; }
+      if (c === '"' || c === "'") { quote = c; continue; }
+      if (c === '(' || c === '[') depth++;
+      if (c === ')' || c === ']') depth--;
+      if (c === ',' && !depth) { parts.push(text.slice(start, i)); start = i + 1; }
+    }
+    parts.push(text.slice(start));
+    return parts.map(part => {
+      const selector = part.trim();
+      if (/^(?:html\s+body|html|body|:root)(?=$|[\s>.:#\[])/i.test(selector))
+        return selector.replace(/^(?:html\s+body|html|body|:root)/i, scope);
+      return scope + ' ' + selector;
+    }).join(',');
+  }
+  function ruleText(rule) {
+    if (rule.type === CSSRule.STYLE_RULE) return selectors(rule.selectorText) + '{' + rule.style.cssText + '}';
+    if (rule.cssRules && rule.type !== CSSRule.KEYFRAMES_RULE) {
+      return rule.cssText.slice(0, rule.cssText.indexOf('{')) + '{' + [...rule.cssRules].map(ruleText).join('') + '}';
+    }
+    return rule.cssText;
+  }
+  return [...sheet.cssRules].map(ruleText).join('\n');
+}
+
+// Menampilkan halaman hasil AI dalam pratinjau.
 function renderAiPrototypePage(st, pageName, page) {
   const ui = window.UIGenesisPrototypeUtils;
   const safe = value => esc(String(value || ''));
@@ -897,9 +935,9 @@ function renderAiPrototypePage(st, pageName, page) {
     const fontName = String(st.font || 'Inter').replace(/[^a-z0-9 _-]/gi, '') || 'Inter';
     const baseSystemCss = [
       ':where(*,*::before,*::after){box-sizing:border-box;min-width:0}',
-      `:where(html,body){margin:0;min-height:100%;max-width:100%;overflow-x:hidden;background:var(--background);color:var(--text);font-family:"${fontName}",sans-serif;line-height:1.6}`,
+      `:where(html,body){margin:0;min-height:100%;max-width:100%;background:var(--background);color:var(--text);font-family:"${fontName}",sans-serif;line-height:1.6}`,
       ':where(body){padding:clamp(16px,3vw,32px)}',
-      ':where(body>header,body>nav,body>main,body>section,body>article,body>footer,body>div,body>.page-shell,body>.ug-shell){width:min(100%,1160px);margin-inline:auto}',
+      ':where(body>header,body>nav,body>main,body>section,body>article,body>footer,body>div,body>.page-shell,body>.ug-shell){width:min(100%,1440px);margin-inline:auto}',
       ':where(h1,h2,h3,h4){margin:0 0 10px;line-height:1.15;letter-spacing:-.025em;color:var(--text)}',
       ':where(h1){font-size:clamp(1.75rem,3.6vw,2.75rem)}:where(h2){font-size:clamp(1.3rem,2.4vw,1.85rem)}:where(h3){font-size:1.1rem}',
       ':where(p){margin:0 0 12px;max-width:66ch;line-height:1.65;color:var(--muted)}',
@@ -914,7 +952,7 @@ function renderAiPrototypePage(st, pageName, page) {
       ':where(table){width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden}',
       ':where(th,td){padding:12px 14px;text-align:left;border-bottom:1px solid var(--border);font-size:14px}',
       ':where(th){font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--surface)}',
-      ':where(article){display:grid;gap:10px;align-content:start;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 8px 24px -14px color-mix(in srgb,var(--text) 18%,transparent);overflow:hidden}',
+      ':where(article){display:grid;gap:10px;align-content:start;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 8px 24px -14px color-mix(in srgb,var(--text) 18%,transparent)}',
       ':where(aside){display:grid;gap:12px;align-content:start;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;position:static}',
       ':where(details){background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px}:where(summary){font-weight:600;cursor:pointer;color:var(--text)}',
       ':where(body>header){padding-block:14px;margin-bottom:24px;border-bottom:1px solid var(--border)}',
@@ -922,7 +960,7 @@ function renderAiPrototypePage(st, pageName, page) {
       ':where(body>footer){padding-block:20px;margin-top:36px;border-top:1px solid var(--border);font-size:14px;color:var(--muted)}',
       ':where(img.ai-generated-visual){display:block;width:100%;max-width:100%;height:220px;object-fit:cover;border-radius:12px}',
       ':where(.row){display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;align-items:start}',
-      ':where(.ug-shell){width:min(100%,1160px);margin-inline:auto;display:grid;gap:24px}',
+      ':where(.ug-shell){width:min(100%,1440px);margin-inline:auto;display:grid;gap:24px}',
       ':where(.ug-nav){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:14px 0;border-bottom:1px solid var(--border)}',
       ':where(.ug-brand){font-weight:800;font-size:18px;color:var(--text)}',
       ':where(.ug-toolbar){display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 16px;background:var(--card);border:1px solid var(--border);border-radius:14px}',
@@ -949,18 +987,55 @@ function renderAiPrototypePage(st, pageName, page) {
       ':where(.ug-price){font-size:1.15rem;font-weight:800;color:var(--primary)}',
       ':where(.ug-breadcrumb){display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-bottom:14px}',
     ].join('');
-    const responsiveFallback = '@media(max-width:780px){body{padding:16px}:where(.ug-hero,.ug-catalog,.ug-grid-3,.ug-grid-2,.ug-detail,.ug-cart,.ug-dash,.ug-kpi,.ug-form-grid){grid-template-columns:1fr}:where(.ug-cart-row){grid-template-columns:72px 1fr}}';
+    const responsiveFallback = `
+      /* Generated styles sometimes float legends into adjacent labels. Keep
+         filter controls within their fieldset, including in older designs. */
+      fieldset{min-inline-size:0}
+      fieldset > legend{float:none!important;width:auto!important;max-width:100%}
+      fieldset > label{clear:both}
+      [class*="grid" i]:has(> article img, > article [class*="thumb" i], > article [class*="image" i]){
+        display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))!important;
+        gap:clamp(12px,2vw,24px);align-items:stretch
+      }
+      [class*="grid" i] > article{min-width:0}
+      [class*="grid" i] > article :is(h2,h3,h4,p,button,a){
+        white-space:normal!important;overflow-wrap:anywhere;text-overflow:clip!important;
+        -webkit-line-clamp:unset;overflow:visible!important
+      }
+      :is(.ug-grid-3,.product-grid,.products-grid,.products-grid-container,.catalog-grid,.grid-products,.product-list,.products-list,[data-product-grid]),
+      :where(div,section,ul,ol):has(> :is(.product-card,.product-item,.ug-product-card,[data-product-card])){
+        display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))!important;gap:clamp(12px,2vw,24px);align-items:stretch
+      }
+      :is(.ug-grid-3,.product-grid,.products-grid,.catalog-grid,[data-product-grid]) > *{min-width:0}
+      :is(.product-card,.product-item,.ug-product-card,[data-product-card],.product-grid > article,.ug-grid-3 > article) :is(h2,h3,h4,p,button,a){
+        white-space:normal!important;overflow-wrap:anywhere;text-overflow:clip!important;
+        -webkit-line-clamp:unset!important;overflow:visible!important
+      }
+      :is(.product-card,.product-item,.ug-product-card,[data-product-card],.product-grid > article,.ug-grid-3 > article) img{
+        display:block;max-width:100%;width:100%!important;height:auto!important;aspect-ratio:4/3;object-fit:cover
+      }
+      :is(.ug-catalog,.catalog-layout,.catalog-with-sidebar):has(> :is(aside,.catalog-sidebar,.product-sidebar)){
+        display:grid;grid-template-columns:minmax(0, min(230px, 24%)) minmax(0,1fr)
+      }
+      @media(max-width:780px){
+        body{padding:16px}
+        :where(.ug-hero,.ug-catalog,.ug-grid-2,.ug-detail,.ug-cart,.ug-dash,.ug-kpi,.ug-form-grid,.catalog-layout,.catalog-with-sidebar){grid-template-columns:minmax(0,1fr)!important}
+        [class*="catalog" i]:has(> aside){grid-template-columns:minmax(0,1fr)!important}
+        :where(.ug-cart-row){grid-template-columns:72px minmax(0,1fr)}
+        :is(.ug-sidebar,.catalog-sidebar,.product-sidebar){position:static;max-width:100%}
+      }`;
     if (st.application?.site_structure === 'single_page') {
       const allPages = st.application.aiMockup?.pages || [page];
       const sectionId = name => 'ug-section-' + String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const sectionLinks = allPages.map(item => '<a href="#'+sectionId(item.name)+'">'+safe(item.name)+'</a>').join('');
-      const allSections = allPages.map(item => '<section class="ug-single-section" id="'+sectionId(item.name)+'" data-generated-page="'+safe(item.name)+'">'+(item.html || '')+'</section>').join('');
-      const allCss = allPages.map(item => item.css || '').join('');
+      const allSections = allPages.map((item, index) => '<section class="ug-single-section" id="'+sectionId(item.name)+'" data-generated-page="'+safe(item.name)+'" data-uig-page-index="'+index+'">'+(window.UIGBrandLogo?.html(item.html, st.logo, st.brand, index === 0) || item.html || '')+'</section>').join('');
+      const allCss = allPages.map((item, index) => scopeAiPageCss(item.css, index)).join('');
       const singleCss = '.ug-single-nav{position:sticky;top:0;z-index:10;padding:14px 18px;margin:0 auto 24px;background:var(--background);border-bottom:1px solid var(--border);backdrop-filter:blur(12px)}.ug-single-nav a{padding:8px 12px;border-radius:999px}.ug-single-section{scroll-margin-top:84px;padding-block:18px 44px}.ug-single-section+ .ug-single-section{border-top:1px solid var(--border)}html{scroll-behavior:smooth}';
       const singleSource = '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safe(st.brand)+' · '+safe(pageName)+'</title><link rel="stylesheet" href="'+safe(fontHref(fontName))+'"><style>'+variables+baseSystemCss+allCss+singleCss+responsiveFallback+'</style></head><body><nav class="ug-single-nav">'+sectionLinks+'</nav><main>'+allSections+'</main></body></html>';
       return '<div class="ai-prototype-wrap"><iframe class="ai-generated-frame" data-ai-code-page="__single__" title="Prototype satu halaman" sandbox="allow-same-origin" srcdoc="'+safe(singleSource)+'"></iframe></div>';
     }
-    const source = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safe(st.brand)} · ${safe(pageName)}</title><link rel="stylesheet" href="${safe(fontHref(fontName))}"><style>${variables}${baseSystemCss}${page.css}${responsiveFallback}</style></head><body>${page.html}</body></html>`;
+    const brandedHtml = window.UIGBrandLogo?.html(page.html, st.logo, st.brand) || page.html;
+    const source = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safe(st.brand)} · ${safe(pageName)}</title><link rel="stylesheet" href="${safe(fontHref(fontName))}"><style>${variables}${baseSystemCss}${page.css}${responsiveFallback}</style></head><body>${brandedHtml}</body></html>`;
     const pages = st.application?.aiMockup?.isGenerating
       ? (st.application.aiMockup.pages || []).map(item => item.name)
       : st.application?.pages || [];
@@ -1031,6 +1106,7 @@ function renderAiPrototypePage(st, pageName, page) {
   return ui.frame(st, body);
 }
 
+// Memilih renderer untuk halaman prototype.
 function renderPrototypePage(st, pageName) {
   const aiPage = st.application?.aiMockup?.pages?.find(page => page.name === pageName);
   if (aiPage) return renderAiPrototypePage(st, pageName, aiPage);
@@ -1068,7 +1144,7 @@ function restoreDeletedTemplateExport(config) {
       const target = routeFor(link, files, base);
       if (removed.includes(target)) {
         if (link.closest('nav,header,[role=navigation]')) link.remove();
-        else { ['href','data-proto-goto','data-prototype-page'].forEach(attr => link.removeAttribute(attr)); link.setAttribute('aria-disabled','true'); }
+        else { ['href', 'data-proto-goto', 'data-prototype-page'].forEach(attr => link.removeAttribute(attr)); link.setAttribute('aria-disabled', 'true'); }
       }
     });
     for (const name of removed) {
@@ -1148,6 +1224,7 @@ function restoreDeletedTemplateExport(config) {
   });
 }
 
+// Menyusun dokumen HTML untuk ekspor mockup.
 function buildMockupHtml(st) {
   const tpl = TEMPLATES[st.type] || TEMPLATES.velora;
   const isTemplateProject = Boolean(st.templateReady || st.application?.generationMode === 'template');

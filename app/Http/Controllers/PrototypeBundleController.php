@@ -1,4 +1,5 @@
 <?php
+// Menyediakan aset template untuk prototype.
 
 namespace App\Http\Controllers;
 
@@ -7,6 +8,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class PrototypeBundleController
 {
+    // Menangani permintaan utama.
     public function __invoke(Request $request): Response
     {
         $path = $request->query('path');

@@ -1,4 +1,5 @@
 <?php
+// Mengirim dan memeriksa permintaan ke Midtrans.
 
 namespace App\Support;
 
@@ -61,12 +62,14 @@ final class MidtransCoreApi
         }
         return $this->send('post', '/v2/charge', [
             'payment_type' => 'bank_transfer', 'bank_transfer' => ['bank' => $bank],
-            'transaction_details' => ['order_id' => $this->reference($reference), 'gross_amount' => config('plans.pro.price')],
+            'transaction_details' => ['order_id' => $this->reference($reference),
+            'gross_amount' => config('plans.pro.price')],
             'custom_expiry' => ['expiry_duration' => 30, 'unit' => 'minute'],
             'customer_details' => ['first_name' => $name, 'email' => $email],
         ], true);
     }
 
+    // Membatalkan perubahan yang masih dapat dibatalkan.
     public function cancel(string $reference): array
     {
         return $this->send('post', '/v2/'.$this->reference($reference).'/cancel');
@@ -79,7 +82,8 @@ final class MidtransCoreApi
         }
         $body = [
             'payment_type' => $provider,
-            'transaction_details' => ['order_id' => $this->reference($reference), 'gross_amount' => config('plans.pro.price')],
+            'transaction_details' => ['order_id' => $this->reference($reference),
+            'gross_amount' => config('plans.pro.price')],
             'custom_expiry' => ['expiry_duration' => 30, 'unit' => 'minute'],
             'customer_details' => ['first_name' => $name, 'email' => $email],
         ];
@@ -96,10 +100,12 @@ final class MidtransCoreApi
         $qr = $redirect = null;
         foreach (is_array($payload['actions'] ?? null) ? $payload['actions'] : [] as $action) {
             if (!is_array($action) || ($action['method'] ?? '') !== 'GET' || !is_string($action['url'] ?? null)) continue;
-            $url = $action['url']; $parts = parse_url($url);
+            $url = $action['url'];
+            $parts = parse_url($url);
             if (!$parts || ($parts['scheme'] ?? '') !== 'https' || isset($parts['user']) || isset($parts['pass'])
                 || isset($parts['port']) || isset($parts['fragment'])) continue;
-            $host = strtolower($parts['host'] ?? ''); $path = $parts['path'] ?? '';
+            $host = strtolower($parts['host'] ?? '');
+            $path = $parts['path'] ?? '';
             if (in_array($action['name'] ?? '', ['generate-qr-code', 'generate-qr-code-v2'], true)
                 && in_array($host, ['api.sandbox.midtrans.com', 'api.sandbox.veritrans.co.id'], true)
                 && !isset($parts['query'])

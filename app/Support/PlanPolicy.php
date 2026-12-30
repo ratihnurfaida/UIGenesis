@@ -1,9 +1,11 @@
 <?php
+// Menentukan hak akses berdasarkan paket pengguna.
 
 namespace App\Support;
 
 final class PlanPolicy
 {
+    // Mengambil keadaan yang berlaku saat ini.
     public static function current(string $userId): string
     {
         return app(SimulatedSubscriptions::class)->current($userId) ? 'pro' : 'free';

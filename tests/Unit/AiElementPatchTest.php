@@ -1,4 +1,5 @@
 <?php
+// Menguji dan menerapkan perubahan elemen desain.
 
 namespace Tests\Unit;
 
@@ -9,6 +10,25 @@ use PHPUnit\Framework\TestCase;
 
 final class AiElementPatchTest extends TestCase
 {
+    public function test_formatted_heading_preserves_individual_text_slots(): void
+    {
+        $html = '<h1>Belanja <em>lebih mudah</em><br><strong>hari ini</strong></h1>';
+        $target = AiElementPatch::target($html, [0], 'h1', 'uig_demo_h1-0', 'demo', null);
+        self::assertSame(['Belanja', 'lebih mudah', 'hari ini'], $target['headingParts']);
+        $patch = AiElementPatch::validateTarget(['text' => ['Temukan', 'produk baru', 'sekarang'],
+            'styles' => []], $target);
+        self::assertSame(['Temukan', 'produk baru', 'sekarang'], $patch['text']);
+        $this->expectException(InvalidArgumentException::class);
+        AiElementPatch::validateTarget(['text' => ['Temukan'], 'styles' => []], $target);
+    }
+
+    public function test_heading_with_interactive_children_is_not_rewritten_as_plain_text(): void
+    {
+        $target = AiElementPatch::target('<h1>Judul <a href="#more">Lanjut</a></h1>', [0], 'h1', 'uig_demo_h1-0', 'demo', null);
+        self::assertFalse($target['textEditable']);
+        self::assertArrayNotHasKey('headingParts', $target);
+    }
+
     public function test_identifies_a_leaf_without_modifying_the_page(): void
     {
         $html = '<main><h1> Halo   dunia </h1><p>Bagian lain</p></main>';
@@ -91,7 +111,10 @@ final class AiElementPatchTest extends TestCase
             'global CSS' => [['text' => null, 'styles' => [['property' => 'body', 'value' => 'red']]], true],
             'URL' => [['text' => null, 'styles' => [['property' => 'color', 'value' => 'url(x)']]], true],
             'oversize' => [['text' => null, 'styles' => [['property' => 'font-size', 'value' => '9999px']]], true],
-            'duplicate property' => [['text' => null, 'styles' => [['property' => 'color', 'value' => '#112233'], ['property' => 'color', 'value' => '#445566']]], true],
+            'duplicate property' => [['text' => null,
+            'styles' => [['property' => 'color',
+            'value' => '#112233'], ['property' => 'color',
+            'value' => '#445566']]], true],
             'empty' => [['text' => null, 'styles' => []], true],
             'extra operation' => [['text' => 'A', 'styles' => [], 'selector' => 'body'], true],
         ];

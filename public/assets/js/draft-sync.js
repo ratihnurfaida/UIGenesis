@@ -1,3 +1,4 @@
+// Menyinkronkan draft dan memulihkan perubahan lokal.
 /* Account-scoped draft recovery and independent autosave queues. */
 (function (root, factory) {
   const api = factory();

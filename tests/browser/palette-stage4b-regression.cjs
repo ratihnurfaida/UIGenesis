@@ -1,3 +1,4 @@
+// Menguji pemilihan dan penerapan warna.
 // Run the existing read-only Stage 4B browser checks without overwriting its evidence.
 const fs = require('node:fs');
 const path = require('node:path');
