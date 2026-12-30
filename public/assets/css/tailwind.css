@@ -389,9 +389,6 @@
   .tw\:max-w-3xl {
     max-width: var(--tw-container-3xl);
   }
-  .tw\:max-w-5xl {
-    max-width: var(--tw-container-5xl);
-  }
   .tw\:max-w-32 {
     max-width: calc(var(--tw-spacing) * 32);
   }

@@ -83,7 +83,7 @@
     const remaining = Math.max(0, Number(limit) - Number(used));
     quotaEl.textContent = 'Kuota AI ' + remaining + '/' + limit;
     const sidebarQuota = $('#sidebarQuotaText'), progress = $('#sidebarQuotaProgress');
-    if (sidebarQuota) sidebarQuota.textContent = quotaEl.textContent;
+    if (sidebarQuota) sidebarQuota.textContent = 'Kuota AI tersisa ' + remaining + ' dari ' + limit;
     if (progress) { progress.max = Number(limit); progress.value = remaining; }
     renderExportPolicy();
     updatePagePolicy();
@@ -852,6 +852,7 @@
     }
   }
   $('#subscriptionPlansBtn')?.addEventListener('click', () => openModal('#upgradeModal'));
+  $('#sidebarUpgradeBtn')?.addEventListener('click', () => openModal('#upgradeModal'));
   $('#upgradeModal').addEventListener('click', e => {
     if (e.target.closest('[data-subscription-checkout]')) closeModals();
   });

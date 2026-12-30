@@ -46,8 +46,39 @@
 
     <div class="tw:mt-auto tw:grid tw:w-full tw:min-w-0 tw:box-border tw:gap-3">
     <div class="side-promo subscription-sidebar">
-      <p id="sidebarQuotaText">Kuota AI {{ $usage['remaining'] }}/{{ $usage['limit'] }}</p>
-      <progress class="subscription-period" id="sidebarQuotaProgress" max="{{ $usage['limit'] }}" value="{{ $usage['remaining'] }}" aria-label="Kuota AI tersisa"></progress>
+      @if($simulatedSubscription)
+        @php
+          $start = \Illuminate\Support\Carbon::parse($simulatedSubscriptionSummary['starts_at']);
+          $end = \Illuminate\Support\Carbon::parse($simulatedSubscriptionSummary['ends_at']);
+          $remainingPercent = max(0, min(100, 100 * ($end->timestamp - now()->timestamp) / max(1, $end->timestamp - $start->timestamp)));
+        @endphp
+        <div class="subscription-sidebar-heading"><strong>Pro</strong><span class="subscription-active">Aktif</span></div>
+        <p class="subscription-sidebar-days">Sisa {{ $simulatedSubscriptionSummary['remaining_days'] }} hari</p>
+        <progress class="subscription-period" max="100" value="{{ $remainingPercent }}" aria-label="Sisa masa aktif langganan"></progress>
+        <p>Berakhir {{ $end->locale('id')->translatedFormat('j F Y') }}</p>
+      @else
+        <div class="subscription-sidebar-heading"><strong>{{ $usage['plan'] === 'free' ? 'Gratis' : ucfirst($usage['plan']) }}</strong></div>
+        @if($expiredSubscription)
+          <p>Masa aktif Pro {{ $expiredSubscriptionSource === 'sandbox' ? 'Sandbox' : 'simulasi lokal' }} telah berakhir.</p>
+        @endif
+      @endif
+      <p id="sidebarQuotaText">
+        @if($usage['limit'] === null)
+          Kuota AI tanpa batas
+        @else
+          Kuota AI tersisa {{ max(0, $usage['limit'] - $usage['used']) }} dari {{ $usage['limit'] }}
+        @endif
+      </p>
+      @if($usage['limit'] !== null)
+        <progress class="subscription-period" id="sidebarQuotaProgress" max="{{ $usage['limit'] }}" value="{{ max(0, $usage['limit'] - $usage['used']) }}" aria-label="Kuota AI tersisa"></progress>
+      @endif
+      @if($simulatedSubscription)
+        <a class="subscription-sidebar-action" href="{{ route('subscription.manage') }}">Lihat Langganan</a>
+        <button class="subscription-sidebar-plans" id="sidebarUpgradeBtn" type="button" aria-haspopup="dialog" aria-controls="upgradeModal">Pilihan paket</button>
+      @else
+        <button class="subscription-sidebar-action" id="sidebarUpgradeBtn" type="button" aria-haspopup="dialog" aria-controls="upgradeModal">Lihat Paket</button>
+        <a class="subscription-sidebar-plans" href="{{ route('subscription.manage') }}">Lihat Langganan</a>
+      @endif
     </div>
 
     <details class="side-user tw:relative tw:w-full tw:min-w-0 tw:box-border tw:rounded-[14px] tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:p-2.5 tw:shadow-sm">
@@ -466,9 +497,9 @@
       @include('partials.workspace-cancel-dialog')
 
       <!-- ============ SETTINGS ============ -->
-      <section class="view" id="view-settings">
+      <section class="view" id="view-settings" style="width: 100%; max-width: 1280px; margin-inline: auto;">
         <div class="tw:mb-6 tw:max-w-3xl"><span class="tw:text-[11px] tw:font-extrabold tw:uppercase tw:tracking-[.12em] tw:text-[var(--primary)]">AKUN &amp; PREFERENSI</span><h2 class="tw:mb-1 tw:mt-1 tw:font-[family-name:Space_Grotesk,Inter,sans-serif] tw:text-2xl tw:font-semibold tw:tracking-[-.02em] tw:text-[var(--text-primary)]">Pengaturan akun</h2><p class="tw:text-sm tw:text-[var(--text-secondary)]">Kelola informasi profil, keamanan, dan cara kerja UIGenesis.</p></div>
-        <div class="settings tw:grid tw:w-full tw:max-w-5xl tw:grid-cols-2 tw:gap-4">
+        <div class="settings tw:grid tw:w-full tw:grid-cols-2 tw:gap-4">
           <div class="tw:grid tw:min-w-0 tw:content-start tw:gap-4 tw:rounded-2xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:p-5 tw:text-[var(--text-primary)] tw:shadow-sm">
             <div class="tw:flex tw:min-w-0 tw:items-center tw:gap-3 tw:border-b tw:border-solid tw:border-[var(--border)] tw:pb-4"><span class="settings-icon tw:grid tw:size-10 tw:shrink-0 tw:place-items-center tw:rounded-xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:text-[var(--primary)]"><i data-icon="user"></i></span><div class="tw:grid tw:min-w-0 tw:gap-1"><h3 class="tw:m-0 tw:font-[family-name:Space_Grotesk,Inter,sans-serif] tw:text-base tw:font-semibold tw:text-[var(--text-primary)]">Profil</h3><p class="tw:text-[13px] tw:text-[var(--text-secondary)]">Informasi yang digunakan untuk akun Anda.</p></div></div>
             <form id="profileForm" class="tw:grid tw:gap-4">

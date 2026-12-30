@@ -237,25 +237,6 @@
     </div>
   </section>
 
-  <section id="paket" class="section">
-    <div class="wrap">
-      <div class="section-head"><h2>Paket UIGenesis</h2><p>Pilih paket sesuai kebutuhan desain Anda.</p></div>
-      <div class="features">
-        @foreach(['free' => 'Gratis', 'pro' => 'Pro'] as $code => $label)
-          <article class="feature">
-            <h3>{{ $label }}</h3>
-            <p>Rp{{ number_format(config('plans.'.$code.'.price'), 0, ',', '.') }}
-              @if(config('plans.'.$code.'.duration_days'))
-                / {{ config('plans.'.$code.'.duration_days') }} hari
-              @endif
-            </p>
-            @include('partials.plan-benefits', ['plan' => $code])
-          </article>
-        @endforeach
-      </div>
-    </div>
-  </section>
-
   <section id="faq" class="section">
     <div class="wrap faq">
       <div class="section-head"><h2>Pertanyaan umum</h2></div>
