@@ -67,7 +67,7 @@
         <details class="payment-details">
           <summary>Rincian transaksi lengkap</summary>
           <dl class="payment-facts">
-            <div><dt>Referensi</dt><dd>{{ $order->reference }}</dd></div>
+            <div><dt>ID Pesanan</dt><dd>{{ $order->reference }}</dd></div>
             <div><dt>Nama penagihan</dt><dd>{{ $order->billing_name }}</dd></div>
             <div><dt>Email</dt><dd>{{ $order->billing_email }}</dd></div>
             <div><dt>Status</dt><dd>{{ $statuses[$order->status] }}</dd></div>
@@ -177,13 +177,13 @@
         <aside class="checkout-card checkout-summary" aria-labelledby="orderTitle">
           <h2 id="orderTitle">Rincian pesanan</h2>
           <dl class="payment-facts">
-            <div><dt>Referensi</dt><dd>{{ $order->reference }}</dd></div>
+            <div><dt>ID Pesanan</dt><dd>{{ $order->reference }}</dd></div>
             <div><dt>Paket</dt><dd>UIGenesis Pro</dd></div>
-            <div><dt>Metode</dt><dd>{{ $methods[$order->method] }}</dd></div>
+            <div><dt>Metode Pembayaran</dt><dd>{{ $methods[$order->method] }}</dd></div>
             @if ($order->provider)
               <div><dt>Penyedia</dt><dd>{{ $providers[$order->method][$order->provider] }}</dd></div>
             @endif
-            <div><dt>Status</dt><dd>{{ $statuses[$order->status] }}</dd></div>
+            <div><dt>Status Pembayaran</dt><dd>{{ $statuses[$order->status] }}</dd></div>
             @if ($order->status === 'pending')
               <div><dt>Batas pembayaran</dt><dd>{{ \Illuminate\Support\Carbon::parse($order->expires_at)->locale('id')->translatedFormat('j F Y H:i') }} WIB</dd></div>
             @endif
