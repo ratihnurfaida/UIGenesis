@@ -12,6 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ asset('assets/css/tailwind.css') }}?v={{ filemtime(public_path('assets/css/tailwind.css')) }}">
   <link rel="stylesheet" href="{{ asset('assets/css/mobile-ux.css') }}?v={{ filemtime(public_path('assets/css/mobile-ux.css')) }}">
+  <link rel="stylesheet" href="{{ asset('assets/css/auth-password.css') }}?v={{ filemtime(public_path('assets/css/auth-password.css')) }}">
 </head>
 <body class="auth-theme">
 @include('partials.uigenesis-mark')
@@ -49,28 +50,25 @@
           @error('email')<small class="form-error tw:text-[var(--error)]">{{ $message }}</small>@enderror
         </label>
         <label class="tw:grid tw:gap-1.5 tw:[&>span]:text-[13px] tw:[&>span]:font-bold tw:[&>span]:text-[var(--text-secondary)]"><span>Kata sandi</span>
-          <div class="input-group tw:[&_svg]:text-[var(--text-secondary)]"><i data-icon="key"></i><input class="tw:box-border tw:w-full tw:rounded-xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:py-[11px] tw:pr-11 tw:pl-3.5 tw:text-[var(--text-primary)] tw:outline-none tw:transition tw:[&::placeholder]:text-[var(--text-secondary)] focus:tw:border-[var(--primary)] focus:tw:ring-4 focus:tw:ring-[var(--primary)]" id="password" name="password" type="password" placeholder="Minimal 8 karakter" autocomplete="new-password" minlength="8" required><button type="button" class="pw-toggle tw:text-[var(--text-secondary)] hover:tw:text-[var(--text-primary)]" data-toggle="password" aria-label="Tampilkan kata sandi"><i data-icon="eye"></i></button></div>
+          <div class="input-group password-field tw:[&_svg]:text-[var(--text-secondary)]"><i data-icon="key"></i><input class="tw:box-border tw:w-full tw:rounded-xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:py-[11px] tw:pr-11 tw:pl-3.5 tw:text-[var(--text-primary)] tw:outline-none tw:transition tw:[&::placeholder]:text-[var(--text-secondary)] focus:tw:border-[var(--primary)] focus:tw:ring-4 focus:tw:ring-[var(--primary)]" id="password" name="password" type="password" placeholder="Minimal 8 karakter" autocomplete="new-password" minlength="8" required><button type="button" class="pw-toggle" data-password-toggle="password" data-password-label="kata sandi" aria-label="Tampilkan kata sandi" aria-pressed="false"><i data-icon="eye"></i></button></div>
           <small class="tw:text-xs tw:text-[var(--text-secondary)]">Gunakan minimal 8 karakter.</small>
           @error('password')<small class="form-error tw:text-[var(--error)]">{{ $message }}</small>@enderror
         </label>
         <label class="tw:grid tw:gap-1.5 tw:[&>span]:text-[13px] tw:[&>span]:font-bold tw:[&>span]:text-[var(--text-secondary)]"><span>Konfirmasi kata sandi</span>
-          <div class="input-group tw:[&_svg]:text-[var(--text-secondary)]"><i data-icon="key"></i><input class="tw:box-border tw:w-full tw:rounded-xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:py-[11px] tw:pr-11 tw:pl-3.5 tw:text-[var(--text-primary)] tw:outline-none tw:transition tw:[&::placeholder]:text-[var(--text-secondary)] focus:tw:border-[var(--primary)] focus:tw:ring-4 focus:tw:ring-[var(--primary)]" id="password_confirmation" name="password_confirmation" type="password" placeholder="Ulangi kata sandi" autocomplete="new-password" minlength="8" required><button type="button" class="pw-toggle tw:text-[var(--text-secondary)] hover:tw:text-[var(--text-primary)]" data-toggle="password_confirmation" aria-label="Tampilkan konfirmasi kata sandi"><i data-icon="eye"></i></button></div>
+          <div class="input-group password-field tw:[&_svg]:text-[var(--text-secondary)]"><i data-icon="key"></i><input class="tw:box-border tw:w-full tw:rounded-xl tw:border tw:border-solid tw:border-[var(--border)] tw:bg-[var(--surface)] tw:py-[11px] tw:pr-11 tw:pl-3.5 tw:text-[var(--text-primary)] tw:outline-none tw:transition tw:[&::placeholder]:text-[var(--text-secondary)] focus:tw:border-[var(--primary)] focus:tw:ring-4 focus:tw:ring-[var(--primary)]" id="password_confirmation" name="password_confirmation" type="password" placeholder="Ulangi kata sandi" autocomplete="new-password" minlength="8" required><button type="button" class="pw-toggle" data-password-toggle="password_confirmation" data-password-label="konfirmasi kata sandi" aria-label="Tampilkan konfirmasi kata sandi" aria-pressed="false"><i data-icon="eye"></i></button></div>
         </label>
         <button class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-[14px] tw:border tw:border-solid tw:border-transparent tw:bg-[var(--primary)] tw:px-[26px] tw:py-[15px] tw:text-[15px] tw:font-bold tw:text-[var(--text-primary)] tw:shadow-sm tw:cursor-pointer tw:whitespace-nowrap tw:transition tw:duration-200 active:tw:translate-y-px hover:tw:-translate-y-px hover:tw:brightness-110 tw:[&_svg]:size-[18px] tw:[&_svg]:shrink-0 tw:w-full" type="submit">Buat Akun</button>
       </form>
+      <div class="tw:mt-4 tw:grid tw:gap-4">
+        <div class="divider tw:text-[var(--text-secondary)]">atau</div>
+        @include('partials.google-auth-button')
+      </div>
 
       <p class="auth-foot tw:mt-6 tw:text-center tw:text-sm tw:text-[var(--text-secondary)]">Sudah punya akun? <a class="tw:font-bold tw:text-[var(--primary)] hover:tw:underline" href="{{ route('login') }}">Masuk di sini</a><br><a class="tw:font-bold tw:text-[var(--primary)] hover:tw:underline" href="{{ route('home') }}">← Kembali ke beranda</a></p>
     </div>
   </main>
 </div>
 <script src="{{ asset('assets/js/app.js') }}"></script>
-<script>
-  document.querySelectorAll('[data-toggle]').forEach(button => button.addEventListener('click', () => {
-    const input = document.getElementById(button.dataset.toggle);
-    input.type = input.type === 'password' ? 'text' : 'password';
-    button.setAttribute('aria-pressed', String(input.type === 'text'));
-    button.setAttribute('aria-label', (input.type === 'text' ? 'Sembunyikan ' : 'Tampilkan ') + (button.dataset.toggle === 'password' ? 'kata sandi' : 'konfirmasi kata sandi'));
-  }));
-</script>
+<script src="{{ asset('assets/js/auth-password-toggle.js') }}?v={{ filemtime(public_path('assets/js/auth-password-toggle.js')) }}"></script>
 </body>
 </html>

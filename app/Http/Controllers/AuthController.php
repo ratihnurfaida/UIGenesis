@@ -250,7 +250,7 @@ class AuthController
         ]);
     }
 
-    private function importLegacyAccounts(): void
+    public function importLegacyAccounts(?string $onlyEmail = null): void
     {
         $path = storage_path('app/private/accounts.json');
         if (!is_file($path)) {
@@ -261,6 +261,7 @@ class AuthController
             return;
         }
         foreach ($legacy as $email => $account) {
+            if ($onlyEmail !== null && Str::lower((string) $email) !== $onlyEmail) continue;
             if (!is_string($email) || !filter_var($email, FILTER_VALIDATE_EMAIL) || !is_array($account) || empty($account['password'])) {
                 continue;
             }
@@ -280,7 +281,7 @@ class AuthController
         }
     }
 
-    private function uniqueUsername(string $name, string $email): string
+    public function uniqueUsername(string $name, string $email): string
     {
         $base = Str::slug($name) ?: Str::slug(Str::before($email, '@')) ?: 'pengguna';
         $base = mb_substr($base, 0, 180);
@@ -295,7 +296,7 @@ class AuthController
         return $username;
     }
 
-    private function startSession(Request $request, object $account): void
+    public function startSession(Request $request, object $account): void
     {
         $request->session()->regenerate();
         $request->session()->put([

@@ -1,0 +1,54 @@
+// Memeriksa navigasi editor dengan draft sintetis pada MySQL terisolasi.
+module.exports = async function ({ a, until, sleep, assert, url }) {
+  const runId = Date.now();
+  const active = view => 'document.querySelector("#view-' + view + '").classList.contains("active")';
+  const step = name => 'document.querySelector("#generatorFlow").classList.contains("stage-' + name + '")';
+  for (const [width, height, device] of [[1440, 900, 'desktop'], [390, 844, 'mobile']]) {
+    await a.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: device === 'mobile' });
+    await a.send('Page.navigate', { url: url + '/dashboard?nav=' + device + '#generator' });
+    await until(() => a.eval('document.readyState==="complete" && ' + step('form') + ' && !!document.querySelector("#methodSection")'), 'form');
+    await a.click('#methodSection [data-generation-mode="template"]');
+    await until(() => a.eval('!!document.querySelector("#templateChoiceGrid [data-use-template]")'), 'catalog');
+    await a.click('#templateChoiceGrid [data-use-template]');
+    const name = 'Navigasi uji ' + device + ' ' + runId;
+    await a.input('#appNameInput', name);
+    await a.click('#recommendBtn');
+    await until(() => a.eval(step('mockup')), 'preview');
+    await a.click('#editMockupBtn');
+    await until(() => a.eval(step('edit') + ' && !!document.querySelector("#mockup iframe[data-bundled-template]")?.contentDocument?.querySelector("h1")'), 'editor');
+    const heading = 'Judul navigasi ' + device;
+    await a.screenshot(device + '-editor.png');
+    await a.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
+    await a.eval('(()=>{const d=document.querySelector("#mockup iframe[data-bundled-template]").contentDocument;const h=d.querySelector("h1");h.textContent=' + JSON.stringify(heading) + ';h.dispatchEvent(new Event("input",{bubbles:true}));})()');
+    await a.click('#workspaceBack');
+    await sleep(1500);
+    assert.ok(await a.eval(step('edit')), 'editor stays open offline');
+    await a.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await until(() => a.eval('document.querySelector("#draftSaveStatus").textContent.includes("tersimpan otomatis")'), 'reconnect save');
+    await a.click('#workspaceBack');
+    await until(() => a.eval('location.hash==="#overview" && ' + active('overview')), 'editor back');
+    await a.screenshot(device + '-dashboard.png');
+    await a.eval('location.hash="#projects"');
+    await until(() => a.eval(active('projects') + ' && document.querySelector("#projGrid").textContent.includes(' + JSON.stringify(name) + ')'), 'draft listed');
+    const matches = 'Array.from(document.querySelectorAll("#projGrid .workspace-card-footer [data-workspace-action=continue]")).filter(b=>b.closest(".workspace-card").querySelector("h4").textContent===' + JSON.stringify(name) + ')';
+    const matchingIds = await a.eval(matches + '.map(b=>({id:b.dataset.id,status:b.closest(".workspace-card").querySelector(".workspace-status").textContent}))');
+    console.log('Navigation matching drafts:', JSON.stringify(matchingIds));
+    assert.equal(matchingIds.length, 1, 'one draft');
+    await a.eval(matches + '[0].click()');
+    await until(() => a.eval('location.hash==="#generator" && ' + active('generator') + ' && document.querySelector("#mockup iframe[data-bundled-template]")?.contentDocument?.body?.textContent.includes(' + JSON.stringify(heading) + ')'), 'restored edit');
+    if (!await a.eval(step('edit'))) await a.click('#editMockupBtn');
+    await until(() => a.eval(step('edit')), 'restored editor');
+    await a.click('#workspaceSave');
+    await until(() => a.eval(step('finished')), 'finish opens preview');
+    await a.click('#previewBack');
+    await until(() => a.eval('location.hash==="#overview" && ' + active('overview')), 'preview back');
+    assert.ok(await a.eval('!document.querySelector("#sidebar").classList.contains("collapsed")'), 'sidebar restored');
+    await a.eval('location.hash="#projects"');
+    await until(() => a.eval(active('projects') + ' && document.querySelector("#projGrid").textContent.includes("AI fixture")'), 'AI fixture');
+    await a.eval('Array.from(document.querySelectorAll("#projGrid .workspace-card-footer [data-workspace-action=continue]")).find(b=>b.closest(".workspace-card").textContent.includes("AI fixture")).click()');
+    await until(() => a.eval(step('finished')), 'AI preview');
+    await a.click('#previewBack');
+    await until(() => a.eval('location.hash==="#overview" && ' + active('overview')), 'AI back');
+  }
+  console.log('PASS navigation: desktop/mobile, offline, save, reopen, unique draft, finish, template/AI preview.');
+};

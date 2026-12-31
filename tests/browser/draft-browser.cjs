@@ -144,7 +144,8 @@ async function main() {
   await a.send('Page.navigate', { url: url + '/__draft_test/login' });
   await until(() => a.eval('document.readyState==="complete" && !!window.UIGDraftSync && !!document.querySelector("#view-generator.active") && location.hash==="#generator"'), 'dashboard login');
   if (process.env.DRAFT_BROWSER_PHASE === 'lifecycle') {
-    await require('./draft-lifecycle.cjs')({ a, until, sleep, assert, url });
+    const scenario = process.env.UIG_NAVIGATION_TEST === '1' ? './navigation-patch.cjs' : './draft-lifecycle.cjs';
+    await require(scenario)({ a, until, sleep, assert, url });
     assert.equal(aiCalls, 0);
     assert.deepEqual(exceptions, []);
     return;

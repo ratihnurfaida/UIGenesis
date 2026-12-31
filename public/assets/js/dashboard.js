@@ -151,7 +151,7 @@
   let editorViewportRestore = 0, pendingEditorViewport = null;
   let targetPicker = null;
   let workspaceZoom = 'fit';
-  let previewReturnStep = null, previewPageKey = '';
+  let previewPageKey = '';
   let aiElementRequest = null, aiElementProposal = null, aiElementGeneration = 0;
   // Mencatat posisi tampilan editor.
   function captureEditorViewport() {
@@ -1597,16 +1597,12 @@
     }
     targetPicker?.reset();
     const wasEditing = $('#generatorFlow').classList.contains('stage-edit');
-    const previousStep = $('#generatorFlow').className.match(/stage-([a-z]+)/)?.[1];
-    if (wasEditing && ['mockup', 'finished'].includes(step)) previewReturnStep = 'edit';
-    else if (!['mockup', 'finished'].includes(step) && step !== 'edit') previewReturnStep = null;
     resetAiElementReview();
     $('#generatorFlow').className = `gen stage-${step}`;
     const aiMockup = state.application?.aiMockup;
     const finalPreview = step === 'finished' || (step === 'mockup' && (state.templateReady ||
       (isAiGeneratedProject() && aiMockup?.pages?.length && aiMockup.generationComplete !== false && !aiMockup.isGenerating)));
     $('#generatorFlow').classList.toggle('is-final-preview', Boolean(finalPreview));
-    if (finalPreview && previousStep === 'form') previewReturnStep = null;
     if (step === 'edit' && (state.templateReady || isAiGeneratedProject()) && !editorHistory.current) {
       editorHistory.start(editorDesign(), state.currentPage);
     }
@@ -5145,12 +5141,48 @@
   }
 
   /* ---------- 16. INISIALISASI TAMPILAN ---------- */
-  $('#previewBack').addEventListener('click', () => {
+  // Simpan perubahan terakhir tanpa mematikan editor jika sinkronisasi gagal.
+  function captureBeforeExit() {
+    if (!$('#generatorFlow').classList.contains('stage-edit') || isAiGeneratedProject()) return;
+    const frame = mockEl.querySelector('iframe[data-ai-code-page],iframe[data-bundled-template]');
+    const root = frame?.contentDocument?.body || mockEl;
+    const baseline = canvasBaselines.get(root);
+    if (baseline !== undefined && cleanCanvasMarkup(root) !== baseline) persistCanvasPage(true);
+  }
+
+  async function returnToDashboard(event) {
+    const flow = $('#generatorFlow');
+    if (flow.inert || manualSaveBusy) return;
+    const button = event.currentTarget;
+    const sequence = resumeRequestSequence;
     $('#previewMore').open = false;
-    if (previewReturnStep === 'edit') setFlowStep('edit');
-    else if (state.templateReady) $('#editTemplateSettingsBtn').click();
-    else setFlowStep('design');
-  });
+    flow.inert = true;
+    flow.setAttribute('aria-busy', 'true');
+    try {
+      captureBeforeExit();
+      const record = await flushDraftSave();
+      if (sequence !== resumeRequestSequence || record !== activeRecord) return;
+      if (record?.dirty || record?.manual || record?.conflict) throw new Error('Draft belum siap.');
+      resetAiElementReview();
+      flow.classList.remove('stage-edit', 'is-final-preview');
+      setSidebarCollapsed(false);
+      location.hash = '#overview';
+    } catch {
+      if (sequence !== resumeRequestSequence) return;
+      if (activeRecord?.conflict) {
+        $('#draftReviewBtn').click();
+      } else {
+        toast(activeRecord?.manual
+          ? 'Konfirmasi penyimpanan proyek sebelum kembali ke dashboard.'
+          : 'Perubahan belum tersimpan. Periksa koneksi lalu klik panah untuk mencoba lagi.', 'error');
+      }
+    } finally {
+      flow.inert = false;
+      flow.removeAttribute('aria-busy');
+      if (sequence === resumeRequestSequence && location.hash !== '#overview') button.focus();
+    }
+  }
+  $('#previewBack').addEventListener('click', returnToDashboard);
   $('#previewSave').addEventListener('click', () => $('#saveBtn').click());
   $('#previewExport').addEventListener('click', () => $('#exportBtn').click());
   $('#previewEdit').addEventListener('click', () => $('#editMockupBtn').click());
@@ -5287,7 +5319,7 @@
   $('#previewMore').addEventListener('keydown', event => {
     if (event.key === 'Escape') { $('#previewMore').open = false; $('#previewMore summary').focus(); }
   });
-  $('#workspaceBack').addEventListener('click', () => setFlowStep('mockup'));
+  $('#workspaceBack').addEventListener('click', returnToDashboard);
   $('#workspaceSave').addEventListener('click', () => setFlowStep('finished'));
   $('#workspaceZoomFit').addEventListener('click', () => { workspaceZoom = 'fit'; fitPreview(); });
   $('#workspaceZoomScreen').addEventListener('click', () => { workspaceZoom = 'screen'; fitPreview(); });

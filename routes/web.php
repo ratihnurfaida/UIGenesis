@@ -38,6 +38,11 @@ Route::post('/midtrans/sandbox/notification', [MidtransPaymentController::class,
 // Login dan logout pengguna
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.store');
+Route::get('/auth/google', [\App\Http\Controllers\GoogleAuthController::class, 'redirect'])->name('google.redirect');
+Route::get('/auth/google/callback', [\App\Http\Controllers\GoogleAuthController::class, 'callback'])->name('google.callback');
+Route::get('/auth/google/link', [\App\Http\Controllers\GoogleAuthController::class, 'showLink'])->name('google.link');
+Route::post('/auth/google/link', [\App\Http\Controllers\GoogleAuthController::class, 'link'])
+    ->middleware('throttle:5,1')->name('google.link.store');
 Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
 Route::post('/forgot-password', [AuthController::class, 'sendPasswordReset'])->name('password.email');
 Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');

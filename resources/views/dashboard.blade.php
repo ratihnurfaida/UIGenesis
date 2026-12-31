@@ -315,7 +315,7 @@
         <div class="preview-wrap tw:grid tw:min-w-0 tw:gap-3.5" id="mockupSection" hidden>
           <header class="final-preview-header" hidden>
             <div class="final-preview-identity">
-              <button type="button" id="previewBack" class="preview-icon-button" aria-label="Kembali ke langkah sebelumnya" title="Kembali">←</button>
+              <button type="button" id="previewBack" class="preview-icon-button" aria-label="Kembali ke dashboard" title="Kembali ke dashboard">←</button>
               <div class="preview-project-info">
                 <h2 id="previewProjectName">Proyek</h2>
               <div class="preview-meta"><span id="previewMethod"></span><span class="preview-meta-divider" aria-hidden="true">·</span><span id="previewSaveStatus" role="status" aria-live="polite"></span><button type="button" id="previewReview" hidden>Review konflik</button></div>
@@ -349,7 +349,7 @@
           </div>
           <div class="preview-toolbar tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2.5">
           <div class="editor-workspace-heading" hidden>
-            <button type="button" id="workspaceBack" aria-label="Kembali ke pratinjau">←</button>
+            <button type="button" id="workspaceBack" aria-label="Kembali ke dashboard" title="Kembali ke dashboard">←</button>
             <strong id="workspaceProjectName">Proyek</strong>
             <span id="workspaceSaveStatus" role="status" aria-live="polite">Perubahan tersimpan</span>
             <button type="button" id="workspacePagesToggle" aria-expanded="false">Halaman</button>
